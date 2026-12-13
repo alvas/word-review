@@ -96,7 +96,7 @@
     align-items:center;justify-content:center;
   }
   .clear-btn.show{display:flex}
-  .input-actions{display:flex;align-items:center;gap:8px;padding:6px 16px 16px}
+  .input-actions{display:flex;align-items:center;gap:8px;padding:6px 16px 16px;flex-wrap:wrap}
   .icon-btn{
     width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);
     display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none;
@@ -105,12 +105,56 @@
   .icon-btn:active{background:var(--accent-soft);color:var(--accent)}
   .go-btn{
     margin-left:auto;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
-    font-weight:700;font-size:16px;padding:0 30px;min-height:48px;
+    font-weight:700;font-size:16px;padding:0 26px;min-height:48px;
   }
   .go-btn:disabled{opacity:.55}
   .status{padding:0 18px 14px;color:var(--muted);font-size:14px;display:none}
   .status.show{display:block}
   .status.err{color:var(--bad)}
+  [hidden]{display:none!important}
+  .mic-btn{
+    height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:14px;font-weight:650;
+    color:var(--ink);flex:none;
+  }
+  .mic-btn svg{width:17px;height:17px;color:var(--accent)}
+  .mic-btn:active{background:var(--accent-soft)}
+  .mic-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff}
+  .mic-btn.listening svg{color:#fff}
+  .voice-panel{
+    display:none;margin:0 16px 16px;border-radius:14px;padding:14px 16px;
+    background:var(--accent-soft);
+  }
+  .voice-panel.show{display:block}
+  .voice-panel.done{background:var(--good-soft)}
+  .voice-panel.error{background:var(--bad-soft)}
+  .voice-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .voice-dot{width:11px;height:11px;border-radius:50%;background:var(--bad);flex:none;animation:voice-pulse 1.1s ease-in-out infinite}
+  .voice-panel.done .voice-dot,.voice-panel.error .voice-dot{animation:none;background:var(--good)}
+  .voice-panel.error .voice-dot{background:var(--bad)}
+  @keyframes voice-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.45;transform:scale(.78)}}
+  @media (prefers-reduced-motion:reduce){.voice-dot{animation:none}}
+  .voice-text{font-size:21px;line-height:1.4;margin:8px 0 2px;min-height:30px;word-break:break-word}
+  .voice-text.placeholder{color:var(--muted);font-size:16px}
+  .voice-hint{color:var(--muted);font-size:13.5px;margin-top:4px;line-height:1.55}
+  .voice-alts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+  .voice-alts:empty{display:none}
+  .voice-alts span{color:var(--muted);font-size:13.5px}
+  .voice-alts button{
+    border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:8px 14px;font-size:15px;min-height:40px;
+  }
+  .voice-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .voice-confirm{
+    background:var(--bad);color:#fff;border:0;border-radius:999px;font-weight:750;
+    font-size:16px;padding:0 26px;min-height:50px;flex:1;min-width:150px;
+  }
+  .voice-confirm:disabled{opacity:.55}
+  .voice-cancel,.voice-again,.voice-close{
+    background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;
+    font-weight:650;font-size:15px;padding:0 22px;min-height:50px;
+  }
+  .voice-again{color:var(--accent)}
 
   .result{margin-top:16px;padding:20px;display:none}
   .result.show{display:block}
@@ -345,7 +389,21 @@
       </div>
       <div class="input-actions">
         <button class="icon-btn" id="speakInput" aria-label="朗读输入"></button>
+        <button class="mic-btn" id="micZh" aria-label="语音输入中文"><span class="mic-ico"></span>中文</button>
+        <button class="mic-btn" id="micEn" aria-label="语音输入英文"><span class="mic-ico"></span>EN</button>
         <button class="go-btn" id="goBtn">翻译</button>
+      </div>
+      <div class="voice-panel" id="voicePanel" aria-live="polite">
+        <div class="voice-head"><span class="voice-dot"></span><span id="voiceTitle">正在听…</span></div>
+        <div class="voice-text placeholder" id="voiceText">请说话…</div>
+        <div class="voice-hint" id="voiceHint"></div>
+        <div class="voice-alts" id="voiceAlts"></div>
+        <div class="voice-actions">
+          <button class="voice-confirm" id="voiceConfirm">确认结束</button>
+          <button class="voice-cancel" id="voiceCancel">取消</button>
+          <button class="voice-again" id="voiceAgain" hidden>重新录音</button>
+          <button class="voice-close" id="voiceClose" hidden>关闭</button>
+        </div>
       </div>
       <div class="status" id="status"></div>
     </div>
@@ -497,9 +555,11 @@ var ICONS = {
   lookup:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m21 21-5.2-5.2"/></svg>',
   cards:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2.5"/><path d="M17 3h1.5A2.5 2.5 0 0 1 21 5.5V18"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>',
+  mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>'
 };
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
+document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
 [["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
@@ -614,6 +674,8 @@ qEl.addEventListener("keydown",function(e){
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
 });
 clearBtn.addEventListener("click",function(){
+  if(typeof cancelVoice==="function" && voiceActive) cancelVoice(false);
+  else if(typeof hideVoicePanel==="function") hideVoicePanel();
   qEl.value=""; updateDir(); qEl.focus();
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
@@ -624,6 +686,230 @@ document.getElementById("speakInput").addEventListener("click",function(){
   speak(t, detectDir(t)==="zh-en" ? "zh-CN" : "en-US");
 });
 goBtn.addEventListener("click",doTranslate);
+
+/* ---------- voice input (Web Speech API) ----------
+   Tap 中文 / EN to open the mic in that language, speak, then tap
+   确认结束: recognition stops, the recognized word is filled into the
+   input box, and the user taps 翻译 themselves (no auto-lookup).
+   Recognition may end on its own after a pause (especially iOS Safari);
+   while the user hasn't confirmed/cancelled we restart it and keep
+   accumulating, so only 确认结束 / 取消 actually ends the recording. */
+var voicePanel=document.getElementById("voicePanel"),
+    voiceTitle=document.getElementById("voiceTitle"),
+    voiceText=document.getElementById("voiceText"),
+    voiceHint=document.getElementById("voiceHint"),
+    voiceAlts=document.getElementById("voiceAlts"),
+    voiceConfirmBtn=document.getElementById("voiceConfirm"),
+    voiceCancelBtn=document.getElementById("voiceCancel"),
+    voiceAgainBtn=document.getElementById("voiceAgain"),
+    voiceCloseBtn=document.getElementById("voiceClose"),
+    micZhBtn=document.getElementById("micZh"),
+    micEnBtn=document.getElementById("micEn");
+var recog=null, voiceActive=false, voiceLang="zh-CN",
+    voiceFinal="", voiceInterim="", voiceAltList=[],
+    voiceConfirming=false, voiceCancelled=false, voiceRestarts=0,
+    voiceFinalizeTimer=null, voiceSession=0;
+
+function cleanVoiceText(text,lang){
+  var t=String(text||"").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g,"");
+  t=t.replace(/[。．.，,、；;：:！!？?]+$/,"").trim();
+  if(lang==="zh-CN") t=t.replace(/\s+/g,"");
+  else t=t.replace(/\s+/g," ");
+  return t;
+}
+function voiceButtons(mode){ // "listening" | "done" | "error"
+  voiceConfirmBtn.hidden = mode!=="listening";
+  voiceCancelBtn.hidden  = mode!=="listening";
+  voiceAgainBtn.hidden   = mode==="listening";
+  voiceCloseBtn.hidden   = mode==="listening";
+  voiceConfirmBtn.disabled=false;
+  voiceConfirmBtn.textContent="确认结束";
+  micZhBtn.classList.toggle("listening", mode==="listening" && voiceLang==="zh-CN");
+  micEnBtn.classList.toggle("listening", mode==="listening" && voiceLang==="en-US");
+}
+function showVoicePanel(stateClass,title,text,isPlaceholder,hint){
+  voicePanel.className="voice-panel show"+(stateClass?" "+stateClass:"");
+  voiceTitle.textContent=title;
+  voiceText.textContent=text;
+  voiceText.classList.toggle("placeholder", !!isPlaceholder);
+  voiceHint.textContent=hint||"";
+}
+function hideVoicePanel(){
+  voicePanel.classList.remove("show");
+  micZhBtn.classList.remove("listening");
+  micEnBtn.classList.remove("listening");
+}
+function renderVoiceLive(){
+  var live=(voiceFinal+" "+voiceInterim).trim();
+  if(live){
+    voiceText.textContent=live;
+    voiceText.classList.remove("placeholder");
+  }else{
+    voiceText.textContent = voiceLang==="zh-CN" ? "请说中文…" : "Please speak English…";
+    voiceText.classList.add("placeholder");
+  }
+}
+function voiceError(msg){
+  voiceActive=false; voiceConfirming=false;
+  clearTimeout(voiceFinalizeTimer);
+  voiceAlts.innerHTML="";
+  showVoicePanel("error","语音输入没成功",msg,false,
+    "也可以点输入框，用键盘上的麦克风按钮语音输入。");
+  voiceButtons("error");
+}
+function startVoice(lang){
+  if(voiceActive){
+    if(lang===voiceLang){ confirmVoice(); return; } // tap same mic again = 确认结束
+    cancelVoice(true);
+  }
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  voiceLang=lang;
+  if(!SR){
+    voiceError("这个浏览器不支持网页语音识别。");
+    return;
+  }
+  var session=++voiceSession; // stale handlers from a previous recording check this
+  clearTimeout(voiceFinalizeTimer);
+  voiceFinal=""; voiceInterim=""; voiceAltList=[];
+  voiceConfirming=false; voiceCancelled=false; voiceRestarts=0;
+  voiceAlts.innerHTML="";
+  showVoicePanel("", lang==="zh-CN" ? "正在听…请说中文" : "正在听…请说英文",
+    "",true,"说完后点「确认结束」，识别出的词会填到输入框，再点「翻译」查词。");
+  voiceButtons("listening");
+  renderVoiceLive();
+  recog=new SR();
+  recog.lang=lang;
+  recog.interimResults=true;
+  recog.continuous=true;
+  recog.maxAlternatives=3;
+  recog.onresult=function(event){
+    if(session!==voiceSession) return;
+    var interim="";
+    for(var i=event.resultIndex;i<event.results.length;i++){
+      var res=event.results[i];
+      if(res.isFinal){
+        var t=(res[0]&&res[0].transcript||"").trim();
+        if(t) voiceFinal=(voiceFinal+" "+t).trim();
+        for(var j=1;j<res.length;j++){
+          var alt=cleanVoiceText(res[j]&&res[j].transcript,voiceLang);
+          if(alt && voiceAltList.indexOf(alt)<0) voiceAltList.push(alt);
+        }
+      }else{
+        interim+=(res[0]&&res[0].transcript||"");
+      }
+    }
+    voiceInterim=interim.trim();
+    renderVoiceLive();
+  };
+  recog.onerror=function(event){
+    if(session!==voiceSession) return;
+    var err=event&&event.error;
+    if(err==="aborted" || err==="no-speech") return; // onend decides restart/finish
+    if(err==="not-allowed" || err==="service-not-allowed"){
+      voiceCancelled=true;
+      voiceError("麦克风权限被拒绝了。请在浏览器地址栏或系统设置里允许这个网站使用麦克风，再试一次。");
+    }else if(err==="audio-capture"){
+      voiceCancelled=true;
+      voiceError("没有找到可用的麦克风。");
+    }else if(err==="network"){
+      voiceCancelled=true;
+      voiceError("语音识别需要联网，网络好像不通，请检查后再试。");
+    }else if(err==="language-not-supported"){
+      voiceCancelled=true;
+      voiceError("这个浏览器不支持所选语言的语音识别。");
+    }
+    // other errors: let onend restart or finish with what we have
+  };
+  recog.onend=function(){
+    if(session!==voiceSession) return;
+    if(voiceCancelled){ voiceActive=false; return; }
+    if(voiceConfirming){ finalizeVoice(); return; }
+    if(!voiceActive) return;
+    // Ended on its own (pause/silence) before the user confirmed: keep
+    // listening so only 确认结束 ends the recording.
+    if(voiceRestarts<20){
+      voiceRestarts++;
+      setTimeout(function(){
+        if(session!==voiceSession || !voiceActive || voiceConfirming || voiceCancelled) return;
+        try{ recog.start(); }
+        catch(e){ finalizeVoice(); }
+      },250);
+    }else{
+      finalizeVoice();
+    }
+  };
+  voiceActive=true;
+  try{ recog.start(); }
+  catch(e){
+    voiceActive=false;
+    voiceError("麦克风没能打开，请再点一次试试。");
+  }
+}
+function confirmVoice(){
+  if(!voiceActive || voiceConfirming) return;
+  voiceConfirming=true;
+  voiceConfirmBtn.disabled=true;
+  voiceConfirmBtn.textContent="识别中…";
+  voiceTitle.textContent="正在识别…";
+  // If onend never fires (some browsers), finalize with what we have.
+  voiceFinalizeTimer=setTimeout(finalizeVoice,1500);
+  try{ if(recog) recog.stop(); else finalizeVoice(); }
+  catch(e){ finalizeVoice(); }
+}
+function finalizeVoice(){
+  if(!voiceActive && !voiceConfirming) return;
+  clearTimeout(voiceFinalizeTimer);
+  voiceActive=false; voiceConfirming=false;
+  var combined=voiceFinal;
+  if(voiceInterim && combined.indexOf(voiceInterim)<0)
+    combined=(combined+" "+voiceInterim).trim();
+  var text=cleanVoiceText(combined,voiceLang);
+  if(!text){
+    voiceError("没有识别到内容，请靠近麦克风、说清楚一点再试。");
+    return;
+  }
+  qEl.value=text;
+  updateDir();
+  setStatus("");
+  var alts=voiceAltList.filter(function(a){
+    return a.toLowerCase()!==text.toLowerCase();
+  }).slice(0,3);
+  showVoicePanel("done","已识别",text,false,
+    "确认无误后点「翻译」查词；不对可以直接改输入框，或重新录音。");
+  voiceAlts.innerHTML = alts.length
+    ? "<span>也可能是：</span>"+alts.map(function(a){
+        return '<button type="button" data-voice-alt="'+esc(a)+'">'+esc(a)+'</button>';
+      }).join("")
+    : "";
+  voiceAlts.querySelectorAll("[data-voice-alt]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      qEl.value=btn.dataset.voiceAlt;
+      updateDir();
+      voiceText.textContent=btn.dataset.voiceAlt;
+    });
+  });
+  voiceButtons("done");
+  voicePanel.scrollIntoView({block:"nearest"});
+}
+function cancelVoice(silent){
+  voiceSession++;
+  voiceCancelled=true;
+  voiceActive=false; voiceConfirming=false;
+  clearTimeout(voiceFinalizeTimer);
+  if(recog){ try{ recog.abort(); }catch(e){} }
+  if(!silent) hideVoicePanel();
+}
+micZhBtn.addEventListener("click",function(){ startVoice("zh-CN"); });
+micEnBtn.addEventListener("click",function(){ startVoice("en-US"); });
+voiceConfirmBtn.addEventListener("click",confirmVoice);
+voiceCancelBtn.addEventListener("click",function(){ cancelVoice(false); });
+voiceAgainBtn.addEventListener("click",function(){ startVoice(voiceLang); });
+voiceCloseBtn.addEventListener("click",hideVoicePanel);
+document.querySelectorAll("nav.tabs button").forEach(function(b){
+  b.addEventListener("click",function(){
+    if(b.dataset.page!=="lookup" && voiceActive) cancelVoice(false);
+  });
+});
 
 function setStatus(msg,isErr){
   statusEl.textContent=msg||"";
@@ -733,6 +1019,7 @@ function flatMeanings(res){
 }
 
 function doTranslate(){
+  if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 again
   var text=qEl.value.trim();
   if(!text){ qEl.focus(); return; }
   var dir=detectDir(text);
