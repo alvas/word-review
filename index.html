@@ -42,7 +42,13 @@
   }
   button,input,textarea,select{font:inherit;color:inherit}
   button{cursor:pointer}
-  .wrap{max-width:760px;margin:0 auto;padding:18px 16px 8px}
+  .wrap{
+    max-width:760px;margin:0 auto;
+    padding:calc(18px + env(safe-area-inset-top,0px))
+            max(16px,env(safe-area-inset-right,0px))
+            8px
+            max(16px,env(safe-area-inset-left,0px));
+  }
 
   /* ---------- header / due banner ---------- */
   .due-banner{
@@ -255,6 +261,13 @@
   .sync-state{font-size:14.5px;line-height:1.6;margin:14px 0 0;color:var(--muted)}
   .sync-state.ok{color:var(--good);font-weight:600}
   .sync-state.err{color:var(--bad)}
+  .setup-link-box{display:none;margin-top:14px}
+  .setup-link-box.show{display:block}
+  .setup-link-box textarea{
+    width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;
+    padding:12px 14px;font-size:13px;line-height:1.55;outline:none;resize:none;
+    word-break:break-all;color:var(--muted);margin-bottom:10px;
+  }
   .setting-card details{margin-top:14px}
   .setting-card summary{cursor:pointer;font-weight:650;font-size:15px;color:var(--accent);padding:6px 0}
   .setting-card details ol{color:var(--muted);font-size:14.5px;line-height:1.75;margin:8px 0 0;padding-left:22px}
@@ -294,7 +307,7 @@
   .page{display:none}
   .page.on{display:block}
   @media (min-width:640px){
-    .wrap{padding-top:28px}
+    .wrap{padding-top:calc(28px + env(safe-area-inset-top,0px))}
     textarea#q{font-size:30px}
     .flash .front{font-size:52px}
   }
@@ -410,6 +423,22 @@
     </div>
 
     <div class="card setting-card">
+      <h3>一键设置链接（换浏览器不用再粘贴）</h3>
+      <p>把上面已保存的 MW key、GitHub 仓库和令牌打包成一条专属链接，存到你自己的备忘录或 iCloud 里。以后换手机、换浏览器时，打开这条链接，key 和令牌就自动填好保存，查词记录随即从 GitHub 同步回来，不用再手动粘贴。</p>
+      <p>链接是在你这台设备的浏览器里现场生成的，别人打开这个 app 拿不到你的链接——他们生成的只会是他们自己的设置。密钥放在链接的 # 后面，不会发给网站服务器；打开后也会自动从地址栏清除。但链接本身就等于钥匙：只存自己手里，不要发给别人，也不要截图发到公开地方。换了新令牌后重新生成一条，旧的删掉。</p>
+      <div class="btn-row">
+        <button class="primary-btn" id="genSetupLink">生成一键设置链接</button>
+      </div>
+      <div class="setup-link-box" id="setupLinkBox">
+        <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接"></textarea>
+        <div class="btn-row">
+          <button class="ghost-btn" id="copySetupLink">复制链接</button>
+        </div>
+      </div>
+      <p class="sync-state" id="setupState"></p>
+    </div>
+
+    <div class="card setting-card">
       <h3>备份与恢复</h3>
       <p>除了 GitHub 同步，也可以手动导出一份备份文件。导出只包含单词记录，不包含 API key 和 GitHub 令牌；导入会合并到现有记录（同词保留查得更多的一份）。</p>
       <div class="btn-row">
@@ -422,7 +451,7 @@
     <div class="card setting-card">
       <h3>主屏幕快捷方式与中文输入</h3>
       <p>从主屏幕打开时，本页会用 Safari 打开（能看到浏览器地址栏），这是故意的：iOS 的全屏网页模式有个系统 bug，拼音打字时不显示中文候选词，在 Safari 里则正常。</p>
-      <p>如果你的主屏幕图标打开后是全屏、打拼音没有候选词，说明那是旧快捷方式：长按删掉它，在 Safari 打开本页，分享 → 添加到主屏幕（如果有「作为网页 App 打开」选项，不要打开它），重新添加一次就好。重新添加后第一次打开，可能需要在上面重新粘贴一次 MW key 和 GitHub 令牌，查词记录会从 GitHub 自动同步回来。</p>
+      <p>如果你的主屏幕图标打开后是全屏、打拼音没有候选词，说明那是旧快捷方式：长按删掉它，在 Safari 打开本页，分享 → 添加到主屏幕（如果有「作为网页 App 打开」选项，不要打开它），重新添加一次就好。重新添加后第一次打开，打开你保存的一键设置链接即可自动填好 MW key 和 GitHub 令牌（或在上面手动粘贴一次），查词记录会从 GitHub 自动同步回来。</p>
     </div>
 
     <div class="card setting-card">
@@ -445,6 +474,7 @@
 
 <script>
 "use strict";
+history.scrollRestoration = "manual";
 /* ================= icons ================= */
 var ICONS = {
   speaker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>',
@@ -1505,12 +1535,124 @@ document.addEventListener("visibilitychange",function(){
   }
 });
 
+/* ================= one-click setup link =================
+   The link carries the MW key + GitHub repo/token in the URL fragment
+   (#setup=…), which browsers never send to the server. It is generated
+   locally from this device's saved settings — nothing is baked into the
+   page, so anyone else opening the app can only generate a link from
+   their own (or empty) settings. On open, the settings are saved and
+   the fragment is immediately stripped from the address bar/history. */
+function renderSetupState(msg,isErr,isOk){
+  var el=document.getElementById("setupState");
+  el.textContent=msg||"";
+  el.className="sync-state"+(isErr?" err":(isOk?" ok":""));
+}
+function b64urlEncode(str){
+  return b64encodeUtf8(str).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function b64urlDecode(s){
+  s=String(s).replace(/-/g,"+").replace(/_/g,"/");
+  while(s.length%4) s+="=";
+  return b64decodeUtf8(s);
+}
+function setupLinkBase(){
+  // Always the public deployed site, wherever this copy of the page is
+  // opened from — the link must land on the real app, not on whatever
+  // preview or embedded address happens to be showing it.
+  return "https://alvas.github.io/word-review/";
+}
+document.getElementById("genSetupLink").addEventListener("click",function(){
+  // Use what's currently in the form (and save it), so the link always
+  // matches this device even if the user forgot to tap 保存 first.
+  var mwKey=mwKeyEl.value.trim();
+  var repo=document.getElementById("ghRepo").value.trim();
+  var token=document.getElementById("ghToken").value.trim();
+  var path=document.getElementById("ghPath").value.trim() || "records.json";
+  if((repo || token) && !/^[\w.-]+\/[\w.-]+$/.test(repo)){
+    renderSetupState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。",true);
+    return;
+  }
+  if(!mwKey && !token){
+    renderSetupState("还没有可打包的设置。先在上面粘贴 MW key 或 GitHub 令牌并保存，再生成链接。",true);
+    return;
+  }
+  state.settings.mwKey=mwKey;
+  if(repo || token) state.settings.github={ repo:repo, path:path, token:token };
+  saveLocal(); renderKeyState(); renderGhForm();
+  var payload={ v:1 };
+  if(mwKey) payload.mwKey=mwKey;
+  if(repo && token) payload.github={ repo:repo, path:path, token:token };
+  var link=setupLinkBase()+"#setup="+b64urlEncode(JSON.stringify(payload));
+  var box=document.getElementById("setupLinkBox");
+  document.getElementById("setupLinkText").value=link;
+  box.classList.add("show");
+  var included=[];
+  if(mwKey) included.push("MW key");
+  if(repo && token) included.push("GitHub 仓库和令牌");
+  renderSetupState("已生成，包含 "+included.join("、")+"。复制后存到你自己的备忘录里，当密码保管，别分享。"+
+    (repo && !token ? "注意：GitHub 令牌是空的，这条链接不带同步设置。" : ""),false,true);
+});
+document.getElementById("copySetupLink").addEventListener("click",function(){
+  var ta=document.getElementById("setupLinkText");
+  if(!ta.value) return;
+  function done(){ toast("链接已复制，存到自己的备忘录里"); }
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(ta.value).then(done,function(){
+      ta.select(); toast("复制没成功，长按链接手动复制");
+    });
+  }else{
+    ta.select();
+    try{ document.execCommand("copy"); done(); }
+    catch(e){ toast("长按链接手动复制"); }
+  }
+});
+// Returns a confirmation message if a setup link was applied, "" if the
+// page was opened normally, or null if the link was invalid.
+function applySetupLink(){
+  var m=/(?:^#|&)setup=([^&]+)/.exec(location.hash||"");
+  if(!m) return "";
+  // Strip the secret from the address bar and this history entry right
+  // away, whether or not it turns out to be valid.
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  var data;
+  try{ data=JSON.parse(b64urlDecode(decodeURIComponent(m[1]))); }
+  catch(e){ return null; }
+  if(!data || typeof data!=="object") return null;
+  var applied=[];
+  if(typeof data.mwKey==="string" && data.mwKey.trim() && data.mwKey.length<=200){
+    state.settings.mwKey=data.mwKey.trim();
+    applied.push("MW key");
+  }
+  var g=data.github;
+  if(g && typeof g==="object" &&
+     typeof g.repo==="string" && /^[\w.-]+\/[\w.-]+$/.test(g.repo.trim()) &&
+     typeof g.token==="string" && g.token.trim() && g.token.length<=500){
+    var path=(typeof g.path==="string" && /^[\w./-]+$/.test(g.path.trim()) &&
+              g.path.indexOf("..")<0) ? g.path.trim().replace(/^\/+/, "") : "records.json";
+    state.settings.github={ repo:g.repo.trim(), path:path, token:g.token.trim() };
+    applied.push("GitHub 同步（"+g.repo.trim()+"）");
+  }
+  if(!applied.length) return null;
+  saveLocal();
+  return "已通过一键链接完成设置："+applied.join("、")+" 已保存到这个浏览器，不用再手动粘贴。";
+}
+
 /* ================= init ================= */
+var setupApplied=applySetupLink();
 updateDir();
 renderKeyState();
 renderGhForm();
 renderLookupExtras();
 refreshBadge();
+if(setupApplied){
+  showPage("settings");
+  renderSetupState(setupApplied,false,true);
+  toast("设置已自动填好");
+}else if(setupApplied===null){
+  showPage("settings");
+  renderSetupState("这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。",true);
+  toast("一键设置链接无效");
+}
 if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restores itself
 </script>
 </body>
