@@ -319,7 +319,6 @@
      only the less common ones are marked, with a dotted underline, so
      the text stays readable instead of turning into a wall of links.
      Common words keep the plain text look but still respond to a tap. */
-  .dict .def-hint{color:var(--muted);font-size:12.5px;margin-top:8px;line-height:1.5}
   .dict .def-word{
     background:none;border:0;appearance:none;-webkit-appearance:none;
     padding:3px 1px;margin:-3px -1px;border-radius:6px;
@@ -2430,8 +2429,6 @@ function attachDefWords(box){
     });
   });
 }
-var DEF_HINT_HTML='<div class="def-hint">释义和例句里的词都可以点，'+
-  '带虚线的是较生僻的词，点一下直接查它。</div>';
 function examplesHtml(examples,headword){
   if(!examples.length) return "";
   return '<div class="examples"><h4>例句</h4>'+
@@ -2588,16 +2585,14 @@ function loadMW(word,key,reqId){
     var examples=extras.examples.slice(0,3);
     var html='<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">'+esc(hw)+'</span>'+
       (pr?'<span class="phon">\\ '+esc(pr)+' \\</span>':'')+
-      '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
-      DEF_HINT_HTML;
+      '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
         e.shortdef.map(function(d){
           return "<li>"+linkifyDefText(cleanMWText(d),word)+"</li>";
         }).join("")+"</ol>";
     });
-    html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
-      '<div class="src">释义与例句来自 Merriam-Webster Learner\'s Dictionary；近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
+    html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>';
     box.innerHTML=html;
     var sb=document.getElementById("speakDict");
     if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
@@ -2625,8 +2620,7 @@ function loadFreeDict(word,mwFailed,reqId){
       examples=examples.slice(0,3);
       var html='<h3>英文释义</h3><div class="head"><span class="word">'+esc(entry.word||word)+'</span>'+
         (phon?'<span class="phon">'+esc(phon)+'</span>':'')+
-        '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
-        DEF_HINT_HTML;
+        '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
           (m.definitions||[]).slice(0,3).map(function(d){
@@ -2636,8 +2630,7 @@ function loadFreeDict(word,mwFailed,reqId){
       html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
         '<div class="src">'+(mwFailed
           ? 'Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。'
-          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。')+
-        '近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
+          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。')+'</div>';
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
       if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
