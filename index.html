@@ -159,6 +159,75 @@
   }
   .voice-again{color:var(--accent)}
 
+  /* ---------- photo OCR ---------- */
+  .dir-row .hint{min-width:0}
+  @media (max-width:430px){ .dir-row .hint-more{display:none} }
+  .photo-btn{
+    margin-left:auto;height:40px;border-radius:999px;border:1px solid transparent;
+    background:var(--accent-soft);color:var(--accent);
+    display:inline-flex;align-items:center;gap:5px;padding:0 13px;
+    font-size:14px;font-weight:700;flex:none;
+  }
+  .photo-btn svg{width:18px;height:18px}
+  .photo-btn:active{background:var(--accent);color:var(--accent-ink)}
+  .photo-panel{
+    display:none;margin:0 16px 16px;border-radius:14px;padding:14px 16px;
+    background:var(--accent-soft);
+  }
+  .photo-panel.show{display:block}
+  .photo-panel.error{background:var(--bad-soft)}
+  .photo-head{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+  .photo-head .photo-close{
+    margin-left:auto;width:36px;height:36px;border-radius:50%;border:0;flex:none;
+    background:transparent;color:var(--muted);font-size:17px;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .photo-hint{color:var(--muted);font-size:13.5px;margin-top:5px;line-height:1.55}
+  .photo-choices{display:flex;gap:10px;margin-top:13px}
+  .photo-choice{
+    flex:1;min-height:58px;border-radius:14px;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);font-size:16px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px;
+  }
+  .photo-choice svg{width:21px;height:21px;color:var(--accent);flex:none}
+  .photo-choice:active{background:var(--accent);color:var(--accent-ink)}
+  .photo-choice:active svg{color:var(--accent-ink)}
+  .photo-preview{
+    display:block;width:100%;max-height:150px;object-fit:contain;margin-top:12px;
+    border-radius:12px;background:var(--card);border:1px solid var(--line);
+  }
+  .photo-progress{height:8px;background:var(--card);border-radius:99px;overflow:hidden;margin-top:13px}
+  .photo-progress i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .25s}
+  .photo-progress.indeterminate i{width:38%;animation:photo-slide 1.15s ease-in-out infinite alternate}
+  @keyframes photo-slide{from{margin-left:0}to{margin-left:62%}}
+  @media (prefers-reduced-motion:reduce){.photo-progress.indeterminate i{animation:none}}
+  .photo-status{font-size:14.5px;margin-top:10px;line-height:1.55}
+  .photo-actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .photo-actions button{
+    background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:999px;
+    font-weight:650;font-size:15px;padding:0 20px;min-height:48px;
+  }
+  .photo-actions .photo-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+  .ocr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .ocr-chip{
+    border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;
+    padding:9px 16px;font-size:16.5px;font-weight:650;min-height:44px;word-break:break-word;
+  }
+  .ocr-chip:active{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .ocr-chip.selected{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .ocr-chip.simple{font-size:14.5px;font-weight:550;color:var(--muted);min-height:40px;padding:7px 13px}
+  .ocr-more{
+    margin-top:12px;background:none;border:0;color:var(--accent);font-weight:700;
+    font-size:14.5px;padding:8px 2px;min-height:40px;text-align:left;
+  }
+  .photo-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .photo-summary .picked{font-size:15px;line-height:1.5;flex:1;min-width:150px}
+  .photo-summary .picked b{color:var(--accent)}
+  .photo-summary button{
+    background:var(--card);color:var(--accent);border:1px solid var(--line);border-radius:999px;
+    font-weight:700;font-size:14.5px;padding:0 17px;min-height:44px;
+  }
+
   .result{margin-top:16px;padding:20px;display:none}
   .result.show{display:block}
   .result .from{color:var(--muted);font-size:15px;word-break:break-word}
@@ -406,7 +475,8 @@
     <div class="card translate-card">
       <div class="dir-row">
         <span class="dir-pill" id="dirPill">英 → 中</span>
-        <span class="hint">输入英文或中文，自动识别</span>
+        <span class="hint">输入英文或中文<span class="hint-more">，自动识别</span></span>
+        <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词"><span class="photo-ico"></span>拍照</button>
       </div>
       <div class="input-zone">
         <textarea id="q" rows="2" placeholder="输入单词或中文…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
@@ -430,6 +500,9 @@
           <button class="voice-close" id="voiceClose" hidden>关闭</button>
         </div>
       </div>
+      <div class="photo-panel" id="photoPanel" aria-live="polite"></div>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+      <input type="file" id="albumInput" accept="image/*" hidden />
       <div class="status" id="status"></div>
     </div>
 
@@ -581,10 +654,13 @@ var ICONS = {
   cards:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="14" height="15" rx="2.5"/><path d="M17 3h1.5A2.5 2.5 0 0 1 21 5.5V18"/></svg>',
   list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4" cy="6" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.3" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.3" fill="currentColor" stroke="none"/></svg>',
   mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
+  camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>',
+  image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m4.5 17.5 4.8-4.8 3.2 3.2 3-3 4 4"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>'
 };
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
+document.querySelector(".photo-ico").innerHTML = ICONS.camera;
 [["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
@@ -791,6 +867,7 @@ function startVoice(lang){
     if(lang===voiceLang){ confirmVoice(); return; } // tap same mic again = 确认结束
     cancelVoice(true);
   }
+  if(typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   voiceLang=lang;
   if(!SR){
@@ -937,6 +1014,522 @@ voiceCloseBtn.addEventListener("click",hideVoicePanel);
 document.querySelectorAll("nav.tabs button").forEach(function(b){
   b.addEventListener("click",function(){
     if(b.dataset.page!=="lookup" && voiceActive) cancelVoice(false);
+  });
+});
+
+/* ---------- photo OCR (拍照 / 相册查词) ----------
+   Tap 拍照, choose 拍照 (camera, capture=environment) or 从相册选, and the
+   photo is OCR'd on this device with Tesseract.js (lazy-loaded from CDN
+   only on first use; the photo itself is never uploaded). Recognized
+   English words are listed as tappable chips; tapping one fills the input
+   and looks it up, and the list stays available via 选其他词 so several
+   words from the same sign can be checked one after another.
+   Smart filtering keeps the list short: duplicates, punctuation, numbers,
+   low-confidence noise, very short words and a basic-vocabulary set
+   (the/our/great/park/office/teeth/modern…) are demoted to a collapsed
+   简单词和其余词 group — still tappable, just out of the way. Lowercase
+   primary candidates are also checked against Datamuse (already used for
+   synonyms): cropped-edge fragments and OCR misreads that are not real
+   English words (reat, osmetic, fortable…) are demoted too, while
+   capitalized words are always kept, so brand names like Invisalign
+   survive even though they are in no dictionary. Primary words are
+   ordered with the less common / longer ones first. */
+var photoBtn=document.getElementById("photoBtn"),
+    photoPanel=document.getElementById("photoPanel"),
+    cameraInput=document.getElementById("cameraInput"),
+    albumInput=document.getElementById("albumInput");
+var photoBusy=false, photoGen=0, photoPreviewUrl="",
+    photoPrimary=[], photoSecondary=[], photoSelected="",
+    photoShowSecondary=false;
+var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
+    ocrProgressHandler=null;
+
+var BASIC_WORDS={};
+(("the of and a an in is it you that he she we they i me him her us them my your his its our their mine yours this these those am are was were be been being have has had having do does did done will would can could shall should may might must ought to for with on at by from up down out over under again further then once here there when where why how what which who whom whose all any both each few more most other some such no nor not only own same so than too very just as but or if while although because until per via about into through after before between against during without within along across behind beyond plus except around among above below beside either else enough even ever every himself herself itself myself yourself themselves onto toward towards upon used using well also already always often sometimes never usually probably maybe perhaps together almost quite rather instead however therefore anyway besides finally recently currently especially generally really still yet oh please thank thanks hello hi yes ok okay bye sorry welcome mr mrs miss sir madam www com net org edu gov http https email "+
+"one two three four five six seven eight nine ten eleven twelve first second third hundred thousand million "+
+"time year day week month today tomorrow yesterday morning afternoon evening night hour minute monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december "+
+"people person man woman men women child children kid baby friend family mother father mom dad sister brother son daughter husband wife teacher student doctor "+
+"say get make go know take see come think look want give use find tell work try ask need feel become leave put mean keep let begin seem help talk turn start show hear play run move live bring happen write sit stand lose pay meet continue set learn change lead understand watch follow stop create speak read allow add spend grow open walk win teach offer remember consider appear buy wait serve die send expect build stay fall cut reach kill remain suggest raise pass sell require report decide pull return explain hope carry break receive agree support hit produce eat cover catch draw choose point listen realize place close involve seek throw provide include love like hate wish call came cannot goes going gone got made said seem several thing think used "+
+"way world life hand part eye head face body hair mouth nose ear arm leg foot teeth tooth home house room door window table chair bed car road street avenue drive lane boulevard suite floor building center centre plaza mall hospital clinic school office store shop market park restaurant hotel airport station library museum bank police place city town country state water food money price name word book page story question answer problem fact lot side kind business issue job service health history party result reason research moment air information back parent level phone "+
+"good new last long great little old right big high different small large next early young important public bad able free full special easy clear recent certain strong possible whole short true common poor happy hot cold warm cool fast slow hard soft heavy light dark bright clean dirty safe sure ready simple modern nice fine beautiful pretty quiet loud busy empty cheap expensive hungry tired sick healthy married single available "+
+"america american english chinese china california texas florida arizona nevada washington oregon hawaii alaska york")
+.split(/\s+/)).forEach(function(w){ if(w) BASIC_WORDS[w]=1; });
+
+function ocrStemVariants(w){
+  var out=[w];
+  function add(v){ if(v && v.length>=2 && out.indexOf(v)<0) out.push(v); }
+  if(/ies$/.test(w)) add(w.replace(/ies$/,"y"));
+  if(/es$/.test(w)) add(w.replace(/es$/,""));
+  if(/s$/.test(w) && !/ss$/.test(w)) add(w.replace(/s$/,""));
+  if(/ing$/.test(w)){
+    add(w.replace(/ing$/,"")); add(w.replace(/ing$/,"e"));
+    add(w.replace(/(.)\1ing$/,"$1")); // running -> run
+  }
+  if(/ed$/.test(w)){
+    add(w.replace(/ed$/,"")); add(w.replace(/ed$/,"e"));
+    add(w.replace(/(.)\1ed$/,"$1")); // stopped -> stop
+    if(/ied$/.test(w)) add(w.replace(/ied$/,"y"));
+  }
+  if(/ly$/.test(w)) add(w.replace(/ly$/,""));
+  if(/est$/.test(w)) add(w.replace(/est$/,""));
+  else if(/er$/.test(w)) add(w.replace(/er$/,""));
+  return out;
+}
+function isBasicWord(lower){
+  var parts=lower.split("-");
+  return parts.every(function(p){
+    return ocrStemVariants(p).some(function(v){ return !!BASIC_WORDS[v]; });
+  });
+}
+function ocrWordScore(entry){
+  var w=entry.lower.replace(/[-']/g,"");
+  var score=Math.min(w.length,12)*2;
+  if(entry.capitalized) score+=8;
+  else if(entry.allCaps) score+=6;
+  var uncommon=(w.match(/[jqxzvk]/g)||[]).length;
+  score+=Math.min(uncommon,3)*3;
+  if(/(tion|sion|ity|ous|ive|ology|itis|ectomy|phobia)$/.test(w)) score+=4;
+  return score;
+}
+// Pure filtering step (unit-testable): OCR words [{text,confidence}] ->
+// {primary:[entry…], secondary:[entry…]} with entry.display ready to show.
+function filterOcrWords(words){
+  var byKey={}, order=[];
+  (words||[]).forEach(function(item,idx){
+    var raw=String(item && item.text || "");
+    if(/@|:\/\//.test(raw)) return;
+    if(/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(raw.trim())) return; // URL / domain
+    var conf=(item && typeof item.confidence==="number") ? item.confidence : 90;
+    var matches=raw.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g)||[];
+    matches.forEach(function(token){
+      token=token.replace(/'s$/i,"").replace(/^[-']+|[-']+$/g,"");
+      if(token.length<2) return;
+      var lower=token.toLowerCase();
+      var entry=byKey[lower];
+      if(!entry){
+        entry=byKey[lower]={
+          lower:lower, conf:conf, count:0, firstIndex:idx,
+          capitalized:false, allCaps:false, hasLower:false, hasCaps:false
+        };
+        order.push(entry);
+      }
+      entry.count+=1;
+      entry.conf=Math.max(entry.conf,conf);
+      if(/^[A-Z][a-z]/.test(token)) entry.capitalized=true;
+      if(/^[A-Z][A-Z'-]*$/.test(token) && /[A-Z]/.test(token.slice(1))){
+        entry.allCaps=true; entry.hasCaps=true;
+      }
+      if(/[a-z]/.test(token)) entry.hasLower=true;
+    });
+  });
+  var primary=[], secondary=[];
+  order.forEach(function(entry){
+    var plain=entry.lower.replace(/[-']/g,"");
+    if(entry.conf<25) return;                    // OCR noise, drop entirely
+    if(/(.)\1\1/.test(plain)) return;            // aaa-style garbage
+    if(entry.allCaps && plain.length<=4 && !entry.hasLower)
+      entry.display=entry.lower.toUpperCase();   // acronym: UCLA, MRI
+    else if(entry.capitalized || (entry.allCaps && !entry.hasLower))
+      entry.display=entry.lower.replace(/(^|-)([a-z])/g,function(m,p,c){
+        return p+c.toUpperCase();
+      });
+    else entry.display=entry.lower;
+    var demote =
+      isBasicWord(entry.lower) ||
+      (plain.length<=3 && !entry.allCaps) ||
+      !/[aeiouy]/.test(plain) ||
+      (entry.conf<45 && !(entry.capitalized && plain.length>=7));
+    (demote ? secondary : primary).push(entry);
+  });
+  primary.sort(function(a,b){
+    return ocrWordScore(b)-ocrWordScore(a) || a.firstIndex-b.firstIndex;
+  });
+  if(primary.length>30){
+    secondary=primary.slice(30).concat(secondary);
+    primary=primary.slice(0,30);
+  }
+  secondary.sort(function(a,b){ return a.firstIndex-b.firstIndex; });
+  return { primary:primary, secondary:secondary };
+}
+// Demote lowercase primary candidates that are not real English words
+// (cropped fragments / misreads). Any network trouble keeps the word:
+// filtering must never hide the word the user came for.
+function validateOcrWords(result){
+  var checks=result.primary.filter(function(e){
+    return !e.capitalized && !e.allCaps && e.lower.indexOf("-")<0 &&
+           e.lower.indexOf("'")<0;
+  });
+  if(!checks.length || navigator.onLine===false) return Promise.resolve(result);
+  return Promise.all(checks.map(function(entry){
+    var timedOut=new Promise(function(resolve){
+      setTimeout(function(){ resolve(true); },3500);
+    });
+    var lookup=fetchJSON("https://api.datamuse.com/words?sp="+
+                         encodeURIComponent(entry.lower)+"&max=3")
+      .then(function(data){
+        return (data||[]).some(function(d){
+          return d && d.word===entry.lower && (d.score||0)>1000;
+        });
+      })
+      .catch(function(){ return true; });
+    return Promise.race([lookup,timedOut]).then(function(isReal){
+      entry._notRealWord=!isReal;
+    });
+  })).then(function(){
+    var kept=[], demoted=[];
+    result.primary.forEach(function(e){
+      (e._notRealWord ? demoted : kept).push(e);
+    });
+    if(demoted.length){
+      result.primary=kept;
+      result.secondary=demoted.concat(result.secondary)
+        .sort(function(a,b){ return a.firstIndex-b.firstIndex; });
+    }
+    return result;
+  });
+}
+
+function showPhotoPanel(html,isError){
+  photoPanel.className="photo-panel show"+(isError?" error":"");
+  photoPanel.innerHTML=html;
+}
+function hidePhotoPanel(clearResults){
+  photoPanel.classList.remove("show");
+  if(clearResults){
+    photoPrimary=[]; photoSecondary=[]; photoSelected="";
+    photoShowSecondary=false;
+    if(photoPreviewUrl){ URL.revokeObjectURL(photoPreviewUrl); photoPreviewUrl=""; }
+  }
+}
+function photoHead(title){
+  return '<div class="photo-head"><span>'+esc(title)+'</span>'+
+    '<button class="photo-close" id="photoClose" aria-label="关闭">✕</button></div>';
+}
+function attachPhotoClose(){
+  var b=document.getElementById("photoClose");
+  if(b) b.addEventListener("click",function(){
+    if(photoBusy) cancelPhotoOcr();
+    hidePhotoPanel(true);
+  });
+}
+function renderPhotoChooser(){
+  showPhotoPanel(
+    photoHead("拍照查词")+
+    '<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，'+
+    '点你要查的那个就行。简单词会自动过滤，列表不会很长。'+
+    '照片只在这台设备上识别，不会上传。</div>'+
+    '<div class="photo-choices">'+
+      '<button class="photo-choice" id="photoCamera">'+ICONS.camera+'拍照</button>'+
+      '<button class="photo-choice" id="photoAlbum">'+ICONS.image+'从相册选</button>'+
+    '</div>'+
+    '<div class="photo-actions"><button id="photoCancel">取消</button></div>');
+  attachPhotoClose();
+  document.getElementById("photoCamera").addEventListener("click",function(){
+    cameraInput.click();
+  });
+  document.getElementById("photoAlbum").addEventListener("click",function(){
+    albumInput.click();
+  });
+  document.getElementById("photoCancel").addEventListener("click",function(){
+    hidePhotoPanel(photoPrimary.length===0 && photoSecondary.length===0);
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
+function renderPhotoProgress(statusText){
+  showPhotoPanel(
+    photoHead("正在识别照片")+
+    (photoPreviewUrl
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+    '<div class="photo-progress indeterminate" id="photoProgressWrap">'+
+      '<i id="photoProgressBar"></i></div>'+
+    '<div class="photo-status" id="photoStatusText">'+esc(statusText)+'</div>'+
+    '<div class="photo-actions"><button id="photoOcrCancel">取消识别</button></div>');
+  attachPhotoClose();
+  document.getElementById("photoOcrCancel").addEventListener("click",function(){
+    cancelPhotoOcr();
+    renderPhotoChooser();
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
+function setPhotoProgress(statusText,pct){
+  var text=document.getElementById("photoStatusText"),
+      wrap=document.getElementById("photoProgressWrap"),
+      bar=document.getElementById("photoProgressBar");
+  if(!text || !wrap || !bar) return;
+  if(statusText) text.textContent=statusText;
+  if(typeof pct==="number"){
+    wrap.classList.remove("indeterminate");
+    bar.style.width=Math.max(0,Math.min(100,Math.round(pct)))+"%";
+  }else{
+    wrap.classList.add("indeterminate");
+    bar.style.width="";
+  }
+}
+function renderPhotoError(msg){
+  showPhotoPanel(
+    photoHead("照片识别没成功")+
+    (photoPreviewUrl
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+    '<div class="photo-status">'+esc(msg)+'</div>'+
+    '<div class="photo-actions">'+
+      '<button class="photo-primary" id="photoRetry">换一张照片</button>'+
+      '<button id="photoErrorClose">关闭</button></div>',true);
+  attachPhotoClose();
+  document.getElementById("photoRetry").addEventListener("click",renderPhotoChooser);
+  document.getElementById("photoErrorClose").addEventListener("click",function(){
+    hidePhotoPanel(true);
+  });
+}
+function ocrChipsHtml(list,isSimple){
+  return list.map(function(e){
+    return '<button class="ocr-chip'+(isSimple?" simple":"")+
+      (e.display===photoSelected?" selected":"")+
+      '" data-ocr-word="'+esc(e.display)+'">'+esc(e.display)+'</button>';
+  }).join("");
+}
+function renderPhotoResults(){
+  var total=photoPrimary.length+photoSecondary.length;
+  if(!total){
+    renderPhotoError("这张照片里没有识别出英文单词。"+
+      "换一张更清楚、光线更好、把文字拍正的照片试试；"+
+      "如果文字很小，靠近一点拍，或者只拍你要查的那一段。");
+    return;
+  }
+  var showAll=photoPrimary.length===0 || photoShowSecondary;
+  showPhotoPanel(
+    photoHead("照片里的单词")+
+    (photoPreviewUrl
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+    '<div class="photo-hint">'+
+      (photoPrimary.length
+        ? '已过滤掉简单词，难一点的排在前面。点一个词就查它。'
+        : '照片里都是常见词，已全部列出。点一个词就查它。')+
+    '</div>'+
+    (photoPrimary.length
+      ? '<div class="ocr-chips">'+ocrChipsHtml(photoPrimary,false)+'</div>' : '')+
+    (photoSecondary.length && !showAll
+      ? '<button class="ocr-more" id="photoShowMore">显示简单词和其余 '+
+        photoSecondary.length+' 个词</button>'
+      : '')+
+    (photoSecondary.length && showAll
+      ? '<div class="ocr-chips">'+ocrChipsHtml(photoSecondary,true)+'</div>'+
+        (photoPrimary.length
+          ? '<button class="ocr-more" id="photoShowLess">收起简单词</button>' : '')
+      : '')+
+    '<div class="photo-actions">'+
+      '<button id="photoRetake">换一张照片</button>'+
+      '<button id="photoDone">关闭</button></div>');
+  attachPhotoClose();
+  photoPanel.querySelectorAll("[data-ocr-word]").forEach(function(chip){
+    chip.addEventListener("click",function(){
+      pickOcrWord(chip.dataset.ocrWord);
+    });
+  });
+  var more=document.getElementById("photoShowMore");
+  if(more) more.addEventListener("click",function(){
+    photoShowSecondary=true; renderPhotoResults();
+  });
+  var less=document.getElementById("photoShowLess");
+  if(less) less.addEventListener("click",function(){
+    photoShowSecondary=false; renderPhotoResults();
+  });
+  document.getElementById("photoRetake").addEventListener("click",renderPhotoChooser);
+  document.getElementById("photoDone").addEventListener("click",function(){
+    hidePhotoPanel(true);
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
+function renderPhotoSummary(){
+  showPhotoPanel(
+    '<div class="photo-summary">'+
+      '<div class="picked">已选照片里的 <b>'+esc(photoSelected)+'</b>，正在查。'+
+      '想查照片里的其他词，点右边。</div>'+
+      '<button id="photoPickMore">选其他词</button>'+
+      '<button id="photoSummaryClose">关闭</button>'+
+    '</div>');
+  document.getElementById("photoPickMore").addEventListener("click",renderPhotoResults);
+  document.getElementById("photoSummaryClose").addEventListener("click",function(){
+    hidePhotoPanel(true);
+  });
+}
+function pickOcrWord(word){
+  if(voiceActive) cancelVoice(false);
+  else hideVoicePanel();
+  photoSelected=word;
+  qEl.value=word;
+  updateDir();
+  renderPhotoSummary();
+  doTranslate();
+}
+
+function loadTesseract(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(tesseractPromise) return tesseractPromise;
+  tesseractPromise=new Promise(function(resolve,reject){
+    var script=document.createElement("script");
+    script.src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js";
+    script.async=true;
+    script.onload=function(){
+      if(window.Tesseract) resolve(window.Tesseract);
+      else { tesseractPromise=null; reject(new Error("engine")); }
+    };
+    script.onerror=function(){
+      tesseractPromise=null;
+      reject(new Error("engine"));
+    };
+    document.head.appendChild(script);
+  });
+  return tesseractPromise;
+}
+function getOcrWorker(){
+  if(ocrWorker) return Promise.resolve(ocrWorker);
+  if(ocrWorkerPromise) return ocrWorkerPromise;
+  ocrWorkerPromise=loadTesseract().then(function(Tesseract){
+    return Tesseract.createWorker("eng",1,{
+      logger:function(m){
+        if(ocrProgressHandler) ocrProgressHandler(m);
+      },
+      errorHandler:function(){}
+    });
+  }).then(function(worker){
+    ocrWorker=worker;
+    return worker.setParameters({
+      tessedit_pageseg_mode:"3", user_defined_dpi:"300"
+    }).catch(function(){}).then(function(){ return worker; });
+  }).catch(function(err){
+    ocrWorkerPromise=null;
+    throw err;
+  });
+  return ocrWorkerPromise;
+}
+function cancelPhotoOcr(){
+  photoGen+=1;
+  photoBusy=false;
+  ocrProgressHandler=null;
+  if(ocrWorker){
+    var worker=ocrWorker;
+    ocrWorker=null; ocrWorkerPromise=null;
+    try{ worker.terminate(); }catch(e){}
+  }else{
+    ocrWorkerPromise=null;
+  }
+}
+function prepareOcrCanvas(file){
+  function draw(source,width,height){
+    var longEdge=Math.max(width,height);
+    var scale=1;
+    if(longEdge>2400) scale=2400/longEdge;
+    else if(longEdge<1600) scale=Math.min(1600/longEdge,2);
+    var canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round(width*scale));
+    canvas.height=Math.max(1,Math.round(height*scale));
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality="high";
+    ctx.drawImage(source,0,0,canvas.width,canvas.height);
+    return canvas;
+  }
+  function viaImage(){
+    return new Promise(function(resolve,reject){
+      var img=new Image();
+      img.onload=function(){
+        try{ resolve(draw(img,img.naturalWidth,img.naturalHeight)); }
+        catch(e){ reject(e); }
+      };
+      img.onerror=function(){ reject(new Error("decode")); };
+      img.src=photoPreviewUrl;
+    });
+  }
+  if(window.createImageBitmap){
+    var bitmapPromise;
+    try{
+      bitmapPromise=createImageBitmap(file,{ imageOrientation:"from-image" });
+    }catch(e){
+      bitmapPromise=Promise.reject(e);
+    }
+    return bitmapPromise.then(function(bitmap){
+      var canvas=draw(bitmap,bitmap.width,bitmap.height);
+      if(bitmap.close) bitmap.close();
+      return canvas;
+    }).catch(function(){ return viaImage(); });
+  }
+  return viaImage();
+}
+function handlePhotoFile(file){
+  if(!file) return;
+  if(voiceActive) cancelVoice(false);
+  else hideVoicePanel();
+  var gen=++photoGen;
+  photoBusy=true;
+  photoSelected=""; photoShowSecondary=false;
+  photoPrimary=[]; photoSecondary=[];
+  if(photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
+  photoPreviewUrl=URL.createObjectURL(file);
+  var firstUse=!window.Tesseract && !ocrWorker;
+  renderPhotoProgress(firstUse
+    ? "第一次使用，正在下载识别引擎（需要联网，稍等一下）…"
+    : "正在读取照片…");
+  ocrProgressHandler=function(m){
+    if(gen!==photoGen || !m) return;
+    if(m.status==="recognizing text"){
+      setPhotoProgress("正在识别照片里的单词…",(m.progress||0)*100);
+    }else if(m.status==="loading language traineddata" ||
+             m.status==="initializing api" ||
+             m.status==="initializing tesseract"){
+      setPhotoProgress("正在准备英文识别，第一次会久一点…",null);
+    }else if(m.status==="loading tesseract core"){
+      setPhotoProgress("正在加载识别引擎…",null);
+    }
+  };
+  prepareOcrCanvas(file).then(function(canvas){
+    if(gen!==photoGen) return null;
+    return getOcrWorker().then(function(worker){
+      if(gen!==photoGen) return null;
+      setPhotoProgress("正在识别照片里的单词…",0);
+      return worker.recognize(canvas);
+    });
+  }).then(function(result){
+    if(gen!==photoGen || !result) return null;
+    setPhotoProgress("正在整理单词，过滤简单词…",null);
+    var words=(result.data && result.data.words) || [];
+    if(!words.length && result.data && result.data.text){
+      words=result.data.text.split(/\s+/).filter(Boolean)
+        .map(function(t){ return { text:t, confidence:90 }; });
+    }
+    return validateOcrWords(filterOcrWords(words));
+  }).then(function(filtered){
+    if(gen!==photoGen || !filtered) return;
+    photoBusy=false;
+    ocrProgressHandler=null;
+    photoPrimary=filtered.primary;
+    photoSecondary=filtered.secondary;
+    renderPhotoResults();
+  }).catch(function(err){
+    if(gen!==photoGen) return;
+    photoBusy=false;
+    ocrProgressHandler=null;
+    var msg=(err && err.message==="engine")
+      ? "识别引擎没能下载下来。第一次使用需要联网下载，检查网络后换一张照片再试。"
+      : (err && err.message==="decode")
+        ? "这张照片打不开。换一张 JPG 或 PNG 照片试试。"
+        : "识别时出了问题。换一张更清楚的照片再试一次。";
+    renderPhotoError(msg);
+  });
+}
+photoBtn.addEventListener("click",function(){
+  if(photoBusy){ photoPanel.scrollIntoView({block:"nearest"}); return; }
+  if(voiceActive) cancelVoice(false);
+  else hideVoicePanel();
+  if(photoPrimary.length || photoSecondary.length) renderPhotoResults();
+  else renderPhotoChooser();
+});
+[cameraInput,albumInput].forEach(function(input){
+  input.addEventListener("change",function(){
+    var file=input.files && input.files[0];
+    input.value=""; // allow picking the same photo again
+    handlePhotoFile(file);
   });
 });
 
