@@ -283,11 +283,22 @@
   .dict .ex{color:var(--muted);font-size:14px;margin-top:2px}
   .dict .src{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);line-height:1.6}
   .dict .src a{color:var(--accent)}
-  .dict .usage{
-    margin-top:14px;background:var(--accent-soft);border-radius:12px;
-    padding:12px 14px;font-size:14.5px;line-height:1.65;
+  /* Every word in a definition / example is tappable (tap = look it up);
+     only the less common ones are marked, with a dotted underline, so
+     the text stays readable instead of turning into a wall of links.
+     Common words keep the plain text look but still respond to a tap. */
+  .dict .def-hint{color:var(--muted);font-size:12.5px;margin-top:8px;line-height:1.5}
+  .dict .def-word{
+    background:none;border:0;appearance:none;-webkit-appearance:none;
+    padding:3px 1px;margin:-3px -1px;border-radius:6px;
+    font:inherit;line-height:inherit;color:inherit;text-align:left;
   }
-  .dict .usage b{color:var(--accent)}
+  .dict .def-word.uncommon{
+    color:var(--accent);font-weight:600;
+    text-decoration:underline dotted;text-underline-offset:3px;
+    text-decoration-thickness:1.5px;
+  }
+  .dict .def-word:active{background:var(--accent-soft);color:var(--accent)}
   .dict .examples,.dict .related{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
   .dict .examples h4,.dict .related h4{margin:0 0 8px;font-size:15px;font-weight:700}
   .dict .related h4 span{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:6px}
@@ -561,7 +572,7 @@
   <section class="page" id="page-settings">
     <div class="card setting-card">
       <h3>Merriam-Webster 释义</h3>
-      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音、例句和用法提示，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
+      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音和例句，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。释义和例句里的词都可以点，带虚线的是较生僻的词，点一下就直接查它，不用再手动输入。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
       <div class="key-row">
         <input id="mwKey" type="text" placeholder="粘贴 Merriam-Webster API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button class="primary-btn" id="saveKey">保存</button>
@@ -1976,7 +1987,7 @@ function renderResult(word){
       }
       r.alternatives=r.alternatives.filter(function(a){return a!==t;});
       renderResult(w||word);
-      // The dictionary card (MW 例句/用法/近反义词) must follow the chosen
+      // The dictionary card (MW 例句/近反义词) must follow the chosen
       // English word, not stay on the first translation.
       loadDict(r.dir==="zh-en" ? t : r.input);
       toast("已换成这个译法，复习时按这个记");
@@ -1998,9 +2009,13 @@ function deleteWord(id){
    After the MW (or free-dictionary) definitions we also show:
    - 例句: MW Learner's verbal illustrations (dt "vis"), each with a Chinese
      translation, so the user can see what the word modifies / collocates with.
-   - 用法提示: one short Chinese hint built from MW's own labels (sls/lbs:
-     informal, formal, disapproving…) and grammar notes (sgram: [+ object],
-     [count]…), to judge register and avoid 词不达意.
+   - 可点查的释义词: every word in a definition / example is tappable and
+     looks that word up directly; the less common ones (not in BASIC_WORDS
+     or DEF_COMMON_WORDS below) are marked with a dotted underline, so a
+     hard word inside an explanation — membrane / protons / neutrons in
+     the definition of nucleus — is one tap from its own translation
+     instead of a retype. (The old 用法提示 block was removed at the
+     user's request: it did not help much and took space.)
    - 近义词 / 反义词: merged from Free Dictionary (dictionaryapi.dev) and
      Datamuse (WordNet), since the user's MW key is for Learner's only and
      does not cover the MW Thesaurus. Chips are clickable: tapping one looks
@@ -2021,7 +2036,7 @@ function cleanMWText(t){
 }
 function collectMWExtras(entry,out){
   function pushUnique(list,v){ if(v && list.indexOf(v)<0) list.push(v); }
-  function walk(node,inUns){
+  function walk(node){
     if(Array.isArray(node)){
       // MW dt entries are [type, content] tuples, e.g. ["vis",[{t:"…"}]]
       if(node.length===2 && typeof node[0]==="string"){
@@ -2030,91 +2045,97 @@ function collectMWExtras(entry,out){
           content.forEach(function(v){ pushUnique(out.examples, cleanMWText(v && v.t)); });
           return;
         }
-        if(type==="uns" || type==="snote"){ walk(content,true); return; }
         if(type==="ca" && content && Array.isArray(content.cats)){
           content.cats.forEach(function(c){ pushUnique(out.also, cleanMWText(c && c.catref)); });
           return;
         }
-        if(type==="text"){
-          if(inUns) pushUnique(out.notes, cleanMWText(content));
-          return;
-        }
+        if(type==="text") return;
       }
-      node.forEach(function(n){ walk(n,inUns); });
+      node.forEach(walk);
       return;
     }
     if(node && typeof node==="object"){
       Object.keys(node).forEach(function(k){
-        var v=node[k];
-        if((k==="sls" || k==="lbs") && Array.isArray(v)){
-          v.forEach(function(x){ pushUnique(out.labels, String(x).trim().toLowerCase()); });
-        }else if(k==="sgram" && typeof v==="string"){
-          pushUnique(out.grams, v.trim().toLowerCase());
-        }else if(k!=="meta" && k!=="hwi"){
-          walk(v,inUns);
-        }
+        if(k!=="meta" && k!=="hwi") walk(node[k]);
       });
     }
   }
-  walk(entry,false);
+  walk(entry);
 }
-var LABEL_ZH = {
-  "informal":"口语化，日常聊天常用，正式写作慎用",
-  "formal":"偏正式，日常口语里较少这样说",
-  "slang":"俚语，只适合很随意的场合",
-  "vulgar":"粗俗，慎用",
-  "offensive":"可能冒犯人，慎用",
-  "disapproving":"带贬义或不满的语气",
-  "approving":"带褒义",
-  "humorous":"带幽默或调侃的语气",
-  "old-fashioned":"老式说法，现在较少用",
-  "oldfashioned":"老式说法，现在较少用",
-  "literary":"有文学色彩，日常口语少用",
-  "technical":"专业术语",
-  "chiefly us":"主要在美国使用",
-  "chiefly british":"主要在英国使用",
-  "us":"美国用法",
-  "british":"英国用法",
-  "always used before noun":"只放在名词前面",
-  "only used before noun":"只放在名词前面",
-  "usually used before noun":"多放在名词前面",
-  "not used before noun":"不放在名词前面，多用在 be 等系动词后面",
-  "not usually used before noun":"一般不放在名词前面"
-};
-function usageHint(posList,labels,grams,fromFreeDict){
-  var notes=[];
-  function add(n){ if(n && notes.indexOf(n)<0) notes.push(n); }
-  (labels||[]).forEach(function(l){
-    if(LABEL_ZH[l]) add(LABEL_ZH[l]);
-    else if(l.indexOf("chiefly")===0) add("主要在"+l.replace("chiefly","").trim()+"使用");
+/* Common words beyond the OCR BASIC_WORDS set: everyday + definition
+   vocabulary a learner is likely to know already (central, contain,
+   material, usually, something…). Words outside both sets are treated
+   as 较生僻 and get the dotted-underline link look in definitions —
+   e.g. in "the central part of most cells that contains genetic
+   material and is enclosed in a membrane", cells / genetic / enclosed /
+   membrane are marked and the rest stay plain (but still tappable). */
+var DEF_COMMON_WORDS={};
+(("something someone somebody anything anyone anybody everything everyone everybody nothing nobody none another other others either neither both several various certain particular specific general special central common normal better worse best worst regular standard typical average usual unusual main major minor primary secondary single double whole entire complete total full empty available necessary possible impossible likely unlikely able unable ready willing afraid aware obvious actual former future present recent ancient final serious useful helpful careful difficult simple rough smooth sharp bright loud quiet angry worried tired thirsty dangerous wet dry thick thin wide narrow deep shallow tall huge tiny ugly plain expensive cheap busy quick rapid sudden steady constant frequent rare popular famous "+
+"usually normally generally especially particularly mainly mostly almost nearly quite rather pretty fairly really actually probably possibly perhaps certainly definitely clearly simply exactly finally currently previously originally naturally seriously completely totally entirely partly alone together instead however therefore otherwise besides meanwhile anyway nevertheless although though unless whether since until "+
+"contain include consist involve relate refer describe explain mention suggest indicate represent produce provide create develop increase decrease improve reduce allow require expect decide choose agree refuse accept receive send bring keep set add remove change move turn begin continue finish happen occur exist remain appear feel sound smell taste grow fall rise reach arrive leave enter return follow lead meet visit travel live save support protect control manage organize arrange prepare plan design build break repair cover fill join connect separate divide share compare measure count check test study learn teach read write speak listen talk tell ask answer call shout laugh cry smile sleep wake eat drink cook buy sell pay spend cost earn win lose play watch enjoy prefer remember forget understand believe imagine realize notice recognize consider suppose guess wonder worry care matter belong depend rely succeed fail attempt avoid practice train exercise rest relax wait hurry tend form charge positive negative "+
+"material substance amount number percent section area region surface edge corner center middle bottom inside outside beginning result effect reason cause purpose method manner process system structure pattern shape size weight height length width depth speed temperature pressure energy power force heat metal wood glass paper plastic oil gas fruit vegetable meat bread rice sugar salt milk coffee tea animal plant tree flower garden river lake sea ocean mountain island forest field bridge kitchen bathroom bedroom village parent baby teacher doctor nurse worker farmer driver writer singer artist wall door window floor roof ground land soil stone rock sand ice snow rain wind cloud sky sun moon star fire light sound voice language idea thought mind death health disease pain medicine blood bone skin hair eye ear nose mouth tooth tongue neck shoulder arm hand finger leg foot heart brain stomach back chest face head body "+
+"government company product industry technology computer internet education science history art music movie story book school student office hospital city country world people family friend home house room table chair car road water food money time day year week month morning night today tomorrow yesterday information business service health problem question answer example fact kind type group part place thing way word name point level state condition quality ability action activity event situation position direction relation relationship difference meaning")
+.split(/\s+/)).forEach(function(w){ if(w) DEF_COMMON_WORDS[w]=1; });
+
+function isCommonDefWord(lower){
+  // Hyphenated / apostrophe forms are common only if every part is.
+  return lower.split(/[-']/).every(function(part){
+    if(!part || part.length<=3) return true;
+    return ocrStemVariants(part).some(function(v){
+      return !!BASIC_WORDS[v] || !!DEF_COMMON_WORDS[v];
+    });
   });
-  var gramText=(grams||[]).join(" ");
-  if(/\[\+ object/.test(gramText)) add("后面需要带宾语");
-  if(/\[no object\]/.test(gramText)) add("不带宾语");
-  if(/\[count, noncount\]|\[count,noncount\]/.test(gramText)) add("可数、不可数都可以");
-  else if(/\[noncount\]/.test(gramText)) add("不可数名词，前面不加 a/an");
-  else if(/\[count\]/.test(gramText)) add("可数名词");
-  if(/not used in progressive/.test(gramText)) add("不用进行时");
-  if(/always used with an adverb or preposition/.test(gramText)) add("要和副词或介词搭配使用");
-  (posList||[]).forEach(function(pos){
-    if(pos==="transitive verb") add("后面需要带宾语");
-    if(pos==="intransitive verb") add("不带宾语");
-  });
-  var posZh=(posList||[]).map(function(pos){ return POS_ZH[pos]||""; })
-    .filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(" / ");
-  var head=posZh ? posZh+"。" : "";
-  if(notes.length)
-    return head+notes.join("；")+"。对照下面的例句，看它常和哪些词搭配。";
-  if(fromFreeDict)
-    return head+"免费词典没有 MW 的正式/口语标注，先结合下面的例句判断使用场合和搭配。";
-  return head+"MW 没有标注正式/口语等限制，一般场合都可以用；套用前先对照例句，看它修饰谁、后面接什么。";
 }
-function examplesHtml(examples){
+/* Render definition / example text with every word tappable. Less
+   common words get the .uncommon dotted-underline link look; common
+   words look like plain text but still look up on tap, so a word the
+   user happens not to know is never a dead end. The headword itself
+   (and its inflected forms, e.g. decayed under decay) stays plain —
+   tapping it would only re-look-up the same word. */
+function linkifyDefText(text,headword){
+  var headStems={};
+  String(headword||"").toLowerCase().split(/[^a-z]+/).forEach(function(part){
+    if(part) ocrStemVariants(part).forEach(function(v){ headStems[v]=1; });
+  });
+  function isHeadwordForm(lower){
+    return lower.split(/[-']/).some(function(part){
+      return part && ocrStemVariants(part).some(function(v){ return !!headStems[v]; });
+    });
+  }
+  return String(text||"").split(/([A-Za-z]+(?:[-'][A-Za-z]+)*)/g)
+    .map(function(part,i){
+      if(i%2===0 || part.length<2) return esc(part); // punctuation / spacing
+      var lower=part.toLowerCase();
+      if(isHeadwordForm(lower)) return esc(part);
+      var lookup=lower.replace(/'s$/,"");
+      if(lookup==="can't") lookup="can";
+      else lookup=lookup.replace(/n't$/,"");
+      return '<button type="button" class="def-word'+
+        (isCommonDefWord(lower)?"":" uncommon")+
+        '" data-def-word="'+esc(lookup)+'" aria-label="查词 '+esc(lookup)+'">'+
+        esc(part)+'</button>';
+    }).join("");
+}
+function lookupFromDict(word){
+  if(!word) return;
+  qEl.value=word; updateDir(); doTranslate();
+  document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
+}
+function attachDefWords(box){
+  box.querySelectorAll("[data-def-word]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      lookupFromDict(btn.dataset.defWord);
+    });
+  });
+}
+var DEF_HINT_HTML='<div class="def-hint">释义和例句里的词都可以点，'+
+  '带虚线的是较生僻的词，点一下直接查它。</div>';
+function examplesHtml(examples,headword){
   if(!examples.length) return "";
   return '<div class="examples"><h4>例句</h4>'+
     examples.map(function(ex,i){
       return '<div class="example"><div class="ex-body">'+
-        '<div class="ex-en">'+esc(ex)+'</div>'+
+        '<div class="ex-en">'+linkifyDefText(ex,headword)+'</div>'+
         '<div class="ex-zh" data-ex-zh="'+i+'">中文翻译中…</div></div>'+
         '<button class="icon-btn" data-ex-speak="'+i+'" aria-label="朗读例句">'+ICONS.speaker+'</button></div>';
     }).join("")+'</div>';
@@ -2217,8 +2238,7 @@ function attachRelated(reqId,extraSyn){
       '</div>';
     box.querySelectorAll("[data-rel]").forEach(function(chip){
       chip.addEventListener("click",function(){
-        qEl.value=chip.dataset.rel; updateDir(); doTranslate();
-        document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
+        lookupFromDict(chip.dataset.rel);
       });
     });
   });
@@ -2250,8 +2270,9 @@ function loadMW(word,key,reqId){
     var box=document.getElementById("dict");
     if(!Array.isArray(data) || !data.length || typeof data[0]==="string"){
       box.innerHTML='<h3>Merriam-Webster 释义</h3><p style="color:var(--muted);margin:10px 0 0">MW 词典里没有找到 “'+esc(word)+'”'+
-        (Array.isArray(data)&&data.length ? '，你是不是想查：'+esc(data.slice(0,5).join("、")) : '')+'。</p>'+
+        (Array.isArray(data)&&data.length ? '，你是不是想查：'+linkifyDefText(data.slice(0,5).join("、"),word) : '')+'。</p>'+
         '<div id="relatedBox"></div>';
+      attachDefWords(box);
       attachRelated(reqId,[]);
       return;
     }
@@ -2260,28 +2281,25 @@ function loadMW(word,key,reqId){
     var head=entries[0];
     var hw=(head.hwi&&head.hwi.hw||word).replace(/\*/g,"·");
     var pr=head.hwi&&head.hwi.prs&&head.hwi.prs[0]&&head.hwi.prs[0].mw;
-    var extras={ examples:[], labels:[], grams:[], also:[], notes:[] };
-    var posList=[];
-    entries.forEach(function(e){
-      collectMWExtras(e,extras);
-      var fl=String(e.fl||"").trim().toLowerCase();
-      if(fl && posList.indexOf(fl)<0) posList.push(fl);
-    });
+    var extras={ examples:[], also:[] };
+    entries.forEach(function(e){ collectMWExtras(e,extras); });
     var examples=extras.examples.slice(0,3);
     var html='<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">'+esc(hw)+'</span>'+
       (pr?'<span class="phon">\\ '+esc(pr)+' \\</span>':'')+
       '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
-      '<div class="usage"><b>用法提示：</b>'+
-        esc(usageHint(posList,extras.labels,extras.grams,false))+'</div>';
+      DEF_HINT_HTML;
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
-        e.shortdef.map(function(d){return "<li>"+esc(d)+"</li>";}).join("")+"</ol>";
+        e.shortdef.map(function(d){
+          return "<li>"+linkifyDefText(cleanMWText(d),word)+"</li>";
+        }).join("")+"</ol>";
     });
-    html+=examplesHtml(examples)+'<div id="relatedBox"></div>'+
+    html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
       '<div class="src">释义与例句来自 Merriam-Webster Learner\'s Dictionary；近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
     box.innerHTML=html;
     var sb=document.getElementById("speakDict");
     if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+    attachDefWords(box);
     attachExamples(examples,reqId);
     attachRelated(reqId,extras.also);
   });
@@ -2296,10 +2314,8 @@ function loadFreeDict(word,mwFailed,reqId){
       if(!phon && entry.phonetics){
         for(var i=0;i<entry.phonetics.length;i++){ if(entry.phonetics[i].text){ phon=entry.phonetics[i].text; break; } }
       }
-      var posList=[], examples=[];
+      var examples=[];
       (entry.meanings||[]).slice(0,3).forEach(function(m){
-        var pos=String(m.partOfSpeech||"").trim().toLowerCase();
-        if(pos && posList.indexOf(pos)<0) posList.push(pos);
         (m.definitions||[]).forEach(function(d){
           if(d.example && examples.indexOf(d.example)<0) examples.push(d.example);
         });
@@ -2308,22 +2324,22 @@ function loadFreeDict(word,mwFailed,reqId){
       var html='<h3>英文释义</h3><div class="head"><span class="word">'+esc(entry.word||word)+'</span>'+
         (phon?'<span class="phon">'+esc(phon)+'</span>':'')+
         '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
-        '<div class="usage"><b>用法提示：</b>'+
-          esc(usageHint(posList,[],[],true))+'</div>';
+        DEF_HINT_HTML;
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
           (m.definitions||[]).slice(0,3).map(function(d){
-            return "<li>"+esc(d.definition)+"</li>";
+            return "<li>"+linkifyDefText(d.definition,word)+"</li>";
           }).join("")+"</ol>";
       });
-      html+=examplesHtml(examples)+'<div id="relatedBox"></div>'+
+      html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
         '<div class="src">'+(mwFailed
           ? 'Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。'
-          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义、例句和更细的用法标注。')+
+          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。')+
         '近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
       if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+      attachDefWords(box);
       attachExamples(examples,reqId);
       attachRelated(reqId,[]);
     })
