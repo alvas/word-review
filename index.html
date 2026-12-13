@@ -262,7 +262,7 @@
   .result .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
   .chip{background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;padding:9px 15px;font-size:15px;min-height:40px}
   .saved-note{font-size:13px;color:var(--good);background:var(--good-soft);border-radius:999px;padding:7px 13px;font-weight:600}
-  .result .tools{display:flex;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  .result .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
   .tool-btn{
     border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:42px;
     padding:0 16px;font-size:14px;display:inline-flex;align-items:center;gap:7px;color:var(--ink);
@@ -325,6 +325,26 @@
     font-size:15px;min-height:42px;
   }
   .recent-chip span{color:var(--muted);margin-left:6px;font-size:13.5px}
+  .recent-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .kind-tag{
+    display:inline-block;font-style:normal;background:var(--accent-soft);color:var(--accent);
+    border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-right:6px;vertical-align:2px;
+  }
+  /* ---------- sentences ---------- */
+  textarea#q.long-input{font-size:20px}
+  @media (min-width:640px){ textarea#q.long-input{font-size:22px} }
+  .result .from.sentence{font-size:16.5px;line-height:1.55}
+  .result .to.sentence{font-size:24px;line-height:1.45;font-weight:650}
+  .key-words{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+  .key-words h4{margin:0 0 4px;font-size:15px;font-weight:700}
+  .key-words .key-words-hint{color:var(--muted);font-size:13px;margin-bottom:10px}
+  .key-word-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .flash.sentence .front{font-size:28px;line-height:1.45}
+  .flash.sentence .back{font-size:24px;line-height:1.45}
+  .quiz-q .front.sentence{font-size:26px;line-height:1.45}
+  .option.sentence-opt{font-size:16.5px;line-height:1.5}
+  .word-main.sentence .pair{font-size:16.5px;line-height:1.45}
+  .word-main.sentence .pair .zh{display:block;margin-top:2px;font-size:15px}
 
   /* ---------- review / exam ---------- */
   .mode-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
@@ -500,11 +520,11 @@
     <div class="card translate-card">
       <div class="dir-row">
         <span class="dir-pill" id="dirPill">英 → 中</span>
-        <span class="hint">输入英文或中文<span class="hint-more">，自动识别</span></span>
+        <span class="hint">输入英文或中文<span class="hint-more">，词或句子都可以，自动识别</span></span>
         <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词"><span class="photo-ico"></span>拍照</button>
       </div>
       <div class="input-zone">
-        <textarea id="q" rows="2" placeholder="输入单词或中文…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <textarea id="q" rows="2" placeholder="输入单词、中文或一句话…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <button class="clear-btn" id="clearBtn" aria-label="清空">✕</button>
       </div>
       <div class="input-actions">
@@ -553,7 +573,7 @@
   <!-- ============ 记录 ============ -->
   <section class="page" id="page-history">
     <div class="stats">
-      <div class="stat"><b id="statTotal">0</b><span>已查单词</span></div>
+      <div class="stat"><b id="statTotal">0</b><span>词 / 句子</span></div>
       <div class="stat"><b id="statDue">0</b><span>今天待复习</span></div>
       <div class="stat"><b id="statMastered">0</b><span>已巩固（30天+）</span></div>
     </div>
@@ -582,7 +602,7 @@
 
     <div class="card setting-card">
       <h3>记忆曲线复习节奏</h3>
-      <p>每个查过的词都会按下面的间隔安排复习。复习时记得，就进入下一个更长的间隔；不记得，就回到第 1 天重新开始。考试答错的词也会回到第 1 天。</p>
+      <p>每个查过的词和句子都会按下面的间隔安排复习。单词复习时看英文想中文，句子复习时看中文想英文怎么说。记得，就进入下一个更长的间隔；不记得，就回到第 1 天重新开始。考试答错的也会回到第 1 天。</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -652,7 +672,7 @@
 
     <div class="card setting-card">
       <h3>清空记录</h3>
-      <p>删掉全部查词记录和复习计划，无法恢复。单个查错的词可以在「记录」里逐个删除，不用清空。</p>
+      <p>删掉全部查词记录和复习计划，无法恢复。单个查错的词或句子可以在「记录」里逐个删除，不用清空。</p>
       <button class="danger-btn" id="clearAll">清空全部记录</button>
     </div>
   </section>
@@ -768,11 +788,11 @@ function toast(msg){
   t.textContent=msg; t.classList.add("show");
   clearTimeout(t._h); t._h=setTimeout(function(){t.classList.remove("show");},2200);
 }
-function speak(text, lang){
+function speak(text, lang, rate){
   if(!("speechSynthesis" in window) || !text) return;
   speechSynthesis.cancel();
   var u=new SpeechSynthesisUtterance(text);
-  u.lang = lang || "en-US"; u.rate = 0.92;
+  u.lang = lang || "en-US"; u.rate = rate || 0.92;
   speechSynthesis.speak(u);
 }
 function shuffle(a){
@@ -818,13 +838,47 @@ var lastResult=null; // {wordId, input, translation, dir, alternatives}
 function detectDir(text){
   return /[一-鿿]/.test(text) ? "zh-en" : "en-zh";
 }
+/* Word vs sentence: a sentence is translated whole and reviewed in the
+   production direction (see renderFlash: 看中文，想英文怎么说), while a
+   word/phrase keeps the dictionary treatment (MW, 多种译法, 近反义词).
+   Chinese: 5+ characters, or 4+ with sentence punctuation, counts as a
+   sentence （我想去学校 / 我想喝杯咖啡）; shorter stays a word/phrase
+   （蛀牙 / 心不在焉）. English: 4+ words, or 3 words opening like a
+   sentence (How are you / I need help / Please help me). */
+function isSentenceInput(text,dir){
+  var t=String(text||"").trim();
+  if(!t) return false;
+  dir=dir||detectDir(t);
+  var latinWords=t.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g)||[];
+  if(latinWords.length>=4) return true;
+  if(dir==="zh-en"){
+    var cjk=(t.match(/[一-鿿]/g)||[]).length;
+    if(cjk>=5) return true;
+    return cjk>=4 && /[，。！？；、]/.test(t);
+  }
+  if(latinWords.length===3){
+    if(/[.!?;]/.test(t)) return true;
+    return /^(i|you|he|she|we|they|it|how|what|where|when|why|who|can|could|would|do|does|did|is|are|was|were|please|thank|thanks|let)$/
+      .test(latinWords[0].toLowerCase());
+  }
+  return false;
+}
+function recordKind(w){ return w && w.kind==="sentence" ? "sentence" : "word"; }
 function updateDir(){
   var t=qEl.value.trim();
   clearBtn.classList.toggle("show", t.length>0);
   // Nothing to read aloud yet: keep the speaker out of the row entirely
   // (display:none via [hidden], so it takes no space) until text exists.
   speakInputBtn.hidden = t.length===0;
-  dirPill.textContent = detectDir(t)==="zh-en" ? "中 → 英" : "英 → 中";
+  var dir=detectDir(t);
+  dirPill.textContent = (dir==="zh-en" ? "中 → 英" : "英 → 中")+
+    (isSentenceInput(t,dir) ? " · 句子" : "");
+  // Long input (a sentence) gets a smaller font and a taller box, so the
+  // whole sentence stays visible while typing instead of scrolling inside
+  // a two-line, 26px box.
+  qEl.classList.toggle("long-input", t.length>24);
+  qEl.style.height="auto";
+  qEl.style.height = t ? Math.min(Math.max(qEl.scrollHeight,76),190)+"px" : "";
 }
 qEl.addEventListener("input",updateDir);
 qEl.addEventListener("keydown",function(e){
@@ -920,7 +974,13 @@ var recog=null, voiceActive=false, voiceLang="zh-CN",
 
 function cleanVoiceText(text,lang){
   var t=String(text||"").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g,"");
+  // A spoken sentence keeps its ending 。！？.!? (it carries the tone —
+  // question vs statement — into the translation); a single word drops it.
+  var endMark=(t.match(/([。！？.!?])$/)||[])[1]||"";
+  var sentenceLike=(t.match(/[一-鿿]/g)||[]).length>=5 ||
+                   (t.match(/[A-Za-z]+/g)||[]).length>=3;
   t=t.replace(/[。．.，,、；;：:！!？?]+$/,"").trim();
+  if(endMark && sentenceLike) t+=endMark;
   if(lang==="zh-CN") t=t.replace(/\s+/g,"");
   else t=t.replace(/\s+/g," ");
   return t;
@@ -983,7 +1043,7 @@ function startVoice(lang){
   voiceConfirming=false; voiceCancelled=false; voiceRestarts=0;
   voiceAlts.innerHTML="";
   showVoicePanel("", lang==="zh-CN" ? "正在听…请说中文" : "正在听…请说英文",
-    "",true,"说完后点「确认结束」，识别出的词会填到输入框，再点「翻译」查词。");
+    "",true,"说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。");
   voiceButtons("listening");
   renderVoiceLive();
   recog=new SR();
@@ -1084,7 +1144,7 @@ function finalizeVoice(){
     return a.toLowerCase()!==text.toLowerCase();
   }).slice(0,3);
   showVoicePanel("done","已识别",text,false,
-    "确认无误后点「翻译」查词；不对可以直接改输入框，或重新录音。");
+    "确认无误后点「翻译」；不对可以直接改输入框，或重新录音。");
   voiceAlts.innerHTML = alts.length
     ? "<span>也可能是：</span>"+alts.map(function(a){
         return '<button type="button" data-voice-alt="'+esc(a)+'">'+esc(a)+'</button>';
@@ -1690,7 +1750,7 @@ function translateMyMemory(text,dir){
       });
     var main = data && data.responseData && data.responseData.translatedText;
     main = main ? String(main).trim() : "";
-    var sentenceLike = text.length>12 || /[\s。．.!！?？]/.test(text.trim());
+    var sentenceLike = isSentenceInput(text,dir) || text.length>12 || /[\s。．.!！?？]/.test(text.trim());
     if(exact.length){
       // Prefer the service's main text only if an exact match confirms it;
       // otherwise the best exact match wins over an unconfirmed main.
@@ -1862,19 +1922,31 @@ function doTranslate(){
   var text=qEl.value.trim();
   if(!text){ qEl.focus(); return; }
   var dir=detectDir(text);
+  var kind=isSentenceInput(text,dir) ? "sentence" : "word";
   goBtn.disabled=true; goBtn.textContent="翻译中…"; setStatus("");
   // Validated pipeline (see translateChecked): Google dictionary results
   // first, then a second Google host, then exact-match-only MyMemory.
   // Nothing is recorded unless a believable translation comes back.
   translateChecked(text,dir)
     .then(function(res){
-      var meanings=flatMeanings(res);
-      var word=recordLookup(text,res.text,dir,meanings);
+      // A sentence keeps only its whole translation: dictionary groups /
+      // alternative fragments would be noise, and there is no MW entry
+      // for a sentence. Its 重点词 chips (renderResult) are the bridge
+      // back to single-word lookup instead.
+      var meanings= kind==="sentence" ? [] : flatMeanings(res);
+      var word=recordLookup(text,res.text,dir,meanings,kind);
       lastResult={ wordId:word.id, input:text, translation:res.text, mainText:res.text,
-                   dir:dir, alternatives:res.alternatives||[],
-                   groups:res.groups||[], translit:res.translit||"" };
+                   dir:dir, kind:kind,
+                   alternatives: kind==="sentence" ? [] : (res.alternatives||[]),
+                   groups: kind==="sentence" ? [] : (res.groups||[]),
+                   translit:res.translit||"" };
       renderResult(word);
-      loadDict(dir==="en-zh" ? text : res.text);
+      if(kind==="sentence"){
+        dictReqId++; // cancel any in-flight dictionary fill for a previous word
+        document.getElementById("dict").classList.remove("show");
+      }else{
+        loadDict(dir==="en-zh" ? text : res.text);
+      }
       renderRecent(); refreshBadge();
     })
     .catch(function(){
@@ -1883,7 +1955,7 @@ function doTranslate(){
     .then(function(){ goBtn.disabled=false; goBtn.textContent="翻译"; });
 }
 
-function recordLookup(input,translation,dir,meanings){
+function recordLookup(input,translation,dir,meanings,kind){
   var key=input.trim().toLowerCase();
   var now=Date.now();
   var existing=null;
@@ -1892,14 +1964,16 @@ function recordLookup(input,translation,dir,meanings){
     existing.translation=translation;
     existing.en = dir==="en-zh" ? input : translation;
     existing.zh = dir==="en-zh" ? translation : input;
-    if(meanings && meanings.length>1) existing.meanings=meanings;
+    if(kind==="sentence") existing.meanings=[];
+    else if(meanings && meanings.length>1) existing.meanings=meanings;
+    existing.kind=kind||recordKind(existing);
     existing.dir=dir; existing.count+=1; existing.lastAt=now; existing.updatedAt=now;
     save(); return existing;
   }
   if(state.deleted) delete state.deleted[key];
   var w={
     id:"w"+now.toString(36)+Math.random().toString(36).slice(2,7),
-    input:input, translation:translation, dir:dir,
+    input:input, translation:translation, dir:dir, kind:kind||"word",
     meanings:(meanings && meanings.length>1) ? meanings : [],
     en: dir==="en-zh" ? input : translation,
     zh: dir==="en-zh" ? translation : input,
@@ -1908,6 +1982,23 @@ function recordLookup(input,translation,dir,meanings){
     reviews:0, correct:0, wrong:0
   };
   state.words.push(w); save(); return w;
+}
+
+/* Content words of a sentence's English side, for the 重点词 chips:
+   basic vocabulary (the / have / tomorrow…) is filtered out with the
+   same set the photo OCR uses, so what remains is the vocabulary worth
+   learning from this sentence. Tapping a chip looks that word up on
+   its own and records it for review too. */
+function sentenceKeyWords(english){
+  var seen={}, out=[];
+  (String(english||"").match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g)||[]).forEach(function(raw){
+    var w=raw.toLowerCase().replace(/'s$/,"");
+    if(w.length<3 || seen[w]) return;
+    if(/n't$|'re$|'ve$|'ll$|'d$|'m$/.test(w)) return; // contractions
+    if(isBasicWord(w)) return;
+    seen[w]=1; out.push(w);
+  });
+  return out.slice(0,8);
 }
 
 function renderResult(word){
@@ -1940,21 +2031,43 @@ function renderResult(word){
         }).join("")+'</div>';
     }
   }
+  var isSentence=r.kind==="sentence";
+  var keyWords=isSentence
+    ? sentenceKeyWords(r.dir==="zh-en" ? r.translation : r.input) : [];
+  var keyHtml=keyWords.length
+    ? '<div class="key-words"><h4>这句里的重点词</h4>'+
+      '<div class="key-words-hint">点一个词，单独查它，也会记入复习</div>'+
+      '<div class="key-word-chips">'+keyWords.map(function(w){
+        return '<button class="chip" data-key-word="'+esc(w)+'">'+esc(w)+'</button>';
+      }).join("")+'</div></div>'
+    : "";
+  var delLabel=isSentence ? "删掉这句" : "删掉这个词";
   box.innerHTML =
-    '<div class="from">'+esc(r.input)+'</div>'+
-    '<div class="to">'+esc(r.translation)+'</div>'+
+    '<div class="from'+(isSentence?" sentence":"")+'">'+esc(r.input)+'</div>'+
+    '<div class="to'+(isSentence?" sentence":"")+'">'+esc(r.translation)+'</div>'+
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
     '<div class="meta"><span class="saved-note">已记入复习计划 · '+esc(dueLabel(word))+'（查过 '+word.count+' 次）</span></div>'+
     groupsHtml+
     (alts ? '<div class="meta">'+alts+'</div>' : '')+
+    keyHtml+
     '<div class="tools">'+
       '<button class="tool-btn" id="speakResult">'+ICONS.speaker+'朗读</button>'+
+      (isSentence ? '<button class="tool-btn" id="speakSlowResult">'+ICONS.speaker+'慢速</button>' : '')+
       '<button class="tool-btn" id="copyResult">'+ICONS.copy+'复制</button>'+
-      '<button class="tool-btn danger" id="delResult">'+ICONS.trash+'删掉这个词</button>'+
+      '<button class="tool-btn danger" id="delResult">'+ICONS.trash+delLabel+'</button>'+
     '</div>';
   box.classList.add("show");
   document.getElementById("speakResult").addEventListener("click",function(){
     speak(r.translation, r.dir==="zh-en" ? "en-US" : "zh-CN");
+  });
+  var slowBtn=document.getElementById("speakSlowResult");
+  if(slowBtn) slowBtn.addEventListener("click",function(){
+    speak(r.translation, r.dir==="zh-en" ? "en-US" : "zh-CN", 0.62);
+  });
+  box.querySelectorAll("[data-key-word]").forEach(function(chip){
+    chip.addEventListener("click",function(){
+      lookupFromDict(chip.dataset.keyWord);
+    });
   });
   document.getElementById("copyResult").addEventListener("click",function(){
     if(navigator.clipboard) navigator.clipboard.writeText(r.translation).then(function(){toast("已复制");});
@@ -1963,7 +2076,7 @@ function renderResult(word){
   del.addEventListener("click",function(){
     if(!del.classList.contains("confirming")){
       del.classList.add("confirming"); del.textContent="确认删除？";
-      setTimeout(function(){ if(del.isConnected){del.classList.remove("confirming"); del.innerHTML=ICONS.trash+"删掉这个词";} },3000);
+      setTimeout(function(){ if(del.isConnected){del.classList.remove("confirming"); del.innerHTML=ICONS.trash+delLabel;} },3000);
       return;
     }
     deleteWord(r.wordId);
@@ -2362,7 +2475,9 @@ function renderRecent(){
   if(!recent.length){ box.style.display="none"; return; }
   box.style.display="block";
   document.getElementById("recentList").innerHTML=recent.map(function(w){
-    return '<button class="recent-chip" data-relookup="'+esc(w.input)+'">'+esc(w.en)+'<span>'+esc(w.zh)+'</span></button>';
+    return '<button class="recent-chip" data-relookup="'+esc(w.input)+'" title="'+esc(w.en)+' · '+esc(w.zh)+'">'+
+      (recordKind(w)==="sentence" ? '<i class="kind-tag">句</i>' : '')+
+      esc(w.en)+'<span>'+esc(w.zh)+'</span></button>';
   }).join("");
   box.querySelectorAll("[data-relookup]").forEach(function(chip){
     chip.addEventListener("click",function(){
@@ -2400,7 +2515,7 @@ function renderDueBanner(){
   }
   var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
   banner.innerHTML='<div class="due-banner"><div class="txt"><b>今天的复习完成了</b>'+
-    '<span>下一个词'+esc(dueLabel(next))+' · 共记录 '+total+' 个词</span></div>'+
+    '<span>下一条'+esc(dueLabel(next))+' · 共记录 '+total+' 条（词和句子）</span></div>'+
     '<button id="bannerGo">提前练习</button></div>';
   document.getElementById("bannerGo").addEventListener("click",function(){
     banner.innerHTML="";
@@ -2412,8 +2527,8 @@ function renderReviewHome(){
   renderDueBanner();
   var body=document.getElementById("reviewBody");
   if(state.words.length===0){
-    body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的词</div>'+
-      '<p>先去查几个单词。查过的词会自动记下来，并按记忆曲线安排复习：查完第 1 天、第 3 天、第 7 天……不断重复，直到记住。</p>'+
+    body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的内容</div>'+
+      '<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，并按记忆曲线安排复习：查完第 1 天、第 3 天、第 7 天……不断重复。单词看英文想中文，句子看中文想英文怎么说，直到记住。</p>'+
       '<button class="primary-btn" id="goLookup">去查词</button></div>';
     document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
     return;
@@ -2433,7 +2548,7 @@ function startFlash(practiceAll){
     renderDueBanner();
     document.getElementById("reviewBody").innerHTML=
       '<div class="review-note">点上面的「提前练习」可以先练一遍全部 '+state.words.length+
-      ' 个词，不会改变复习计划；也可以切换到考试模式。</div>';
+      ' 条（词和句子），不会改变复习计划；也可以切换到考试模式。</div>';
     return;
   }
   session={
@@ -2447,8 +2562,8 @@ function renderFlash(){
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
     body.innerHTML='<div class="card empty"><div class="big">复习完成</div>'+
-      '<p>这一轮 '+session.total+' 个词：记得 '+session.remembered+' 个，不记得 '+session.forgot+' 个。'+
-      (session.practice ? '这是提前练习，复习计划没有改变。' : '记得的词已经排到更远的下一次，不记得的明天会再出现。')+'</p>'+
+      '<p>这一轮 '+session.total+' 条：记得 '+session.remembered+' 条，不记得 '+session.forgot+' 条。'+
+      (session.practice ? '这是提前练习，复习计划没有改变。' : '记得的已经排到更远的下一次，不记得的明天会再出现。')+'</p>'+
       '<button class="primary-btn" id="flashAgain">再来一轮</button></div>';
     document.getElementById("flashAgain").addEventListener("click",function(){ startFlash(session.practice); });
     refreshBadge();
@@ -2458,20 +2573,31 @@ function renderFlash(){
   if(!w){ session.queue.shift(); renderFlash(); return; }
   var pct=Math.round(session.done/Math.max(1,session.total+Object.keys(session.retried).length)*100);
   var nextInterval=INTERVALS[Math.min(w.stage+1,INTERVALS.length-1)];
+  // A sentence is reviewed in the production direction — Chinese in
+  // front, recall how to say it in English — because the point is to
+  // be able to say it next time, not just recognize it. Words keep
+  // English -> Chinese. The speaker reads the front before reveal and
+  // the English answer after.
+  var isSentence=recordKind(w)==="sentence";
+  var frontText=isSentence ? w.zh : w.en;
+  var backText=isSentence ? w.en : w.zh;
   body.innerHTML=
     '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
     '<div class="progress-label"><span>'+(session.practice?"提前练习":"今日复习")+' · 已完成 '+session.done+' / '+session.total+'</span>'+
-    '<span>还剩 '+session.queue.length+' 个</span></div>'+
-    '<div class="card flash'+(session.revealed?" revealed":"")+'" id="flashCard">'+
-      '<div class="side-label">英文 · 先在心里想中文意思</div>'+
-      '<div class="front">'+esc(w.en)+'</div>'+
-      '<div class="speak-row"><button class="icon-btn" id="speakFlash" aria-label="朗读">'+ICONS.speaker+'</button></div>'+
-      '<div class="back">'+esc(w.zh)+
-        ((w.dir==="en-zh" && w.meanings && w.meanings.length>1)
+    '<span>还剩 '+session.queue.length+' 条</span></div>'+
+    '<div class="card flash'+(isSentence?" sentence":"")+(session.revealed?" revealed":"")+'" id="flashCard">'+
+      '<div class="side-label">'+(isSentence
+        ? '句子 · 看中文，先在心里想英文怎么说'
+        : '英文 · 先在心里想中文意思')+'</div>'+
+      '<div class="front">'+esc(frontText)+'</div>'+
+      '<div class="speak-row"><button class="icon-btn" id="speakFlash" aria-label="'+
+        (isSentence && !session.revealed ? '朗读中文' : '朗读英文')+'">'+ICONS.speaker+'</button></div>'+
+      '<div class="back">'+esc(backText)+
+        ((!isSentence && w.dir==="en-zh" && w.meanings && w.meanings.length>1)
           ? '<div class="back-meanings">其他译法：'+esc(w.meanings.filter(function(m){return m!==w.zh;}).slice(0,5).join("、"))+'</div>'
           : '')+
       '</div>'+
-      '<div class="tap-hint">点卡片看答案</div>'+
+      '<div class="tap-hint">'+(isSentence ? '想好了点卡片，看英文怎么说' : '点卡片看答案')+'</div>'+
     '</div>'+
     '<div class="judge'+(session.revealed?" show":"")+'" id="judgeRow">'+
       '<button class="no" id="judgeNo">不记得<small>明天再复习</small></button>'+
@@ -2482,7 +2608,9 @@ function renderFlash(){
     if(!session.revealed){ session.revealed=true; renderFlash(); }
   });
   document.getElementById("speakFlash").addEventListener("click",function(e){
-    e.stopPropagation(); speak(w.en,"en-US");
+    e.stopPropagation();
+    if(isSentence && !session.revealed) speak(w.zh,"zh-CN");
+    else speak(w.en,"en-US");
   });
   if(session.revealed){
     document.getElementById("judgeYes").addEventListener("click",function(){ judgeFlash(true); });
@@ -2528,15 +2656,23 @@ function judgeFlash(remembered){
 var quiz=null;
 function startQuiz(){
   var body=document.getElementById("reviewBody");
-  if(state.words.length<4){
-    body.innerHTML='<div class="card empty"><div class="big">词还不够出题</div>'+
-      '<p>考试模式会从你查过的词里出选择题，至少需要 4 个词。现在有 '+state.words.length+' 个，再查 '+(4-state.words.length)+' 个就能开考。</p>'+
+  // Sentences join the exam only once there are at least 4 of them:
+  // their distractors must be other sentences, or the right answer is
+  // obvious by length alone. Until then they are flashcard-only.
+  var sentenceCount=state.words.filter(function(w){return recordKind(w)==="sentence";}).length;
+  var quizPool=state.words.filter(function(w){
+    return recordKind(w)==="word" || sentenceCount>=4;
+  });
+  if(quizPool.length<4){
+    body.innerHTML='<div class="card empty"><div class="big">还不够出题</div>'+
+      '<p>考试模式会从你查过的内容里出选择题，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡复习里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
       '<button class="primary-btn" id="goLookup2">去查词</button></div>';
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
     return;
   }
-  var due=dueWords(), rest=state.words.filter(function(w){return due.indexOf(w)<0;});
-  var picked=shuffle(due).concat(shuffle(rest)).slice(0,Math.min(10,state.words.length));
+  var due=quizPool.filter(function(w){return dueWords().indexOf(w)>=0;});
+  var rest=quizPool.filter(function(w){return due.indexOf(w)<0;});
+  var picked=shuffle(due).concat(shuffle(rest)).slice(0,Math.min(10,quizPool.length));
   quiz={ ids:picked.map(function(w){return w.id;}), idx:0, score:0, answered:false };
   renderQuiz();
 }
@@ -2546,18 +2682,23 @@ function renderQuiz(){
     var pct=Math.round(quiz.score/quiz.ids.length*100);
     body.innerHTML='<div class="card empty"><div class="big">考试完成：'+quiz.score+' / '+quiz.ids.length+'</div>'+
       '<p>正确率 '+pct+'%。'+(quiz.score===quiz.ids.length
-        ? '全对，这些词已经记得很牢了。'
-        : '答错的词已经回到明天的复习列表，明天会再见到它们。')+'</p>'+
+        ? '全对，这些已经记得很牢了。'
+        : '答错的已经回到明天的复习列表，明天会再见到它们。')+'</p>'+
       '<button class="primary-btn" id="quizAgain">再考一次</button></div>';
     document.getElementById("quizAgain").addEventListener("click",startQuiz);
     refreshBadge();
     return;
   }
   var w=wordById(quiz.ids[quiz.idx]);
-  var askEn = Math.random()<0.7; // mostly EN -> choose ZH
+  var isSentence=recordKind(w)==="sentence";
+  // Sentences are always asked production-style: Chinese -> pick the
+  // English way to say it. Words are mostly EN -> choose ZH.
+  var askEn = isSentence ? false : Math.random()<0.7;
   var front = askEn ? w.en : w.zh;
   var answer = askEn ? w.zh : w.en;
-  var pool=state.words.filter(function(x){return x.id!==w.id;})
+  var pool=state.words.filter(function(x){
+      return x.id!==w.id && recordKind(x)===recordKind(w);
+    })
     .map(function(x){return askEn?x.zh:x.en;})
     .filter(function(t,i,a){return t && t!==answer && a.indexOf(t)===i;});
   var options=shuffle([answer].concat(shuffle(pool).slice(0,3)));
@@ -2566,12 +2707,14 @@ function renderQuiz(){
   body.innerHTML=
     '<div class="progress"><i style="width:'+Math.round(quiz.idx/quiz.ids.length*100)+'%"></i></div>'+
     '<div class="progress-label"><span>第 '+(quiz.idx+1)+' / '+quiz.ids.length+' 题</span><span>得分 '+quiz.score+'</span></div>'+
-    '<div class="card quiz-q"><div class="side-label">'+(askEn?"这个英文是什么意思？":"这个中文用英文怎么说？")+'</div>'+
-    '<div class="front">'+esc(front)+'</div>'+
+    '<div class="card quiz-q"><div class="side-label">'+(isSentence
+      ? "这句话用英文怎么说？"
+      : (askEn?"这个英文是什么意思？":"这个中文用英文怎么说？"))+'</div>'+
+    '<div class="front'+(isSentence?" sentence":"")+'">'+esc(front)+'</div>'+
     (askEn?'<div style="margin-top:14px"><button class="icon-btn" id="speakQuiz" aria-label="朗读">'+ICONS.speaker+'</button></div>':"")+
     '</div>'+
     '<div class="options">'+options.map(function(o){
-      return '<button class="option" data-opt="'+esc(o)+'">'+esc(o)+'</button>';
+      return '<button class="option'+(isSentence?" sentence-opt":"")+'" data-opt="'+esc(o)+'">'+esc(o)+'</button>';
     }).join("")+'</div>'+
     '<div id="quizFoot"></div>';
   var sq=document.getElementById("speakQuiz");
@@ -2606,7 +2749,7 @@ function answerQuiz(btn){
     save();
   }
   var foot=document.getElementById("quizFoot");
-  foot.innerHTML='<div class="score-line">'+(right?"答对了":"答错了，正确答案已标绿，这个词明天会再复习")+'</div>'+
+  foot.innerHTML='<div class="score-line">'+(right?"答对了":"答错了，正确答案已标绿，明天会再复习")+'</div>'+
     '<button class="primary-btn quiz-next" id="quizNext">'+(quiz.idx+1>=quiz.ids.length?"看成绩":"下一题")+'</button>';
   document.getElementById("quizNext").addEventListener("click",function(){
     quiz.idx+=1; renderQuiz();
@@ -2635,13 +2778,13 @@ function renderHistory(){
   });
   if(!state.words.length){
     list.innerHTML='<div class="card empty"><div class="big">还没有记录</div>'+
-      '<p>你查过的每一个词都会记在这里，包括查的次数和下一次复习时间。查错的词可以随时删掉。</p>'+
+      '<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>'+
       '<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>';
     document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
     return;
   }
   if(!words.length){
-    list.innerHTML='<div class="card empty"><p>没有找到包含 “'+esc(q)+'” 的词。</p></div>';
+    list.innerHTML='<div class="card empty"><p>没有找到包含 “'+esc(q)+'” 的内容。</p></div>';
     return;
   }
   var todayEnd=startOfDay(Date.now())+86400000;
@@ -2650,13 +2793,14 @@ function renderHistory(){
       return '<i class="'+(i<=w.stage?"on":"")+'"></i>';
     }).join("");
     var isDue=w.due<todayEnd;
+    var isSentence=recordKind(w)==="sentence";
     return '<div class="word-row" data-id="'+w.id+'">'+
-      '<button class="word-main" data-relookup="'+esc(w.input)+'">'+
-        '<div class="pair">'+esc(w.en)+' <span class="zh">· '+esc(w.zh)+'</span></div>'+
-        '<div class="sub">查过 '+w.count+' 次 · <span class="due-tag'+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
+      '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
+        '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
+        '<div class="sub">'+(isSentence?'<i class="kind-tag">句</i>':'')+'查过 '+w.count+' 次 · <span class="due-tag'+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
         '<span class="dots" title="记忆阶段">'+dots+'</span></div>'+
       '</button>'+
-      '<button class="del-btn" data-del="'+w.id+'" aria-label="删除这个词">'+ICONS.trash+'</button>'+
+      '<button class="del-btn" data-del="'+w.id+'" aria-label="删除这条">'+ICONS.trash+'</button>'+
       '<div class="del-confirm"><button data-del-yes="'+w.id+'" class="yes-del">确认删除</button>'+
       '<button data-del-no>取消</button></div>'+
     '</div>';
@@ -2736,7 +2880,7 @@ importFile.addEventListener("change",function(){
         }
       });
       save(); refreshBadge(); renderRecent();
-      toast("导入完成，新增 "+added+" 个词");
+      toast("导入完成，新增 "+added+" 条");
     }catch(e){ toast("这个文件不是有效的备份"); }
     importFile.value="";
   };
@@ -2746,7 +2890,7 @@ var clearAllBtn=document.getElementById("clearAll");
 clearAllBtn.addEventListener("click",function(){
   if(!clearAllBtn.classList.contains("confirming")){
     clearAllBtn.classList.add("confirming");
-    clearAllBtn.textContent="确认清空全部 "+state.words.length+" 个词？";
+    clearAllBtn.textContent="确认清空全部 "+state.words.length+" 条？";
     setTimeout(function(){
       clearAllBtn.classList.remove("confirming");
       clearAllBtn.textContent="清空全部记录";
@@ -2909,7 +3053,7 @@ function ghSync(manual,retried){
     .then(function(){
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
       renderGhState("已同步到 "+c.repo+"（"+c.path+"）· "+t,false,true);
-      if(restored>0) toast("已从 GitHub 恢复 "+restored+" 个词");
+      if(restored>0) toast("已从 GitHub 恢复 "+restored+" 条记录");
       else if(manual) toast("同步完成，记录已存到 GitHub 私有仓库");
     })
     .catch(function(err){
