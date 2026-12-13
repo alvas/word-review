@@ -35,16 +35,21 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
-  /* App shell: the tab bar sits in normal flow at the bottom of a 100svh
+  /* App shell: the tab bar sits in normal flow at the bottom of the
      column and only .wrap scrolls, so content can never slide underneath
-     the bar. svh (small viewport = Safari's floating bottom toolbar fully
-     expanded) is deliberate, NOT dvh: dvh grows when the toolbar collapses
-     while scrolling, and when the toolbar re-expands it floats back over
-     the tab labels, clipping them half-hidden behind the address pill —
-     the bar must never move. With svh the shell always ends above the
-     expanded toolbar, so icons + labels stay fully visible; when the
-     toolbar collapses there is just a small strip below the bar. In
-     standalone/desktop (no dynamic toolbar) svh is the full height. */
+     the bar. The CSS height is 100svh (small viewport = Safari's floating
+     bottom toolbar fully expanded) as the safe fallback, NOT dvh: dvh
+     grows when the toolbar collapses while scrolling, and when the
+     toolbar re-expands it floats back over the tab labels, clipping them
+     half-hidden behind the address pill. But pure svh wastes the strip
+     below the bar whenever the toolbar is collapsed, so JS (fitShell)
+     stretches the shell to visualViewport.height — the area actually
+     visible right now. Toolbar collapsed: shell fills the screen, no
+     blank strip. Toolbar expanded (scrolling back down/up): the visual
+     viewport shrinks, the shell shrinks with it, and the tab bar moves
+     up clear of the pill instead of being covered by it. While an input
+     is focused the inline height is dropped and svh takes over, keeping
+     the proven keyboard behaviour (dock rides above the keyboard). */
   html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
@@ -58,9 +63,12 @@
     flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain;scroll-behavior:smooth;
     width:100%;max-width:760px;margin:0 auto;align-self:center;
-    padding:calc(18px + env(safe-area-inset-top,0px))
+    /* Bottom padding is just breathing room at the end of the scroll:
+       the dock/tab bar are in flow below .wrap, so nothing can cover
+       the last item — no need for a big spacer there. */
+    padding:calc(12px + env(safe-area-inset-top,0px))
             max(16px,env(safe-area-inset-right,0px))
-            28px
+            14px
             max(16px,env(safe-area-inset-left,0px));
   }
 
@@ -89,14 +97,14 @@
     flex:none;z-index:49;overflow-y:auto;max-height:64svh;
     background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
-    padding:8px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));
+    padding:7px max(14px,env(safe-area-inset-right,0px)) 7px max(14px,env(safe-area-inset-left,0px));
   }
   .lookup-dock[hidden]{display:none}
   .dock-inner{max-width:760px;margin:0 auto}
   /* One compact row: 方向 / 朗读 / 语音中文 / EN / 拍照 all share the
      dir-pill's size (32px tall) so nothing wraps to a second row and
      the dock takes as little screen as possible. */
-  .dock-tools{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:8px}
+  .dock-tools{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:6px}
   .dir-pill{
     background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13.5px;
     border-radius:999px;padding:0 11px;height:32px;white-space:nowrap;flex:none;
@@ -490,12 +498,12 @@
   .curve{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
   .curve span{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:999px;padding:8px 14px;font-size:14px}
   .toast{
-    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(96px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(82px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     background:var(--ink);color:var(--bg);border-radius:999px;padding:12px 22px;font-size:15px;font-weight:600;
     opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;
   }
   /* On 查词 the input dock sits above the tab bar, so toasts float higher. */
-  body.on-lookup .toast{bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.on-lookup .toast{bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* ---------- tab bar ---------- */
@@ -503,20 +511,19 @@
     flex:none;z-index:50;
     background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
-    /* The extra 8px keeps the labels clear of the home indicator even in
-       Safari tabs, where env(safe-area-inset-bottom) can report 0 while
-       the indicator still overlays the bottom edge. */
-    padding-bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    /* Safe-area padding keeps the labels clear of the home indicator;
+       only 2px extra on top of it — the old 8px was pure blank strip. */
+    padding-bottom:calc(2px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   }
   nav.tabs .inner{max-width:760px;margin:0 auto;display:flex}
   nav.tabs button{
-    flex:1;background:none;border:0;padding:9px 0 7px;min-height:58px;color:var(--muted);
-    display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12.5px;font-weight:600;position:relative;
+    flex:1;background:none;border:0;padding:6px 0 4px;min-height:50px;color:var(--muted);
+    display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;font-weight:600;position:relative;
   }
-  nav.tabs button svg{width:23px;height:23px}
+  nav.tabs button svg{width:22px;height:22px}
   nav.tabs button.on{color:var(--accent)}
   nav.tabs .badge{
-    position:absolute;top:5px;left:calc(50% + 6px);background:var(--bad);color:#fff;
+    position:absolute;top:3px;left:calc(50% + 6px);background:var(--bad);color:#fff;
     font-size:11px;font-weight:800;border-radius:999px;min-width:19px;height:19px;
     display:none;align-items:center;justify-content:center;padding:0 5px;
   }
@@ -712,6 +719,39 @@
 <script>
 "use strict";
 history.scrollRestoration = "manual";
+/* Fit the shell to the actually-visible height (see the shell comment in
+   CSS): visualViewport.height grows when Safari's bottom toolbar
+   collapses — reclaiming the blank strip pure 100svh left below the tab
+   bar — and shrinks when the toolbar expands again, so the bar moves up
+   clear of the address pill instead of being covered while scrolling.
+   While an input is focused we drop the inline height and let 100svh
+   rule, preserving the existing keyboard behaviour exactly; refit once
+   the keyboard has closed. Pinch-zoom (scale ≠ 1) is ignored so zooming
+   doesn't resize the layout. */
+(function(){
+  var vv = window.visualViewport;
+  if(!vv) return;
+  var inputFocused = false;
+  function fitShell(){
+    if(inputFocused || vv.scale > 1.01){ document.body.style.height = ""; return; }
+    document.body.style.height = Math.round(vv.height) + "px";
+  }
+  vv.addEventListener("resize", fitShell);
+  window.addEventListener("orientationchange", function(){ setTimeout(fitShell, 300); });
+  document.addEventListener("focusin", function(e){
+    if(e.target.matches && e.target.matches("input,textarea,select")){
+      inputFocused = true;
+      document.body.style.height = "";
+    }
+  });
+  document.addEventListener("focusout", function(e){
+    if(e.target.matches && e.target.matches("input,textarea,select")){
+      inputFocused = false;
+      setTimeout(fitShell, 350);
+    }
+  });
+  fitShell();
+})();
 /* ================= icons ================= */
 var ICONS = {
   speaker:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor" stroke="none"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9.4 9.4 0 0 1 0 13"/></svg>',
