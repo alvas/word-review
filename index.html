@@ -89,30 +89,39 @@
     flex:none;z-index:49;overflow-y:auto;max-height:64svh;
     background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
-    padding:10px max(14px,env(safe-area-inset-right,0px)) 12px max(14px,env(safe-area-inset-left,0px));
+    padding:8px max(14px,env(safe-area-inset-right,0px)) 10px max(14px,env(safe-area-inset-left,0px));
   }
   .lookup-dock[hidden]{display:none}
   .dock-inner{max-width:760px;margin:0 auto}
-  .dock-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
-  .dir-pill{background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13.5px;border-radius:999px;padding:6px 12px;white-space:nowrap}
-  .dock-tools .spacer{flex:1}
-  .input-row{display:flex;align-items:flex-end;gap:9px}
+  /* One compact row: 方向 / 朗读 / 语音中文 / EN / 拍照 all share the
+     dir-pill's size (32px tall) so nothing wraps to a second row and
+     the dock takes as little screen as possible. */
+  .dock-tools{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;margin-bottom:8px}
+  .dir-pill{
+    background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13.5px;
+    border-radius:999px;padding:0 11px;height:32px;white-space:nowrap;flex:none;
+    display:inline-flex;align-items:center;
+  }
+  .dock-tools .spacer{flex:1;min-width:0}
+  .dock-tools .icon-btn{width:32px;height:32px}
+  .dock-tools .icon-btn svg{width:16px;height:16px}
+  .input-row{display:flex;align-items:center;gap:8px}
   .input-zone{
     position:relative;flex:1;min-width:0;background:var(--bg);
-    border:1.5px solid var(--line);border-radius:20px;
+    border:1.5px solid var(--line);border-radius:18px;
   }
   .input-zone:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   textarea#q{
     display:block;width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--ink);
-    font-size:20px;line-height:1.35;padding:13px 48px 13px 16px;min-height:54px;
+    font-size:18px;line-height:1.35;padding:10px 42px 10px 14px;min-height:44px;
   }
-  textarea#q::placeholder{color:var(--muted);opacity:.75;font-size:17px}
+  textarea#q::placeholder{color:var(--muted);opacity:.75;font-size:16px}
   /* 清空 lives inside the input box, always visible so the current
      word/result can be cleared from the thumb zone at any time. */
   .clear-btn{
-    position:absolute;right:8px;top:50%;transform:translateY(-50%);
-    width:34px;height:34px;border-radius:50%;
-    border:0;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;
+    position:absolute;right:7px;top:50%;transform:translateY(-50%);
+    width:30px;height:30px;border-radius:50%;
+    border:0;background:var(--accent-soft);color:var(--accent);font-size:14px;font-weight:700;
     display:flex;align-items:center;justify-content:center;
   }
   .clear-btn:active{background:var(--accent);color:var(--accent-ink)}
@@ -124,10 +133,11 @@
   .icon-btn:active{background:var(--accent-soft);color:var(--accent)}
   /* Fixed size on purpose: while translating the label swaps to the wider
      「翻译中…」, and an auto-width button would grow and squeeze the input
-     box beside it until the label swapped back. 84px fits both labels. */
+     box beside it until the label swapped back. 72px fits both labels,
+     and the height stays in line with the 32px tool pills above. */
   .go-btn{
     background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
-    font-weight:700;font-size:16px;width:84px;height:54px;padding:0 6px;flex:none;white-space:nowrap;
+    font-weight:700;font-size:14.5px;width:72px;height:36px;padding:0 6px;flex:none;white-space:nowrap;
   }
   .go-btn:disabled{opacity:.55}
   .status{padding:9px 4px 0;color:var(--muted);font-size:14px;display:none}
@@ -135,18 +145,18 @@
   .status.err{color:var(--bad)}
   [hidden]{display:none!important}
   .mic-btn{
-    height:38px;border-radius:999px;border:1px solid var(--line);background:var(--card);
-    display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:14px;font-weight:650;
-    color:var(--ink);flex:none;
+    height:32px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:13.5px;font-weight:650;
+    color:var(--ink);flex:none;white-space:nowrap;
   }
-  .mic-btn svg{width:16px;height:16px;color:var(--accent)}
+  .mic-btn svg{width:15px;height:15px;color:var(--accent)}
   .mic-btn:active{background:var(--accent-soft)}
   .mic-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff}
   .mic-btn.listening svg{color:#fff}
   @media (max-width:380px){
-    .dock-tools{gap:6px}
-    .mic-btn{padding:0 9px}
-    .dir-pill{padding:6px 10px}
+    .dock-tools{gap:5px}
+    .mic-btn,.photo-btn{padding:0 8px}
+    .dir-pill{padding:0 9px}
   }
   .voice-panel{
     display:none;margin:0 0 10px;border-radius:14px;padding:14px 16px;
@@ -185,12 +195,12 @@
 
   /* ---------- photo OCR ---------- */
   .photo-btn{
-    height:38px;border-radius:999px;border:1px solid transparent;
+    height:32px;border-radius:999px;border:1px solid transparent;
     background:var(--accent-soft);color:var(--accent);
-    display:inline-flex;align-items:center;gap:5px;padding:0 13px;
-    font-size:14px;font-weight:700;flex:none;
+    display:inline-flex;align-items:center;gap:4px;padding:0 10px;
+    font-size:13.5px;font-weight:700;flex:none;white-space:nowrap;
   }
-  .photo-btn svg{width:18px;height:18px}
+  .photo-btn svg{width:15px;height:15px}
   .photo-btn:active{background:var(--accent);color:var(--accent-ink)}
   .photo-panel{
     display:none;margin:0 0 10px;border-radius:14px;padding:14px 16px;
@@ -485,7 +495,7 @@
     opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;
   }
   /* On 查词 the input dock sits above the tab bar, so toasts float higher. */
-  body.on-lookup .toast{bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+  body.on-lookup .toast{bottom:calc(186px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* ---------- tab bar ---------- */
@@ -887,7 +897,7 @@ function updateDir(){
   // (capped, then scrolls inside) so the sentence stays visible typing.
   qEl.classList.toggle("long-input", t.length>24);
   qEl.style.height="auto";
-  qEl.style.height = t ? Math.min(Math.max(qEl.scrollHeight,54),128)+"px" : "";
+  qEl.style.height = t ? Math.min(Math.max(qEl.scrollHeight,44),128)+"px" : "";
 }
 qEl.addEventListener("input",updateDir);
 qEl.addEventListener("keydown",function(e){
