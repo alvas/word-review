@@ -35,18 +35,29 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
+  /* App shell: the tab bar sits in normal flow at the bottom of a 100dvh
+     column and only .wrap scrolls. A position:fixed tab bar gets pushed
+     partly off-screen on iPhone Safari when its bottom toolbar collapses
+     while scrolling (the fixed box anchors to the taller layout viewport),
+     which clipped the tab labels under the home indicator. In-flow +
+     dvh keeps the whole bar inside the visible viewport at all times,
+     and content can never slide underneath it. */
+  html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    padding-bottom:calc(84px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+    height:100vh;height:100dvh;
+    display:flex;flex-direction:column;overflow:hidden;
   }
   button,input,textarea,select{font:inherit;color:inherit}
   button{cursor:pointer}
   .wrap{
-    max-width:760px;margin:0 auto;
+    flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    overscroll-behavior:contain;scroll-behavior:smooth;
+    width:100%;max-width:760px;margin:0 auto;align-self:center;
     padding:calc(18px + env(safe-area-inset-top,0px))
             max(16px,env(safe-area-inset-right,0px))
-            8px
+            28px
             max(16px,env(safe-area-inset-left,0px));
   }
 
@@ -286,10 +297,13 @@
 
   /* ---------- tab bar ---------- */
   nav.tabs{
-    position:fixed;left:0;right:0;bottom:0;z-index:50;
+    flex:none;z-index:50;
     background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(14px);
     border-top:1px solid var(--line);
-    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    /* The extra 8px keeps the labels clear of the home indicator even in
+       Safari tabs, where env(safe-area-inset-bottom) can report 0 while
+       the indicator still overlays the bottom edge. */
+    padding-bottom:calc(8px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   }
   nav.tabs .inner{max-width:760px;margin:0 auto;display:flex}
   nav.tabs button{
@@ -314,7 +328,7 @@
 </style>
 </head>
 <body>
-<div class="wrap">
+<div class="wrap" id="scrollWrap">
 
   <!-- ============ 查词 ============ -->
   <section class="page on" id="page-lookup">
@@ -564,7 +578,7 @@ function showPage(name){
     document.getElementById("page-"+p).classList.toggle("on", p===name);
     document.getElementById("tab-"+p).classList.toggle("on", p===name);
   });
-  window.scrollTo(0,0);
+  document.getElementById("scrollWrap").scrollTo(0,0);
   if(name==="history") renderHistory();
   if(name==="review") renderReviewHome();
   if(name==="lookup") renderLookupExtras();
@@ -963,7 +977,7 @@ function renderLookupExtras(){
   box.querySelectorAll("[data-relookup]").forEach(function(chip){
     chip.addEventListener("click",function(){
       qEl.value=chip.dataset.relookup; updateDir(); doTranslate();
-      window.scrollTo({top:0,behavior:"smooth"});
+      document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
     });
   });
 }
