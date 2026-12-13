@@ -694,6 +694,28 @@ function save(){
   saveLocal();
   scheduleSync();
 }
+/* One-time repair of a known bad record: 蛀牙 was once saved as
+   "mind to intro" from a garbage fuzzy translation-memory match
+   (see translateChecked). Fix that exact pair wherever it turns up —
+   local storage on open, or pulled back from GitHub sync — keeping the
+   review stage/count, and bump updatedAt so the correction wins the
+   next sync instead of the bad copy coming back. */
+function repairKnownBadTranslations(){
+  var fixed=0;
+  (state.words||[]).forEach(function(w){
+    if(w && String(w.input||"").trim()==="蛀牙" &&
+       String(w.translation||"").trim().toLowerCase()==="mind to intro"){
+      w.translation="tooth decay";
+      w.en="tooth decay";
+      w.zh="蛀牙";
+      w.dir="zh-en";
+      w.meanings=["tooth decay","cavity","decayed tooth","dental caries"];
+      w.updatedAt=Date.now();
+      fixed++;
+    }
+  });
+  return fixed;
+}
 function esc(s){
   return String(s==null?"":s).replace(/[&<>"']/g,function(c){
     return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
@@ -1544,22 +1566,61 @@ function fetchJSON(url){
     return r.json();
   });
 }
+/* A translation is only believable if it is actually in the target
+   language and is not just the input echoed back. This alone kills
+   untranslated matches (蛀牙 offered as its own English translation). */
+function plausibleTranslation(input,out,dir){
+  out=String(out||"").trim();
+  if(!out) return false;
+  if(out.toLowerCase()===String(input||"").trim().toLowerCase()) return false;
+  if(/INVALID|QUERY LENGTH|MYMEMORY WARNING|YOU USED ALL|NO QUERY SPECIFIED/i.test(out))
+    return false;
+  var hasCJK=/[一-鿿]/.test(out), hasLatin=/[A-Za-z]/.test(out);
+  return dir==="zh-en" ? (hasLatin && !hasCJK) : hasCJK;
+}
+function normSeg(s){
+  return String(s||"").trim().toLowerCase().replace(/[\s。．.!！?？,，;；:：'"“”‘’]+$/,"");
+}
+/* MyMemory is a translation *memory* (subtitle/document segments), not a
+   dictionary: for a short query it happily returns fuzzy segment matches
+   that have nothing to do with the word — 蛀牙 once came back as
+   "mind to intro" and was saved into the review plan. So only matches
+   whose source segment is exactly the query are trusted here. The
+   responseData main text is trusted only when an exact match backs it,
+   or for longer sentence-like input where it is real machine
+   translation. A short word with no exact match is rejected outright:
+   showing "没查到可靠译法" beats recording garbage. */
 function translateMyMemory(text,dir){
   var pair = dir==="zh-en" ? "zh-CN|en" : "en|zh-CN";
   var url="https://api.mymemory.translated.net/get?q="+encodeURIComponent(text)+"&langpair="+pair;
   return fetchJSON(url).then(function(data){
-    var main = data && data.responseData && data.responseData.translatedText;
-    if(!main || /INVALID|QUERY LENGTH|MYMEMORY WARNING|YOU USED ALL/i.test(main)) throw new Error("mymemory");
-    var alts=[];
+    var exact=[];
     (data.matches||[]).slice()
-      .sort(function(a,b){ return (b.quality||0)-(a.quality||0); })
+      .sort(function(a,b){
+        return (Number(b.quality)||0)-(Number(a.quality)||0) ||
+               (Number(b.match)||0)-(Number(a.match)||0);
+      })
       .forEach(function(m){
-        var t=(m.translation||"").trim();
-        if(t && t.toLowerCase()!==main.trim().toLowerCase() &&
-           alts.map(function(x){return x.toLowerCase();}).indexOf(t.toLowerCase())<0 &&
-           t.length<=60) alts.push(t);
+        if(normSeg(m.segment)!==normSeg(text)) return; // fuzzy segment: ignore
+        var t=String(m.translation||"").trim();
+        if(plausibleTranslation(text,t,dir) && t.length<=60 &&
+           exact.map(function(x){return x.toLowerCase();}).indexOf(t.toLowerCase())<0)
+          exact.push(t);
       });
-    return { text:main.trim(), alternatives:alts.slice(0,5) };
+    var main = data && data.responseData && data.responseData.translatedText;
+    main = main ? String(main).trim() : "";
+    var sentenceLike = text.length>12 || /[\s。．.!！?？]/.test(text.trim());
+    if(exact.length){
+      // Prefer the service's main text only if an exact match confirms it;
+      // otherwise the best exact match wins over an unconfirmed main.
+      var backed=exact.filter(function(t){ return t.toLowerCase()===main.toLowerCase(); })[0];
+      var chosen=backed || exact[0];
+      return { text:chosen,
+               alternatives:exact.filter(function(t){ return t!==chosen; }).slice(0,5) };
+    }
+    if(sentenceLike && plausibleTranslation(text,main,dir))
+      return { text:main, alternatives:[] };
+    throw new Error("mymemory-no-exact-match");
   });
 }
 var POS_ZH = {
@@ -1580,7 +1641,7 @@ function translateGoogle(text,dir){
   return fetchJSON(url).then(function(data){
     var segs=data[0]||[];
     var out=segs.map(function(seg){return seg[0]||"";}).join("").trim();
-    if(!out) throw new Error("gtx");
+    if(!plausibleTranslation(text,out,dir)) throw new Error("gtx-implausible");
     var translit="";
     segs.forEach(function(seg){
       if(seg && !seg[0] && seg[2]) translit=String(seg[2]).trim();
@@ -1597,7 +1658,7 @@ function translateGoogle(text,dir){
         detailed.forEach(function(d){
           if(!Array.isArray(d) || !d[0]) return;
           var term=String(d[0]).trim();
-          if(!term || seen[term.toLowerCase()]) return;
+          if(!plausibleTranslation(text,term,dir) || seen[term.toLowerCase()]) return;
           seen[term.toLowerCase()]=1;
           var rev=(Array.isArray(d[1])?d[1]:[]).map(function(x){return String(x).trim();})
             .filter(function(x){return x;}).slice(0,3);
@@ -1606,7 +1667,9 @@ function translateGoogle(text,dir){
         if(!items.length && Array.isArray(entry[1])){
           entry[1].forEach(function(t){
             t=String(t||"").trim();
-            if(t && !seen[t.toLowerCase()]){ seen[t.toLowerCase()]=1; items.push({term:t,reverse:[]}); }
+            if(plausibleTranslation(text,t,dir) && !seen[t.toLowerCase()]){
+              seen[t.toLowerCase()]=1; items.push({term:t,reverse:[]});
+            }
           });
         }
         if(items.length) groups.push({ pos:pos, items:items.slice(0,8) });
@@ -1619,14 +1682,80 @@ function translateGoogle(text,dir){
         if(!Array.isArray(chunk) || !Array.isArray(chunk[2])) return;
         chunk[2].forEach(function(a){
           var t=a && a[0] ? String(a[0]).trim() : "";
-          if(t && t.toLowerCase()!==out.toLowerCase() &&
+          if(plausibleTranslation(text,t,dir) && t.toLowerCase()!==out.toLowerCase() &&
              alts.map(function(x){return x.toLowerCase();}).indexOf(t.toLowerCase())<0 &&
              t.length<=60) alts.push(t);
         });
       });
       alts=alts.slice(0,5);
     }
+    /* For a short word/phrase, if Google's dictionary list exists but the
+       headline translation is not in it, the headline is a free-form
+       rendering (or worse) — lead with the first dictionary term instead
+       and keep the headline as a selectable alternative. Sentences keep
+       the headline, since they have no dictionary entry to check against. */
+    var shortQuery = text.trim().length<=8 && !/[\s。．.!！?？]/.test(text.trim());
+    if(shortQuery && groups.length){
+      var terms=[];
+      groups.forEach(function(g){ g.items.forEach(function(it){ terms.push(it.term); }); });
+      var inDict=terms.some(function(t){ return t.toLowerCase()===out.toLowerCase(); });
+      if(!inDict && terms.length){
+        alts=[out].concat(alts.filter(function(a){
+          return a.toLowerCase()!==terms[0].toLowerCase();
+        })).slice(0,5);
+        out=terms[0];
+        translit=""; // pinyin belonged to the old headline
+      }
+    }
     return { text:out, alternatives:alts, groups:groups, translit:translit };
+  });
+}
+/* Second Google endpoint on a different host (the one Chrome's dictionary
+   uses). When the main gtx endpoint is rate-limited (HTTP 429) this one
+   usually still answers — 蛀牙 → "Tooth decay" — so the app no longer has
+   to fall straight through to the fuzzy translation memory. */
+function translateGoogleAlt(text,dir){
+  var sl = dir==="zh-en" ? "zh-CN" : "en", tl = dir==="zh-en" ? "en" : "zh-CN";
+  var url="https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl="+sl+
+          "&tl="+tl+"&q="+encodeURIComponent(text);
+  return fetchJSON(url).then(function(data){
+    var out="";
+    if(Array.isArray(data) && typeof data[0]==="string") out=data[0].trim();
+    else if(Array.isArray(data) && Array.isArray(data[0]) &&
+            typeof data[0][0]==="string") out=data[0][0].trim();
+    if(!plausibleTranslation(text,out,dir)) throw new Error("gtx-alt-implausible");
+    return { text:out, alternatives:[], groups:[], translit:"" };
+  });
+}
+/* Translation pipeline with sanity checks at every step:
+   1. Google gtx (dictionary groups + alternatives), validated.
+   2. Google clients5 (different host) for the headline, enriched with
+      exact-match alternatives from MyMemory when available.
+   3. MyMemory exact matches only.
+   If none produces a believable translation this rejects, and the caller
+   must not record anything into the review plan. */
+function translateChecked(text,dir){
+  return translateGoogle(text,dir).catch(function(){
+    var altP=translateGoogleAlt(text,dir).then(
+      function(r){ return r; }, function(){ return null; });
+    var mmP=translateMyMemory(text,dir).then(
+      function(r){ return r; }, function(){ return null; });
+    return Promise.all([altP,mmP]).then(function(pair){
+      var alt=pair[0], mm=pair[1];
+      if(alt){
+        if(mm){
+          var seen={}; seen[alt.text.toLowerCase()]=1;
+          alt.alternatives=[mm.text].concat(mm.alternatives||[]).filter(function(t){
+            var k=t.toLowerCase();
+            if(seen[k]) return false;
+            seen[k]=1; return true;
+          }).slice(0,5);
+        }
+        return alt;
+      }
+      if(mm) return mm;
+      throw new Error("no-reliable-translation");
+    });
   });
 }
 function flatMeanings(res){
@@ -1647,10 +1776,10 @@ function doTranslate(){
   if(!text){ qEl.focus(); return; }
   var dir=detectDir(text);
   goBtn.disabled=true; goBtn.textContent="翻译中…"; setStatus("");
-  // Google first: it returns the multiple dictionary translations grouped by
-  // part of speech. MyMemory is the fallback if Google is unreachable.
-  translateGoogle(text,dir)
-    .catch(function(){ return translateMyMemory(text,dir); })
+  // Validated pipeline (see translateChecked): Google dictionary results
+  // first, then a second Google host, then exact-match-only MyMemory.
+  // Nothing is recorded unless a believable translation comes back.
+  translateChecked(text,dir)
     .then(function(res){
       var meanings=flatMeanings(res);
       var word=recordLookup(text,res.text,dir,meanings);
@@ -1662,7 +1791,7 @@ function doTranslate(){
       renderLookupExtras(); refreshBadge();
     })
     .catch(function(){
-      setStatus("翻译失败，请检查网络后再试一次。",true);
+      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点翻译试试。",true);
     })
     .then(function(){ goBtn.disabled=false; goBtn.textContent="翻译"; });
 }
@@ -1922,8 +2051,7 @@ function attachExamples(examples,reqId){
   });
   examples.forEach(function(ex,i){
     if(ex.length>200){ setExZh(i,""); return; }
-    translateGoogle(ex,"en-zh")
-      .catch(function(){ return translateMyMemory(ex,"en-zh"); })
+    translateChecked(ex,"en-zh")
       .then(function(res){ setExZh(i,res && res.text ? res.text : ""); })
       .catch(function(){ setExZh(i,""); });
   });
@@ -2610,6 +2738,7 @@ function mergeRemote(remote){
   });
   state.words=words;
   state.deleted=tomb;
+  repairKnownBadTranslations(); // never let a synced bad copy re-enter
   return restored;
 }
 function syncCore(){
@@ -2839,6 +2968,7 @@ function applySetupLink(){
 }
 
 /* ================= init ================= */
+if(repairKnownBadTranslations()) saveLocal();
 var setupApplied=applySetupLink();
 updateDir();
 renderKeyState();
