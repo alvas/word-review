@@ -388,7 +388,7 @@
         <button class="clear-btn" id="clearBtn" aria-label="清空">✕</button>
       </div>
       <div class="input-actions">
-        <button class="icon-btn" id="speakInput" aria-label="朗读输入"></button>
+        <button class="icon-btn" id="speakInput" aria-label="朗读输入" hidden></button>
         <button class="mic-btn" id="micZh" aria-label="语音输入中文"><span class="mic-ico"></span>中文</button>
         <button class="mic-btn" id="micEn" aria-label="语音输入英文"><span class="mic-ico"></span>EN</button>
         <button class="go-btn" id="goBtn">翻译</button>
@@ -655,7 +655,8 @@ function refreshBadge(){
 /* ================= lookup ================= */
 var qEl=document.getElementById("q"), goBtn=document.getElementById("goBtn"),
     statusEl=document.getElementById("status"), dirPill=document.getElementById("dirPill"),
-    clearBtn=document.getElementById("clearBtn");
+    clearBtn=document.getElementById("clearBtn"),
+    speakInputBtn=document.getElementById("speakInput");
 var lastResult=null; // {wordId, input, translation, dir, alternatives}
 
 function detectDir(text){
@@ -664,6 +665,9 @@ function detectDir(text){
 function updateDir(){
   var t=qEl.value.trim();
   clearBtn.classList.toggle("show", t.length>0);
+  // Nothing to read aloud yet: keep the speaker out of the row entirely
+  // (display:none via [hidden], so it takes no space) until text exists.
+  speakInputBtn.hidden = t.length===0;
   dirPill.textContent = detectDir(t)==="zh-en" ? "中 → 英" : "英 → 中";
 }
 qEl.addEventListener("input",updateDir);
@@ -681,7 +685,7 @@ clearBtn.addEventListener("click",function(){
   document.getElementById("dict").classList.remove("show");
   setStatus("");
 });
-document.getElementById("speakInput").addEventListener("click",function(){
+speakInputBtn.addEventListener("click",function(){
   var t=qEl.value.trim(); if(!t) return;
   speak(t, detectDir(t)==="zh-en" ? "zh-CN" : "en-US");
 });
