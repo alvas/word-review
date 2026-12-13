@@ -450,6 +450,14 @@
   }
   nav.tabs button svg{width:23px;height:23px}
   nav.tabs button.on{color:var(--accent)}
+  /* 清空 is an action, not a tab: a soft filled pill after 设置 so the
+     thumb can clear the current word and type a new one without reaching
+     up to the ✕ in the input box. It never takes the .on tab state. */
+  nav.tabs button.tab-clear{
+    background:var(--accent-soft);color:var(--accent);font-weight:700;
+    border-radius:14px;margin:5px 8px 5px 2px;min-height:0;
+  }
+  nav.tabs button.tab-clear:active{background:var(--accent);color:var(--accent-ink)}
   nav.tabs .badge{
     position:absolute;top:5px;left:calc(50% + 6px);background:var(--bad);color:#fff;
     font-size:11px;font-weight:800;border-radius:999px;min-width:19px;height:19px;
@@ -638,6 +646,7 @@
     <button data-page="review" id="tab-review"><span class="badge" id="dueBadge"></span></button>
     <button data-page="history" id="tab-history"></button>
     <button data-page="settings" id="tab-settings"></button>
+    <button id="tab-clear" class="tab-clear" aria-label="清空当前词，输入新词"></button>
   </div>
 </nav>
 <div class="toast" id="toast"></div>
@@ -656,12 +665,13 @@ var ICONS = {
   mic:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></svg>',
   camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m4.5 17.5 4.8-4.8 3.2 3.2 3-3 4 4"/></svg>',
-  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>'
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  erase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>'
 };
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
 document.querySelector(".photo-ico").innerHTML = ICONS.camera;
-[["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
+[["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"],["tab-clear","erase","清空"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
   b.insertAdjacentHTML("afterbegin", ICONS[t[1]]+"<span>"+t[2]+"</span>");
@@ -766,7 +776,7 @@ function showPage(name){
   if(name==="review") renderReviewHome();
   if(name==="lookup") renderLookupExtras();
 }
-document.querySelectorAll("nav.tabs button").forEach(function(b){
+document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){ showPage(b.dataset.page); });
 });
 function refreshBadge(){
@@ -800,13 +810,27 @@ qEl.addEventListener("keydown",function(e){
   if(e.isComposing || e.keyCode===229) return;
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
 });
-clearBtn.addEventListener("click",function(){
+/* Clear the current word/result and put the cursor back in the input,
+   ready for a new word. Shared by the ✕ in the input box and the 清空
+   thumb button in the bottom bar. The photo word list is only hidden,
+   not discarded — tapping 拍照 brings it back; a running OCR is left
+   alone. Saved records are untouched. */
+function clearLookup(){
   if(typeof cancelVoice==="function" && voiceActive) cancelVoice(false);
   else if(typeof hideVoicePanel==="function") hideVoicePanel();
-  qEl.value=""; updateDir(); qEl.focus();
+  if(typeof hidePhotoPanel==="function" && typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
+  qEl.value=""; updateDir();
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
   setStatus("");
+  qEl.focus();
+}
+clearBtn.addEventListener("click",clearLookup);
+/* Bottom-bar 清空: jump to 查词 (scrolls to top), clear, and focus the
+   input in the same tap so the keyboard opens for the next word. */
+document.getElementById("tab-clear").addEventListener("click",function(){
+  showPage("lookup");
+  clearLookup();
 });
 speakInputBtn.addEventListener("click",function(){
   var t=qEl.value.trim(); if(!t) return;
@@ -1033,7 +1057,7 @@ voiceConfirmBtn.addEventListener("click",confirmVoice);
 voiceCancelBtn.addEventListener("click",function(){ cancelVoice(false); });
 voiceAgainBtn.addEventListener("click",function(){ startVoice(voiceLang); });
 voiceCloseBtn.addEventListener("click",hideVoicePanel);
-document.querySelectorAll("nav.tabs button").forEach(function(b){
+document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){
     if(b.dataset.page!=="lookup" && voiceActive) cancelVoice(false);
   });
