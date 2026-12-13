@@ -868,6 +868,11 @@ goBtn.addEventListener("click",doTranslate);
 function handleLookupTab(){
   showPage("lookup");
   if(voiceActive){ doTranslate(); return; } // same as 翻译: confirm recording first
+  // The voice panel has done its job once 查词 is tapped: clear the
+  // 已识别 block so it doesn't keep taking space above the result
+  // (also covers the already-translated / empty-input paths below,
+  // which never reach doTranslate).
+  if(typeof hideVoicePanel==="function") hideVoicePanel();
   var text=qEl.value.trim();
   if(!text){ qEl.focus(); return; }
   qEl.blur(); // drop the keyboard so the result is fully visible
@@ -1837,6 +1842,12 @@ function flatMeanings(res){
 
 function doTranslate(){
   if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 / 查词 again
+  // Actually translating now (翻译 button, bottom-bar 查词, Enter, or a
+  // re-lookup chip): clear the voice panel — the 已识别 block, its
+  // alternatives and 重新录音/关闭 — instead of leaving it above the
+  // result. The recognized text stays in the input box. Cleared up
+  // front, not only on success, so the space is freed while loading.
+  hideVoicePanel();
   var text=qEl.value.trim();
   if(!text){ qEl.focus(); return; }
   var dir=detectDir(text);
