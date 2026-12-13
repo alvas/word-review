@@ -206,6 +206,28 @@
   .dict .ex{color:var(--muted);font-size:14px;margin-top:2px}
   .dict .src{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--muted);line-height:1.6}
   .dict .src a{color:var(--accent)}
+  .dict .usage{
+    margin-top:14px;background:var(--accent-soft);border-radius:12px;
+    padding:12px 14px;font-size:14.5px;line-height:1.65;
+  }
+  .dict .usage b{color:var(--accent)}
+  .dict .examples,.dict .related{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  .dict .examples h4,.dict .related h4{margin:0 0 8px;font-size:15px;font-weight:700}
+  .dict .related h4 span{color:var(--muted);font-weight:500;font-size:12.5px;margin-left:6px}
+  .dict .related h4.ant-title{margin-top:16px}
+  .example{display:flex;gap:10px;align-items:flex-start;margin:10px 0}
+  .example .ex-body{flex:1;min-width:0}
+  .example .ex-en{font-size:15.5px;line-height:1.55}
+  .example .ex-zh{color:var(--muted);font-size:13.5px;line-height:1.55;margin-top:2px}
+  .example .icon-btn{width:38px;height:38px}
+  .example .icon-btn svg{width:17px;height:17px}
+  .rel-chips{display:flex;flex-wrap:wrap;gap:8px}
+  .rel-chip{
+    background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;
+    padding:9px 15px;font-size:15px;min-height:40px;font-weight:600;
+  }
+  .rel-chip.ant{background:var(--bad-soft);color:var(--bad)}
+  .rel-empty{color:var(--muted);font-size:13.5px;margin:0}
 
   .recent{margin-top:22px}
   .recent h2,.section-title{font-size:16px;margin:0 2px 10px}
@@ -451,7 +473,7 @@
   <section class="page" id="page-settings">
     <div class="card setting-card">
       <h3>Merriam-Webster 释义</h3>
-      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性和发音。没有 key 也能用，会先用免费词典释义。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
+      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音、例句和用法提示，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
       <div class="key-row">
         <input id="mwKey" type="text" placeholder="粘贴 Merriam-Webster API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button class="primary-btn" id="saveKey">保存</button>
@@ -952,7 +974,8 @@ var POS_ZH = {
   preposition:"介词", conjunction:"连词", interjection:"感叹词", exclamation:"感叹词",
   abbreviation:"缩写", prefix:"前缀", suffix:"后缀", phrase:"短语", article:"冠词",
   numeral:"数词", particle:"助词", "auxiliary verb":"助动词", "modal verb":"情态动词",
-  "phrasal verb":"短语动词", "proper noun":"专有名词", determiner:"限定词"
+  "phrasal verb":"短语动词", "proper noun":"专有名词", determiner:"限定词",
+  "transitive verb":"及物动词", "intransitive verb":"不及物动词"
 };
 function translateGoogle(text,dir){
   var sl = dir==="zh-en" ? "zh-CN" : "en", tl = dir==="zh-en" ? "en" : "zh-CN";
@@ -1154,6 +1177,9 @@ function renderResult(word){
       }
       r.alternatives=r.alternatives.filter(function(a){return a!==t;});
       renderResult(w||word);
+      // The dictionary card (MW 例句/用法/近反义词) must follow the chosen
+      // English word, not stay on the first translation.
+      loadDict(r.dir==="zh-en" ? t : r.input);
       toast("已换成这个译法，复习时按这个记");
     });
   });
@@ -1169,29 +1195,266 @@ function deleteWord(id){
   save();
 }
 
-/* ---------- dictionary definitions ---------- */
+/* ---------- dictionary definitions, examples, synonyms/antonyms ----------
+   After the MW (or free-dictionary) definitions we also show:
+   - 例句: MW Learner's verbal illustrations (dt "vis"), each with a Chinese
+     translation, so the user can see what the word modifies / collocates with.
+   - 用法提示: one short Chinese hint built from MW's own labels (sls/lbs:
+     informal, formal, disapproving…) and grammar notes (sgram: [+ object],
+     [count]…), to judge register and avoid 词不达意.
+   - 近义词 / 反义词: merged from Free Dictionary (dictionaryapi.dev) and
+     Datamuse (WordNet), since the user's MW key is for Learner's only and
+     does not cover the MW Thesaurus. Chips are clickable: tapping one looks
+     it up (英→中) so the user can verify it is the meaning they wanted —
+     e.g. 啰嗦 → long-winded → garrulous / chatty （絮叨）.
+   dictReqId guards every async fill so a slow response for a previous word
+   can never overwrite the current word's card. */
+var dictReqId=0, dictRelatedPromise=null, freeDictCache={};
+
+function cleanMWText(t){
+  return String(t||"")
+    .replace(/\{(?:sx|a_link|d_link|i_link|et_link|mat|dxt)\|([^|}]+)(?:\|[^}]*)?\}/g,"$1")
+    .replace(/\{bc\}/g,": ")
+    .replace(/\{\/?[a-z_]+\}/g,"")
+    .replace(/\s+/g," ")
+    .replace(/^[:\s]+/,"")
+    .trim();
+}
+function collectMWExtras(entry,out){
+  function pushUnique(list,v){ if(v && list.indexOf(v)<0) list.push(v); }
+  function walk(node,inUns){
+    if(Array.isArray(node)){
+      // MW dt entries are [type, content] tuples, e.g. ["vis",[{t:"…"}]]
+      if(node.length===2 && typeof node[0]==="string"){
+        var type=node[0], content=node[1];
+        if(type==="vis" && Array.isArray(content)){
+          content.forEach(function(v){ pushUnique(out.examples, cleanMWText(v && v.t)); });
+          return;
+        }
+        if(type==="uns" || type==="snote"){ walk(content,true); return; }
+        if(type==="ca" && content && Array.isArray(content.cats)){
+          content.cats.forEach(function(c){ pushUnique(out.also, cleanMWText(c && c.catref)); });
+          return;
+        }
+        if(type==="text"){
+          if(inUns) pushUnique(out.notes, cleanMWText(content));
+          return;
+        }
+      }
+      node.forEach(function(n){ walk(n,inUns); });
+      return;
+    }
+    if(node && typeof node==="object"){
+      Object.keys(node).forEach(function(k){
+        var v=node[k];
+        if((k==="sls" || k==="lbs") && Array.isArray(v)){
+          v.forEach(function(x){ pushUnique(out.labels, String(x).trim().toLowerCase()); });
+        }else if(k==="sgram" && typeof v==="string"){
+          pushUnique(out.grams, v.trim().toLowerCase());
+        }else if(k!=="meta" && k!=="hwi"){
+          walk(v,inUns);
+        }
+      });
+    }
+  }
+  walk(entry,false);
+}
+var LABEL_ZH = {
+  "informal":"口语化，日常聊天常用，正式写作慎用",
+  "formal":"偏正式，日常口语里较少这样说",
+  "slang":"俚语，只适合很随意的场合",
+  "vulgar":"粗俗，慎用",
+  "offensive":"可能冒犯人，慎用",
+  "disapproving":"带贬义或不满的语气",
+  "approving":"带褒义",
+  "humorous":"带幽默或调侃的语气",
+  "old-fashioned":"老式说法，现在较少用",
+  "oldfashioned":"老式说法，现在较少用",
+  "literary":"有文学色彩，日常口语少用",
+  "technical":"专业术语",
+  "chiefly us":"主要在美国使用",
+  "chiefly british":"主要在英国使用",
+  "us":"美国用法",
+  "british":"英国用法",
+  "always used before noun":"只放在名词前面",
+  "only used before noun":"只放在名词前面",
+  "usually used before noun":"多放在名词前面",
+  "not used before noun":"不放在名词前面，多用在 be 等系动词后面",
+  "not usually used before noun":"一般不放在名词前面"
+};
+function usageHint(posList,labels,grams,fromFreeDict){
+  var notes=[];
+  function add(n){ if(n && notes.indexOf(n)<0) notes.push(n); }
+  (labels||[]).forEach(function(l){
+    if(LABEL_ZH[l]) add(LABEL_ZH[l]);
+    else if(l.indexOf("chiefly")===0) add("主要在"+l.replace("chiefly","").trim()+"使用");
+  });
+  var gramText=(grams||[]).join(" ");
+  if(/\[\+ object/.test(gramText)) add("后面需要带宾语");
+  if(/\[no object\]/.test(gramText)) add("不带宾语");
+  if(/\[count, noncount\]|\[count,noncount\]/.test(gramText)) add("可数、不可数都可以");
+  else if(/\[noncount\]/.test(gramText)) add("不可数名词，前面不加 a/an");
+  else if(/\[count\]/.test(gramText)) add("可数名词");
+  if(/not used in progressive/.test(gramText)) add("不用进行时");
+  if(/always used with an adverb or preposition/.test(gramText)) add("要和副词或介词搭配使用");
+  (posList||[]).forEach(function(pos){
+    if(pos==="transitive verb") add("后面需要带宾语");
+    if(pos==="intransitive verb") add("不带宾语");
+  });
+  var posZh=(posList||[]).map(function(pos){ return POS_ZH[pos]||""; })
+    .filter(function(x,i,a){ return x && a.indexOf(x)===i; }).join(" / ");
+  var head=posZh ? posZh+"。" : "";
+  if(notes.length)
+    return head+notes.join("；")+"。对照下面的例句，看它常和哪些词搭配。";
+  if(fromFreeDict)
+    return head+"免费词典没有 MW 的正式/口语标注，先结合下面的例句判断使用场合和搭配。";
+  return head+"MW 没有标注正式/口语等限制，一般场合都可以用；套用前先对照例句，看它修饰谁、后面接什么。";
+}
+function examplesHtml(examples){
+  if(!examples.length) return "";
+  return '<div class="examples"><h4>例句</h4>'+
+    examples.map(function(ex,i){
+      return '<div class="example"><div class="ex-body">'+
+        '<div class="ex-en">'+esc(ex)+'</div>'+
+        '<div class="ex-zh" data-ex-zh="'+i+'">中文翻译中…</div></div>'+
+        '<button class="icon-btn" data-ex-speak="'+i+'" aria-label="朗读例句">'+ICONS.speaker+'</button></div>';
+    }).join("")+'</div>';
+}
+function attachExamples(examples,reqId){
+  var box=document.getElementById("dict");
+  box.querySelectorAll("[data-ex-speak]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      speak(examples[Number(btn.dataset.exSpeak)],"en-US");
+    });
+  });
+  examples.forEach(function(ex,i){
+    if(ex.length>200){ setExZh(i,""); return; }
+    translateGoogle(ex,"en-zh")
+      .catch(function(){ return translateMyMemory(ex,"en-zh"); })
+      .then(function(res){ setExZh(i,res && res.text ? res.text : ""); })
+      .catch(function(){ setExZh(i,""); });
+  });
+  function setExZh(i,text){
+    if(reqId!==dictReqId) return;
+    var el=document.querySelector('[data-ex-zh="'+i+'"]');
+    if(el) el.textContent=text;
+  }
+}
+function fetchFreeDict(word){
+  if(!freeDictCache[word]){
+    freeDictCache[word]=fetchJSON(
+      "https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word));
+  }
+  return freeDictCache[word];
+}
+function fetchRelated(word){
+  var syn=[], ant=[], seen={};
+  seen[word.toLowerCase()]=1;
+  function add(list,items){
+    (items||[]).forEach(function(t){
+      t=String(t||"").trim();
+      var k=t.toLowerCase();
+      if(t && t.length<=32 && /^[a-zA-Z][a-zA-Z' -]*$/.test(t) && !seen[k]){
+        seen[k]=1; list.push(t);
+      }
+    });
+  }
+  function datamuse(rel){
+    return fetchJSON("https://api.datamuse.com/words?"+rel+"="+
+                     encodeURIComponent(word)+"&max=12")
+      .then(function(data){
+        return (data||[]).map(function(d){ return d && d.word; });
+      })
+      .catch(function(){ return []; });
+  }
+  var fromFreeDict=fetchFreeDict(word).then(function(data){
+    var s=[], a=[];
+    (data||[]).forEach(function(entry){
+      (entry.meanings||[]).forEach(function(m){
+        s=s.concat(m.synonyms||[]); a=a.concat(m.antonyms||[]);
+        (m.definitions||[]).forEach(function(d){
+          s=s.concat(d.synonyms||[]); a=a.concat(d.antonyms||[]);
+        });
+      });
+    });
+    return { syn:s, ant:a };
+  }).catch(function(){ return { syn:[], ant:[] }; });
+  return Promise.all([fromFreeDict, datamuse("rel_syn"), datamuse("rel_ant")])
+    .then(function(parts){
+      add(syn,parts[0].syn); add(ant,parts[0].ant); // curated first
+      add(syn,parts[1]); add(ant,parts[2]);          // Datamuse fills in
+      return { syn:syn.slice(0,10), ant:ant.slice(0,8) };
+    });
+}
+function attachRelated(reqId,extraSyn){
+  var el=document.getElementById("relatedBox");
+  if(!el || !dictRelatedPromise) return;
+  el.innerHTML='<div class="related"><h4>近义词与反义词</h4>'+
+    '<p class="rel-empty">查询中…</p></div>';
+  dictRelatedPromise.then(function(rel){
+    if(reqId!==dictReqId) return;
+    var box=document.getElementById("relatedBox");
+    if(!box) return;
+    var syn=(extraSyn||[]).concat(rel.syn).filter(function(t,i,a){
+      return a.map(function(x){return x.toLowerCase();}).indexOf(t.toLowerCase())===i;
+    }).slice(0,10);
+    if(!syn.length && !rel.ant.length){
+      box.innerHTML='<div class="related"><h4>近义词与反义词</h4>'+
+        '<p class="rel-empty">暂时没有找到这个词的近义词或反义词。</p></div>';
+      return;
+    }
+    function chips(list,isAnt){
+      return '<div class="rel-chips">'+list.map(function(t){
+        return '<button class="rel-chip'+(isAnt?" ant":"")+'" data-rel="'+esc(t)+'">'+
+               esc(t)+'</button>';
+      }).join("")+'</div>';
+    }
+    box.innerHTML='<div class="related">'+
+      (syn.length
+        ? '<h4>近义词<span>点一个反查中文，确认是不是你想表达的那个意思</span></h4>'+chips(syn,false)
+        : '')+
+      (rel.ant.length
+        ? '<h4 class="ant-title">反义词</h4>'+chips(rel.ant,true)
+        : '')+
+      '</div>';
+    box.querySelectorAll("[data-rel]").forEach(function(chip){
+      chip.addEventListener("click",function(){
+        qEl.value=chip.dataset.rel; updateDir(); doTranslate();
+        document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
+      });
+    });
+  });
+}
+
 function loadDict(english){
   var box=document.getElementById("dict");
   var word=(english||"").trim().toLowerCase().replace(/[^a-z' -]/g,"").trim();
   // only look up single words / short phrases
   if(!word || word.split(/\s+/).length>2){ box.classList.remove("show"); return; }
+  var reqId=++dictReqId;
+  dictRelatedPromise=fetchRelated(word);
   box.innerHTML='<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">查询中…</p>';
   box.classList.add("show");
   var key=(state.settings.mwKey||"").trim();
   if(key){
-    loadMW(word,key).catch(function(){ return loadFreeDict(word,true); });
+    loadMW(word,key,reqId).catch(function(){
+      if(reqId===dictReqId) return loadFreeDict(word,true,reqId);
+    });
   }else{
-    loadFreeDict(word,false);
+    loadFreeDict(word,false,reqId);
   }
 }
-function loadMW(word,key){
+function loadMW(word,key,reqId){
   var url="https://www.dictionaryapi.com/api/v3/references/learners/json/"+
           encodeURIComponent(word)+"?key="+encodeURIComponent(key);
   return fetchJSON(url).then(function(data){
+    if(reqId!==dictReqId) return;
     var box=document.getElementById("dict");
     if(!Array.isArray(data) || !data.length || typeof data[0]==="string"){
       box.innerHTML='<h3>Merriam-Webster 释义</h3><p style="color:var(--muted);margin:10px 0 0">MW 词典里没有找到 “'+esc(word)+'”'+
-        (Array.isArray(data)&&data.length ? '，你是不是想查：'+esc(data.slice(0,5).join("、")) : '')+'。</p>';
+        (Array.isArray(data)&&data.length ? '，你是不是想查：'+esc(data.slice(0,5).join("、")) : '')+'。</p>'+
+        '<div id="relatedBox"></div>';
+      attachRelated(reqId,[]);
       return;
     }
     var entries=data.filter(function(e){return e && e.shortdef && e.shortdef.length;}).slice(0,3);
@@ -1199,46 +1462,78 @@ function loadMW(word,key){
     var head=entries[0];
     var hw=(head.hwi&&head.hwi.hw||word).replace(/\*/g,"·");
     var pr=head.hwi&&head.hwi.prs&&head.hwi.prs[0]&&head.hwi.prs[0].mw;
+    var extras={ examples:[], labels:[], grams:[], also:[], notes:[] };
+    var posList=[];
+    entries.forEach(function(e){
+      collectMWExtras(e,extras);
+      var fl=String(e.fl||"").trim().toLowerCase();
+      if(fl && posList.indexOf(fl)<0) posList.push(fl);
+    });
+    var examples=extras.examples.slice(0,3);
     var html='<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">'+esc(hw)+'</span>'+
       (pr?'<span class="phon">\\ '+esc(pr)+' \\</span>':'')+
-      '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
+      '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
+      '<div class="usage"><b>用法提示：</b>'+
+        esc(usageHint(posList,extras.labels,extras.grams,false))+'</div>';
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
         e.shortdef.map(function(d){return "<li>"+esc(d)+"</li>";}).join("")+"</ol>";
     });
-    html+='<div class="src">释义来自 Merriam-Webster Learner\'s Dictionary。</div>';
+    html+=examplesHtml(examples)+'<div id="relatedBox"></div>'+
+      '<div class="src">释义与例句来自 Merriam-Webster Learner\'s Dictionary；近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
     box.innerHTML=html;
     var sb=document.getElementById("speakDict");
     if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+    attachExamples(examples,reqId);
+    attachRelated(reqId,extras.also);
   });
 }
-function loadFreeDict(word,mwFailed){
+function loadFreeDict(word,mwFailed,reqId){
   var box=document.getElementById("dict");
-  return fetchJSON("https://api.dictionaryapi.dev/api/v2/entries/en/"+encodeURIComponent(word))
+  return fetchFreeDict(word)
     .then(function(data){
+      if(reqId!==dictReqId) return;
       var entry=data[0];
       var phon=entry.phonetic||"";
       if(!phon && entry.phonetics){
         for(var i=0;i<entry.phonetics.length;i++){ if(entry.phonetics[i].text){ phon=entry.phonetics[i].text; break; } }
       }
+      var posList=[], examples=[];
+      (entry.meanings||[]).slice(0,3).forEach(function(m){
+        var pos=String(m.partOfSpeech||"").trim().toLowerCase();
+        if(pos && posList.indexOf(pos)<0) posList.push(pos);
+        (m.definitions||[]).forEach(function(d){
+          if(d.example && examples.indexOf(d.example)<0) examples.push(d.example);
+        });
+      });
+      examples=examples.slice(0,3);
       var html='<h3>英文释义</h3><div class="head"><span class="word">'+esc(entry.word||word)+'</span>'+
         (phon?'<span class="phon">'+esc(phon)+'</span>':'')+
-        '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
+        '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>'+
+        '<div class="usage"><b>用法提示：</b>'+
+          esc(usageHint(posList,[],[],true))+'</div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
           (m.definitions||[]).slice(0,3).map(function(d){
-            return "<li>"+esc(d.definition)+(d.example?'<div class="ex">“'+esc(d.example)+'”</div>':"")+"</li>";
+            return "<li>"+esc(d.definition)+"</li>";
           }).join("")+"</ol>";
       });
-      html+='<div class="src">'+(mwFailed
-        ? 'Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义。'
-        : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义。')+'</div>';
+      html+=examplesHtml(examples)+'<div id="relatedBox"></div>'+
+        '<div class="src">'+(mwFailed
+          ? 'Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。'
+          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义、例句和更细的用法标注。')+
+        '近义词、反义词来自 Free Dictionary 与 Datamuse，点任意一个可反查它的中文。</div>';
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
       if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+      attachExamples(examples,reqId);
+      attachRelated(reqId,[]);
     })
     .catch(function(){
-      box.innerHTML='<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">词典里没有找到 “'+esc(word)+'” 的释义，翻译结果不受影响。</p>';
+      if(reqId!==dictReqId) return;
+      box.innerHTML='<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">词典里没有找到 “'+esc(word)+'” 的释义，翻译结果不受影响。</p>'+
+        '<div id="relatedBox"></div>';
+      attachRelated(reqId,[]);
     });
 }
 
