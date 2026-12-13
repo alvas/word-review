@@ -349,6 +349,36 @@
   .rel-chip.ant{background:var(--bad-soft);color:var(--bad)}
   .rel-empty{color:var(--muted);font-size:13.5px;margin:0}
 
+  /* ---------- lookup chain （查询链） ----------
+     Tapping a word inside the MW / dictionary explanations starts a
+     chain (husk → layer → seeds). This bar sits right above the MW
+     card — not inside it, so it stays reachable even when the chain
+     leads back to a sentence or a phrase with no MW entry — and lets
+     the user step 上一个 / 下一个 along the chain or tap any word in
+     the trail to jump straight to it. Compact like the dock pills:
+     it must not eat the screen the definitions need. */
+  .chain-bar{margin-top:16px;padding:10px 12px}
+  .chain-bar[hidden]{display:none}
+  .chain-row{display:flex;align-items:center;gap:8px}
+  .chain-label{color:var(--muted);font-size:13px;font-weight:650;white-space:nowrap}
+  .chain-nav{display:flex;gap:6px;margin-left:auto}
+  .chain-btn{
+    height:34px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--accent);font-weight:700;font-size:13.5px;
+    display:inline-flex;align-items:center;white-space:nowrap;
+  }
+  .chain-btn:active:not(:disabled){background:var(--accent-soft)}
+  .chain-btn:disabled{opacity:.38;color:var(--muted);cursor:default}
+  .chain-trail{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px}
+  .chain-chip{
+    min-height:30px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+    background:var(--bg);color:var(--ink);font-size:13.5px;max-width:150px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  .chain-chip:active{background:var(--accent-soft)}
+  .chain-chip.current{background:var(--accent-soft);border-color:transparent;color:var(--accent);font-weight:750}
+  .chain-arrow{color:var(--muted);font-size:12px}
+
   .recent{margin-top:2px}
   .result.show ~ .recent,.dict.show ~ .recent{margin-top:22px}
   .recent h2,.section-title{font-size:16px;margin:0 2px 10px}
@@ -542,6 +572,9 @@
   <!-- ============ 查词 ============ -->
   <section class="page on" id="page-lookup">
     <div class="card result" id="result"></div>
+    <!-- 查询链 bar: appears above the MW card once a lookup chain has
+         2+ words (see renderChainBar); hidden until then. -->
+    <div class="card chain-bar" id="chainBar" hidden></div>
     <div class="card dict" id="dict"></div>
 
     <div class="recent" id="recentBox" style="display:none">
@@ -582,7 +615,7 @@
   <section class="page" id="page-settings">
     <div class="card setting-card">
       <h3>Merriam-Webster 释义</h3>
-      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音和例句，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。释义和例句里的词都可以点，带虚线的是较生僻的词，点一下就直接查它，不用再手动输入。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
+      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音和例句，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。释义和例句里的词都可以点，带虚线的是较生僻的词，点一下就直接查它，不用再手动输入。这样跳转几个词后，MW 卡片上方会出现「查询链」，点「上一个 / 下一个」可以按跳转顺序来回看，也可以点链上的任意一个词直接跳过去。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
       <div class="key-row">
         <input id="mwKey" type="text" placeholder="粘贴 Merriam-Webster API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button class="primary-btn" id="saveKey">保存</button>
@@ -895,6 +928,114 @@ var qEl=document.getElementById("q"), goBtn=document.getElementById("goBtn"),
     clearBtn=document.getElementById("clearBtn"),
     speakInputBtn=document.getElementById("speakInput");
 var lastResult=null; // {wordId, input, translation, dir, alternatives}
+var translateReqId=0; // guards async fills: a stale translation never overwrites a newer lookup / chain jump / clear
+
+/* ---------- lookup chain （查询链） ----------
+   Tapping a word inside the MW / dictionary explanations (or a
+   synonym, a sentence's 重点词， a recent chip…) jumps to that word,
+   and a few jumps make a chain: husk → layer → seeds. The chain is
+   session-only browser-style history for those jumps:
+   - every successful lookup that is not itself a chain jump appends
+     an entry, truncating any "forward" entries past the current one
+     (jump back, then tap a different word, and the old forward path
+     is replaced — exactly like browser back/forward);
+   - re-looking-up the word already showing just refreshes its entry
+     instead of duplicating it in the trail;
+   - 上一个 / 下一个 (or tapping a word in the trail) restores that
+     entry's snapshot — translation, alternatives, chosen 译法 — and
+     reloads its MW card, WITHOUT re-translating or re-recording:
+     browsing back and forth must not inflate 查过次数 or churn the
+     review plan;
+   - 清空 or deleting the word on screen ends the chain, so the next
+     lookup starts a fresh one.
+   The bar lives above the MW card rather than inside it: the chain
+   can lead back to a sentence or a long phrase, which has no MW
+   card, and the forward button must still be there to get back. */
+var lookupChain=[]; // [{input, result, dictWord, wordSnapshot}]
+var chainIndex=-1;
+function cloneResult(r){ return JSON.parse(JSON.stringify(r)); }
+function pushChain(entry){
+  lookupChain=lookupChain.slice(0,chainIndex+1); // drop the forward path
+  var cur=lookupChain[lookupChain.length-1];
+  if(cur && cur.input.trim().toLowerCase()===entry.input.trim().toLowerCase()){
+    lookupChain[lookupChain.length-1]=entry; // same word again: refresh, don't duplicate
+  }else{
+    lookupChain.push(entry);
+  }
+  if(lookupChain.length>30) lookupChain=lookupChain.slice(lookupChain.length-30);
+  chainIndex=lookupChain.length-1;
+  renderChainBar();
+}
+function resetChain(){
+  lookupChain=[]; chainIndex=-1;
+  renderChainBar();
+}
+function renderChainBar(){
+  var bar=document.getElementById("chainBar");
+  if(!bar) return;
+  if(lookupChain.length<2){ bar.hidden=true; bar.innerHTML=""; return; }
+  var prev=chainIndex>0, next=chainIndex<lookupChain.length-1;
+  var trail=lookupChain.map(function(e,i){
+    return (i?'<span class="chain-arrow" aria-hidden="true">→</span>':'')+
+      '<button type="button" class="chain-chip'+(i===chainIndex?" current":"")+
+      '" data-chain-go="'+i+'" title="'+esc(e.input)+'"'+
+      (i===chainIndex?' aria-current="true"':'')+'>'+esc(e.input)+'</button>';
+  }).join("");
+  bar.innerHTML=
+    '<div class="chain-row">'+
+      '<span class="chain-label">查询链 '+(chainIndex+1)+' / '+lookupChain.length+'</span>'+
+      '<div class="chain-nav">'+
+        '<button type="button" class="chain-btn" data-chain-nav="-1"'+(prev?"":" disabled")+
+          ' aria-label="回到上一个词'+(prev?" "+esc(lookupChain[chainIndex-1].input):"")+'">‹ 上一个</button>'+
+        '<button type="button" class="chain-btn" data-chain-nav="1"'+(next?"":" disabled")+
+          ' aria-label="去下一个词'+(next?" "+esc(lookupChain[chainIndex+1].input):"")+'">下一个 ›</button>'+
+      '</div>'+
+    '</div>'+
+    '<div class="chain-trail" aria-label="查询链的词，点一个直接跳过去">'+trail+'</div>';
+  bar.hidden=false;
+  bar.querySelectorAll("[data-chain-nav]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      goChain(chainIndex+Number(btn.dataset.chainNav));
+    });
+  });
+  bar.querySelectorAll("[data-chain-go]").forEach(function(chip){
+    chip.addEventListener("click",function(){
+      goChain(Number(chip.dataset.chainGo));
+    });
+  });
+}
+function goChain(i){
+  if(i<0 || i>=lookupChain.length || i===chainIndex) return;
+  chainIndex=i;
+  var entry=lookupChain[i];
+  translateReqId++; // cancel any in-flight translation: this jump wins
+  goBtn.disabled=false; goBtn.textContent="翻译";
+  setStatus("");
+  if(typeof hideVoicePanel==="function") hideVoicePanel();
+  lastResult=cloneResult(entry.result);
+  qEl.value=entry.input; updateDir();
+  // Live record if it still exists (count / due may have moved on);
+  // the snapshot only stands in if the word was deleted from 记录.
+  var word=state.words.filter(function(w){return w.id===entry.result.wordId;})[0]
+           || entry.wordSnapshot;
+  renderResult(word);
+  renderChainBar();
+  if(entry.result.kind==="sentence"){
+    dictReqId++; // cancel any in-flight dictionary fill for the previous word
+    document.getElementById("dict").classList.remove("show");
+    document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
+    return;
+  }
+  if(entry.dictWord) loadDict(entry.dictWord);
+  else { dictReqId++; document.getElementById("dict").classList.remove("show"); }
+  // Keep the chain bar pinned at the top of the scroll area with the
+  // MW card right below it, so 上一个 / 下一个 stay under the thumb
+  // for repeated stepping instead of moving as result heights change.
+  var wrap=document.getElementById("scrollWrap"), bar=document.getElementById("chainBar");
+  wrap.scrollTo({top:Math.max(0,wrap.scrollTop+
+    bar.getBoundingClientRect().top-wrap.getBoundingClientRect().top-10),
+    behavior:"instant"});
+}
 
 function detectDir(text){
   return /[一-鿿]/.test(text) ? "zh-en" : "en-zh";
@@ -960,6 +1101,9 @@ function clearLookup(){
   if(typeof hidePhotoPanel==="function" && typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
   qEl.value=""; updateDir();
   lastResult=null; // retyping the same word after 清空 counts as a fresh lookup
+  translateReqId++; // a translation still in flight must not re-show after 清空
+  goBtn.disabled=false; goBtn.textContent="翻译";
+  resetChain(); // 清空 ends the 查询链： the next lookup starts a fresh one
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
   setStatus("");
@@ -1950,11 +2094,13 @@ function doTranslate(){
   var dir=detectDir(text);
   var kind=isSentenceInput(text,dir) ? "sentence" : "word";
   goBtn.disabled=true; goBtn.textContent="翻译中…"; setStatus("");
+  var reqId=++translateReqId;
   // Validated pipeline (see translateChecked): Google dictionary results
   // first, then a second Google host, then exact-match-only MyMemory.
   // Nothing is recorded unless a believable translation comes back.
   translateChecked(text,dir)
     .then(function(res){
+      if(reqId!==translateReqId) return; // superseded by a newer lookup / chain jump / clear
       // A sentence keeps only its whole translation: dictionary groups /
       // alternative fragments would be noise, and there is no MW entry
       // for a sentence. Its 重点词 chips (renderResult) are the bridge
@@ -1967,6 +2113,12 @@ function doTranslate(){
                    groups: kind==="sentence" ? [] : (res.groups||[]),
                    translit:res.translit||"" };
       renderResult(word);
+      // Append to the 查询链 only on success: a failed lookup leaves
+      // the chain (and its forward path) exactly as it was. The
+      // snapshot is what 上一个 / 下一个 later restore.
+      var dictWord=kind==="sentence" ? null : (dir==="en-zh" ? text : res.text);
+      pushChain({ input:text, result:cloneResult(lastResult), dictWord:dictWord,
+                  wordSnapshot:{ id:word.id, count:word.count, due:word.due } });
       // Result renders at the top of the scroll area while the input
       // dock is at the bottom: bring it into view.
       document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
@@ -1974,14 +2126,18 @@ function doTranslate(){
         dictReqId++; // cancel any in-flight dictionary fill for a previous word
         document.getElementById("dict").classList.remove("show");
       }else{
-        loadDict(dir==="en-zh" ? text : res.text);
+        loadDict(dictWord);
       }
       renderRecent(); refreshBadge();
     })
     .catch(function(){
+      if(reqId!==translateReqId) return;
       setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。",true);
     })
-    .then(function(){ goBtn.disabled=false; goBtn.textContent="翻译"; });
+    .then(function(){
+      if(reqId!==translateReqId) return; // the superseding action already reset the button
+      goBtn.disabled=false; goBtn.textContent="翻译";
+    });
 }
 
 function recordLookup(input,translation,dir,meanings,kind){
@@ -2110,6 +2266,7 @@ function renderResult(word){
     }
     deleteWord(r.wordId);
     lastResult=null; // tapping 查词 now re-looks-up instead of showing a deleted result
+    resetChain(); // the word on screen is gone; its chain goes with it
     box.classList.remove("show");
     document.getElementById("dict").classList.remove("show");
     toast("已删除，不会出现在复习里");
@@ -2132,6 +2289,13 @@ function renderResult(word){
       // The dictionary card (MW 例句/近反义词) must follow the chosen
       // English word, not stay on the first translation.
       loadDict(r.dir==="zh-en" ? t : r.input);
+      // Keep the chain snapshot in step, so jumping away and back
+      // restores the chosen 译法， not the first translation.
+      var entry=lookupChain[chainIndex];
+      if(entry && entry.result.wordId===r.wordId){
+        entry.result=cloneResult(r);
+        entry.dictWord=r.dir==="zh-en" ? t : r.input;
+      }
       toast("已换成这个译法，复习时按这个记");
     });
   });
