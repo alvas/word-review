@@ -103,9 +103,14 @@
   }
   .icon-btn svg{width:20px;height:20px}
   .icon-btn:active{background:var(--accent-soft);color:var(--accent)}
+  /* Fixed size on purpose: while translating the label swaps to the wider
+     「翻译中…」, and an auto-width button grew ~32px, pushing this row past
+     the card width so the button wrapped/misaligned against the 中文/EN mic
+     buttons until the label swapped back. 88px fits both labels, and 44px
+     height matches the mic/icon buttons beside it. */
   .go-btn{
     margin-left:auto;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
-    font-weight:700;font-size:16px;padding:0 26px;min-height:48px;
+    font-weight:700;font-size:16px;width:88px;height:44px;padding:0 6px;flex:none;white-space:nowrap;
   }
   .go-btn:disabled{opacity:.55}
   .status{padding:0 18px 14px;color:var(--muted);font-size:14px;display:none}
@@ -121,6 +126,12 @@
   .mic-btn:active{background:var(--accent-soft)}
   .mic-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff}
   .mic-btn.listening svg{color:#fff}
+  /* Narrow phones: tighten the action row so speak + 中文 + EN + 翻译 always
+     stay on one line (see .go-btn fixed-size note above). */
+  @media (max-width:380px){
+    .input-actions{gap:6px}
+    .mic-btn{padding:0 10px}
+  }
   .voice-panel{
     display:none;margin:0 16px 16px;border-radius:14px;padding:14px 16px;
     background:var(--accent-soft);
