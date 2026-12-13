@@ -392,10 +392,10 @@
 
     <div class="card setting-card">
       <h3>GitHub 同步（换手机不丢记录）</h3>
-      <p>查过的词和复习进度会自动同步到你 GitHub 账号下的<strong>私有仓库</strong>。换手机时，在新手机上填同样的仓库和令牌，记录就恢复了。Merriam-Webster key 和 GitHub 令牌只保存在这台设备里，永远不会上传；仓库里只有单词记录本身。</p>
+      <p>查过的词和复习进度会自动同步到你 GitHub 账号下的<strong>私有仓库</strong>。仓库已默认填好 <strong>alvas/word-review-data</strong>，不用每次重填；换手机或换浏览器时只需粘贴令牌，记录就恢复了。Merriam-Webster key 和 GitHub 令牌只保存在这台设备里，永远不会上传；仓库里只有单词记录本身。</p>
       <div class="field">
         <label for="ghRepo">私有仓库（用户名/仓库名）</label>
-        <input id="ghRepo" type="text" placeholder="例如 alvas/cha-ci-fu-xi-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
       </div>
       <div class="field">
         <label for="ghToken">GitHub 访问令牌（token）</label>
@@ -403,7 +403,7 @@
       </div>
       <div class="field">
         <label for="ghPath">记录文件名</label>
-        <input id="ghPath" type="text" placeholder="records.json" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <input id="ghPath" type="text" value="records.json" placeholder="records.json" autocomplete="off" autocapitalize="off" spellcheck="false" />
       </div>
       <div class="btn-row">
         <button class="primary-btn" id="saveGh">保存并同步</button>
@@ -414,9 +414,9 @@
       <details>
         <summary>第一次用？仓库和令牌这样准备（只需一次）</summary>
         <ol>
-          <li>打开 <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>，新建一个仓库（名字随意，例如 <code>cha-ci-fu-xi-data</code>），选 <strong>Private</strong>，创建。</li>
-          <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾刚才那个私有仓库；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
-          <li>回到这里，填仓库名、粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
+          <li>仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。</li>
+          <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
+          <li>回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
           <li>令牌到期后同步会报错，到 GitHub 重新生成一个粘贴进来即可，记录不会丢。</li>
         </ol>
       </details>
@@ -494,6 +494,8 @@ document.getElementById("speakInput").innerHTML = ICONS.speaker;
 
 /* ================= storage ================= */
 var LS_KEY = "cha-ci-fu-xi-v1";
+var DEFAULT_GH_REPO = "alvas/word-review-data";
+var DEFAULT_GH_PATH = "records.json";
 var INTERVALS = [1,3,7,14,30,60,90]; // days, memory curve
 var state = load();
 function load(){
@@ -508,7 +510,7 @@ function load(){
       }
     }
   }catch(e){}
-  return { words:[], deleted:{}, settings:{ mwKey:"", github:{ repo:"", path:"records.json", token:"" } } };
+  return { words:[], deleted:{}, settings:{ mwKey:"", github:{ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" } } };
 }
 function saveLocal(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
@@ -1340,8 +1342,11 @@ var ghSyncing=false, ghTimer=null;
 function ghConfig(){
   var g=(state.settings && state.settings.github) || {};
   return {
-    repo:(g.repo||"").trim(),
-    path:(g.path||"").trim() || "records.json",
+    // Default repo stays filled in on every device/browser, so the user
+    // only ever pastes the token. A saved custom repo still wins; an
+    // empty saved repo (older versions / after disconnect) falls back.
+    repo:(g.repo||"").trim() || DEFAULT_GH_REPO,
+    path:(g.path||"").trim() || DEFAULT_GH_PATH,
     token:(g.token||"").trim()
   };
 }
@@ -1355,7 +1360,7 @@ function renderGhState(msg,isErr,isOk){
   if(!msg){
     msg = ghConfigured()
       ? "已连接 "+ghConfig().repo+"，查词和复习后会自动同步。"
-      : "还没有连接。填好仓库和令牌，点「保存并同步」。";
+      : "还没有连接。仓库已默认填好 "+ghConfig().repo+"，粘贴令牌后点「保存并同步」就行。";
   }
   el.textContent=msg;
   el.className="sync-state"+(isErr?" err":(isOk?" ok":""));
@@ -1492,11 +1497,11 @@ function scheduleSync(){
   ghTimer=setTimeout(function(){ ghSync(false); },1500);
 }
 document.getElementById("saveGh").addEventListener("click",function(){
-  var repo=document.getElementById("ghRepo").value.trim();
+  var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
   var token=document.getElementById("ghToken").value.trim();
-  var path=document.getElementById("ghPath").value.trim() || "records.json";
+  var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    renderGhState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/cha-ci-fu-xi-data。",true);
+    renderGhState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。",true);
     return;
   }
   if(!token){
@@ -1508,7 +1513,7 @@ document.getElementById("saveGh").addEventListener("click",function(){
   ghSync(true);
 });
 document.getElementById("syncNow").addEventListener("click",function(){
-  if(!ghConfigured()){ toast("先填好仓库和令牌，点「保存并同步」"); return; }
+  if(!ghConfigured()){ toast("先粘贴令牌，点「保存并同步」"); return; }
   ghSync(true);
 });
 var disconnectBtn=document.getElementById("disconnectGh");
@@ -1522,7 +1527,7 @@ disconnectBtn.addEventListener("click",function(){
     },3500);
     return;
   }
-  state.settings.github={ repo:"", path:"records.json", token:"" };
+  state.settings.github={ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" };
   saveLocal(); renderGhForm();
   disconnectBtn.classList.remove("confirming");
   disconnectBtn.textContent="断开同步";
@@ -1565,10 +1570,10 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   // Use what's currently in the form (and save it), so the link always
   // matches this device even if the user forgot to tap 保存 first.
   var mwKey=mwKeyEl.value.trim();
-  var repo=document.getElementById("ghRepo").value.trim();
+  var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
   var token=document.getElementById("ghToken").value.trim();
-  var path=document.getElementById("ghPath").value.trim() || "records.json";
-  if((repo || token) && !/^[\w.-]+\/[\w.-]+$/.test(repo)){
+  var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
     renderSetupState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。",true);
     return;
   }
@@ -1577,7 +1582,7 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
     return;
   }
   state.settings.mwKey=mwKey;
-  if(repo || token) state.settings.github={ repo:repo, path:path, token:token };
+  state.settings.github={ repo:repo, path:path, token:token };
   saveLocal(); renderKeyState(); renderGhForm();
   var payload={ v:1 };
   if(mwKey) payload.mwKey=mwKey;
