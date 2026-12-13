@@ -653,7 +653,7 @@
     <button data-page="review" id="tab-review"><span class="badge" id="dueBadge"></span></button>
     <button data-page="history" id="tab-history"></button>
     <button data-page="settings" id="tab-settings"></button>
-    <button id="tab-clear" class="tab-clear" aria-label="清空当前词，输入新词"></button>
+    <button id="tab-clear" class="tab-clear" aria-label="清空当前词"></button>
   </div>
 </nav>
 <div class="toast" id="toast"></div>
@@ -822,8 +822,11 @@ qEl.addEventListener("keydown",function(e){
   if(e.isComposing || e.keyCode===229) return;
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
 });
-/* Clear the current word/result and put the cursor back in the input,
-   ready for a new word. Shared by the ✕ in the input box and the 清空
+/* Clear the current word/result WITHOUT activating the input: the box
+   is left empty and unfocused (keyboard dismissed), so clearing never
+   pops the keyboard up on its own. To look up a new word, tap the
+   bottom-bar 查词 — with an empty input that focuses the box (see
+   handleLookupTab). Shared by the ✕ in the input box and the 清空
    thumb button in the bottom bar. The photo word list is only hidden,
    not discarded — tapping 拍照 brings it back; a running OCR is left
    alone. Saved records are untouched. */
@@ -836,11 +839,11 @@ function clearLookup(){
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
   setStatus("");
-  qEl.focus();
+  qEl.blur(); // do not activate input: no cursor, no keyboard until 查词 is tapped
 }
 clearBtn.addEventListener("click",clearLookup);
-/* Bottom-bar 清空: jump to 查词 (scrolls to top), clear, and focus the
-   input in the same tap so the keyboard opens for the next word. */
+/* Bottom-bar 清空: jump to 查词 (scrolls to top) and clear, but leave
+   the input inactive — tapping 查词 next activates it for a new word. */
 document.getElementById("tab-clear").addEventListener("click",function(){
   showPage("lookup");
   clearLookup();
