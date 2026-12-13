@@ -64,22 +64,19 @@
             max(16px,env(safe-area-inset-left,0px));
   }
 
-  /* ---------- header / due banner ---------- */
+  /* ---------- review status banner (复习 page only) ---------- */
   .due-banner{
-    display:flex;align-items:center;gap:14px;background:var(--accent);color:#fff;
-    border-radius:var(--radius);padding:16px 18px;box-shadow:var(--shadow);margin-bottom:16px;
+    display:flex;align-items:center;gap:14px;background:var(--good-soft);color:var(--ink);
+    border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;margin-bottom:16px;
   }
-  @media (prefers-color-scheme: dark){.due-banner{color:#eaf0ff}}
-  .due-banner .num{font-size:40px;font-weight:800;line-height:1;min-width:52px;text-align:center}
   .due-banner .txt{flex:1;min-width:0}
   .due-banner .txt b{font-size:17px;display:block}
   .due-banner .txt span{font-size:13px;opacity:.88}
   .due-banner button{
-    background:#fff;color:#1d4ed8;border:0;border-radius:999px;font-weight:700;
-    padding:12px 18px;min-height:46px;white-space:nowrap;font-size:15px;
+    background:var(--card);color:var(--accent);border:1px solid var(--line);border-radius:999px;
+    font-weight:700;padding:12px 18px;min-height:46px;white-space:nowrap;font-size:15px;
   }
-  .due-banner.done{background:var(--good-soft);color:var(--ink);box-shadow:none;border:1px solid var(--line)}
-  .due-banner.done button{background:var(--card);color:var(--accent);border:1px solid var(--line)}
+  .review-note{color:var(--muted);text-align:center;line-height:1.65;padding:18px 24px;font-size:15px}
 
   /* ---------- translate ---------- */
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
@@ -478,8 +475,6 @@
 
   <!-- ============ 查词 ============ -->
   <section class="page on" id="page-lookup">
-    <div id="dueBanner"></div>
-
     <div class="card translate-card">
       <div class="dir-row">
         <span class="dir-pill" id="dirPill">英 → 中</span>
@@ -525,6 +520,7 @@
 
   <!-- ============ 复习 ============ -->
   <section class="page" id="page-review">
+    <div id="dueBanner"></div>
     <div class="mode-switch">
       <button id="modeFlash" class="on">闪卡复习</button>
       <button id="modeQuiz">考试模式</button>
@@ -774,7 +770,7 @@ function showPage(name){
   document.getElementById("scrollWrap").scrollTo(0,0);
   if(name==="history") renderHistory();
   if(name==="review") renderReviewHome();
-  if(name==="lookup") renderLookupExtras();
+  if(name==="lookup") renderRecent();
 }
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){ showPage(b.dataset.page); });
@@ -1812,7 +1808,7 @@ function doTranslate(){
                    groups:res.groups||[], translit:res.translit||"" };
       renderResult(word);
       loadDict(dir==="en-zh" ? text : res.text);
-      renderLookupExtras(); refreshBadge();
+      renderRecent(); refreshBadge();
     })
     .catch(function(){
       setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点翻译试试。",true);
@@ -1907,7 +1903,7 @@ function renderResult(word){
     box.classList.remove("show");
     document.getElementById("dict").classList.remove("show");
     toast("已删除，不会出现在复习里");
-    renderLookupExtras(); refreshBadge();
+    renderRecent(); refreshBadge();
   });
   box.querySelectorAll("[data-alt]").forEach(function(chip){
     chip.addEventListener("click",function(){
@@ -2282,25 +2278,12 @@ function loadFreeDict(word,mwFailed,reqId){
     });
 }
 
-/* ---------- lookup page extras ---------- */
-function renderLookupExtras(){
-  var banner=document.getElementById("dueBanner");
-  var due=dueWords().length, total=state.words.length;
-  if(total===0){
-    banner.innerHTML='<div class="due-banner done"><div class="txt"><b>查过的词会自动记下来</b>'+
-      '<span>按记忆曲线（1、3、7、14、30 天…）提醒你复习，不用再怕查完就忘。</span></div></div>';
-  }else if(due>0){
-    banner.innerHTML='<div class="due-banner"><div class="num">'+due+'</div>'+
-      '<div class="txt"><b>个词今天要复习</b><span>趁还没忘，快速过一遍</span></div>'+
-      '<button id="bannerGo">开始复习</button></div>';
-    document.getElementById("bannerGo").addEventListener("click",function(){ showPage("review"); });
-  }else{
-    var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
-    banner.innerHTML='<div class="due-banner done"><div class="txt"><b>今天的复习完成了</b>'+
-      '<span>下一个词'+esc(dueLabel(next))+' · 共记录 '+total+' 个词</span></div>'+
-      '<button id="bannerGo">提前练习</button></div>';
-    document.getElementById("bannerGo").addEventListener("click",function(){ showPage("review"); });
-  }
+/* ---------- recent lookups (lookup page) ----------
+   Review status deliberately does NOT live here: the 查词 page stays
+   clean for looking words up, the 复习 tab badge signals words due
+   today, and the "今天的复习完成了" block sits on the 复习 page
+   (renderDueBanner below). */
+function renderRecent(){
   var recent=state.words.slice().sort(function(a,b){return b.lastAt-a.lastAt;}).slice(0,8);
   var box=document.getElementById("recentBox");
   if(!recent.length){ box.style.display="none"; return; }
@@ -2329,7 +2312,31 @@ function setMode(m){
 }
 function wordById(id){ return state.words.filter(function(w){return w.id===id;})[0]; }
 
+/* "今天的复习完成了" block, on the 复习 page where it belongs.
+   Only the completed state gets a banner, and only in flash mode:
+   with words due, the session's progress line already shows what is
+   left; quiz mode is itself practice, so the banner would just take
+   space above the questions. Tapping 提前练习 hides the banner and
+   starts a practice round over all words. */
+function renderDueBanner(){
+  var banner=document.getElementById("dueBanner");
+  var total=state.words.length;
+  if(reviewMode!=="flash" || total===0 || dueWords().length>0){
+    banner.innerHTML="";
+    return;
+  }
+  var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
+  banner.innerHTML='<div class="due-banner"><div class="txt"><b>今天的复习完成了</b>'+
+    '<span>下一个词'+esc(dueLabel(next))+' · 共记录 '+total+' 个词</span></div>'+
+    '<button id="bannerGo">提前练习</button></div>';
+  document.getElementById("bannerGo").addEventListener("click",function(){
+    banner.innerHTML="";
+    startFlash(true);
+  });
+}
+
 function renderReviewHome(){
+  renderDueBanner();
   var body=document.getElementById("reviewBody");
   if(state.words.length===0){
     body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的词</div>'+
@@ -2345,12 +2352,15 @@ function renderReviewHome(){
 function startFlash(practiceAll){
   var pool = practiceAll ? state.words.slice() : dueWords();
   if(!pool.length){
-    var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
+    // Nothing due: the banner above already says 今天的复习完成了 with
+    // the next due date and the 提前练习 button, so the body only adds
+    // the one thing the banner doesn't say. renderDueBanner() again
+    // covers arriving here via 再来一轮 after finishing a due session,
+    // when the banner was hidden at entry.
+    renderDueBanner();
     document.getElementById("reviewBody").innerHTML=
-      '<div class="card empty"><div class="big">今天没有要复习的词</div>'+
-      '<p>下一个词'+esc(dueLabel(next))+'。想提前过一遍也可以，练习不会改变复习计划。</p>'+
-      '<button class="primary-btn" id="practiceAll">练习全部 '+state.words.length+' 个词</button></div>';
-    document.getElementById("practiceAll").addEventListener("click",function(){ startFlash(true); });
+      '<div class="review-note">点上面的「提前练习」可以先练一遍全部 '+state.words.length+
+      ' 个词，不会改变复习计划；也可以切换到考试模式。</div>';
     return;
   }
   session={
@@ -2652,7 +2662,7 @@ importFile.addEventListener("change",function(){
           Object.assign(existing,w); existing.id=id;
         }
       });
-      save(); refreshBadge(); renderLookupExtras();
+      save(); refreshBadge(); renderRecent();
       toast("导入完成，新增 "+added+" 个词");
     }catch(e){ toast("这个文件不是有效的备份"); }
     importFile.value="";
@@ -2677,7 +2687,7 @@ clearAllBtn.addEventListener("click",function(){
   state.words=[]; save();
   clearAllBtn.classList.remove("confirming");
   clearAllBtn.textContent="清空全部记录";
-  refreshBadge(); renderLookupExtras();
+  refreshBadge(); renderRecent();
   toast("已清空全部记录");
 });
 
@@ -2798,7 +2808,7 @@ function ghSync(manual,retried){
       }
       if(remote && Array.isArray(remote.words)){
         restored=mergeRemote(remote);
-        saveLocal(); refreshBadge(); renderLookupExtras();
+        saveLocal(); refreshBadge(); renderRecent();
         if(currentPage==="history") renderHistory();
       }
       var remoteCore = remote
@@ -2997,7 +3007,7 @@ var setupApplied=applySetupLink();
 updateDir();
 renderKeyState();
 renderGhForm();
-renderLookupExtras();
+renderRecent();
 refreshBadge();
 if(setupApplied){
   showPage("settings");
