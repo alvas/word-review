@@ -273,6 +273,19 @@
   .result .from{color:var(--muted);font-size:15px;word-break:break-word}
   .result .to{font-size:34px;font-weight:750;line-height:1.25;margin:6px 0 4px;word-break:break-word}
   .result .translit{color:var(--accent);font-size:16px;margin:2px 0 4px}
+  /* 音标 line: the English word/phrase with its IPA and a speak button,
+     right at the top of the result card (above the Chinese for 英→中，
+     under the big English for 中→英） so how to read it is visible
+     without scrolling down to the dictionary card. */
+  .result .en-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .result .en-line.above{margin-bottom:2px}
+  .result .en-line.below{margin-top:3px}
+  .result .en-word{font-size:21px;font-weight:700;word-break:break-word}
+  .result .phonetic{color:var(--accent);font-size:17.5px;font-weight:650}
+  .result .phonetic.loading{color:var(--muted);font-size:13.5px;font-weight:500}
+  .result .phonetic:empty{display:none}
+  .result .en-speak{width:34px;height:34px}
+  .result .en-speak svg{width:17px;height:17px}
   .meanings{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
   .meanings h4{margin:0 0 4px;font-size:15px;font-weight:700}
   .meanings .meanings-hint{color:var(--muted);font-size:13px;margin-bottom:6px}
@@ -308,7 +321,8 @@
   .dict h3{margin:0;font-size:15px;color:var(--muted);font-weight:600}
   .dict .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px}
   .dict .word{font-size:26px;font-weight:750}
-  .dict .phon{color:var(--muted);font-size:16px}
+  .dict .phon{color:var(--accent);font-size:17px;font-weight:650}
+  .dict .phon:empty{display:none}
   .dict .pos{color:var(--accent);font-weight:700;font-size:14px;margin:16px 0 6px}
   .dict ol{margin:0;padding-left:22px}
   .dict li{margin:5px 0;line-height:1.55;font-size:15.5px}
@@ -614,7 +628,7 @@
   <section class="page" id="page-settings">
     <div class="card setting-card">
       <h3>Merriam-Webster 释义</h3>
-      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、发音和例句，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。释义和例句里的词都可以点，带虚线的是较生僻的词，点一下就直接查它，不用再手动输入。这样跳转几个词后，MW 卡片上方会出现「查询链」，点「上一个 / 下一个」可以按跳转顺序来回看，也可以点链上的任意一个词直接跳过去。没有 key 也能用，会先用免费词典释义，例句和近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
+      <p>填入你自己的 Merriam-Webster Learner's Dictionary 免费 API key 后，查英文单词时会显示 MW 的官方释义、词性、音标、发音和例句，并附近义词、反义词供对照（点任意一个就能反查它的中文，确认是不是你想表达的那个意思）。释义和例句里的词都可以点，带虚线的是较生僻的词，点一下就直接查它，不用再手动输入。这样跳转几个词后，MW 卡片上方会出现「查询链」，点「上一个 / 下一个」可以按跳转顺序来回看，也可以点链上的任意一个词直接跳过去。没有 key 也能用，音标和免费词典释义、例句、近反义词照样显示。key 只保存在这台设备的浏览器里。免费申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（注册后在 My Keys 里创建 Learner's Dictionary 的 key）。</p>
       <div class="key-row">
         <input id="mwKey" type="text" placeholder="粘贴 Merriam-Webster API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button class="primary-btn" id="saveKey">保存</button>
@@ -928,6 +942,11 @@ var qEl=document.getElementById("q"), goBtn=document.getElementById("goBtn"),
     speakInputBtn=document.getElementById("speakInput");
 var lastResult=null; // {wordId, input, translation, dir, alternatives}
 var translateReqId=0; // guards async fills: a stale translation never overwrites a newer lookup / chain jump / clear
+/* 音标 cache: lowercased English word/phrase -> "/…/" IPA, or "" when
+   no dictionary has one. Session-only (refetched next visit, sharing
+   the free-dictionary cache below); the chain snapshots don't need it
+   because renderResult reads the cache / refetches on restore. */
+var phoneticCache={}, phoneticPromises={};
 
 /* ---------- lookup chain （查询链） ----------
    Tapping a word inside the MW / dictionary explanations (or a
@@ -2222,9 +2241,37 @@ function renderResult(word){
       }).join("")+'</div></div>'
     : "";
   var delLabel=isSentence ? "删掉这句" : "删掉这个词";
+  /* 音标 for the English side of a word/short-phrase lookup (sentences
+     keep 朗读/慢速 instead). 英→中： word + IPA + speaker above the
+     Chinese; 中→英： IPA + speaker under the big English. The IPA
+     fills in async (loadPhonetic) unless already cached. */
+  var english=isSentence ? "" : (r.dir==="zh-en" ? r.translation : r.input);
+  var enTokens=english.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g)||[];
+  var showPhon=!isSentence && enTokens.length>=1 && enTokens.length<=3 &&
+               !/[一-鿿]/.test(english);
+  var phonKey=english.trim().toLowerCase();
+  var cachedPhon=showPhon ? phoneticCache[phonKey] : undefined;
+  var phonSpan=showPhon
+    ? '<span class="phonetic'+(cachedPhon===undefined?" loading":"")+
+      '" id="resultPhon" data-en="'+esc(phonKey)+'">'+
+      esc(cachedPhon===undefined ? "音标…" : cachedPhon)+'</span>'
+    : "";
+  var enSpeak=showPhon
+    ? '<button class="icon-btn en-speak" id="speakEnglish" aria-label="朗读英文 '+
+      esc(english)+'">'+ICONS.speaker+'</button>'
+    : "";
+  var enLineAbove=(showPhon && r.dir==="en-zh")
+    ? '<div class="en-line above"><span class="en-word">'+esc(r.input)+'</span>'+
+      phonSpan+enSpeak+'</div>'
+    : "";
+  var enLineBelow=(showPhon && r.dir==="zh-en")
+    ? '<div class="en-line below">'+phonSpan+enSpeak+'</div>'
+    : "";
   box.innerHTML =
-    '<div class="from'+(isSentence?" sentence":"")+'">'+esc(r.input)+'</div>'+
+    (enLineAbove ||
+     '<div class="from'+(isSentence?" sentence":"")+'">'+esc(r.input)+'</div>')+
     '<div class="to'+(isSentence?" sentence":"")+'">'+esc(r.translation)+'</div>'+
+    enLineBelow+
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
     '<div class="meta"><span class="saved-note">已记入复习计划 · '+esc(dueLabel(word))+'（查过 '+word.count+' 次）</span></div>'+
     groupsHtml+
@@ -2240,6 +2287,11 @@ function renderResult(word){
   document.getElementById("speakResult").addEventListener("click",function(){
     speak(r.translation, r.dir==="zh-en" ? "en-US" : "zh-CN");
   });
+  var enSpeakBtn=document.getElementById("speakEnglish");
+  if(enSpeakBtn) enSpeakBtn.addEventListener("click",function(){
+    speak(english,"en-US",0.85); // a touch slow, to follow the 音标
+  });
+  if(showPhon && cachedPhon===undefined) loadPhonetic(english);
   var slowBtn=document.getElementById("speakSlowResult");
   if(slowBtn) slowBtn.addEventListener("click",function(){
     speak(r.translation, r.dir==="zh-en" ? "en-US" : "zh-CN", 0.62);
@@ -2465,6 +2517,82 @@ function fetchFreeDict(word){
   }
   return freeDictCache[word];
 }
+/* ---------- 音标 (IPA) ----------
+   The result card and the dictionary card both show the same IPA, from
+   the Free Dictionary data already fetched for 近义词/反义词 (so no
+   extra request for a single word). The US pronunciation is preferred
+   when the entry carries one (nucleus /ˈnuːkli.əs/, not the British
+   /ˈnjuː.kli.əs/ listed first); ɹ/ɡ are normalized to the r/g a
+   Chinese textbook uses. A short phrase (tooth decay) is annotated
+   word by word; a hyphenated word with no entry of its own
+   (long-winded) falls back to its parts. When no IPA exists the
+   dictionary card keeps Merriam-Webster's own \…\ notation instead. */
+function pickIPA(data){
+  var us="", first="";
+  (data||[]).forEach(function(entry){
+    if(!entry) return;
+    if(!first && entry.phonetic) first=entry.phonetic;
+    (entry.phonetics||[]).forEach(function(p){
+      if(!p || !p.text) return;
+      if(!first) first=p.text;
+      if(!us && /-us\.mp3/.test(p.audio||"")) us=p.text;
+    });
+  });
+  return (us||first)
+    .replace(/^[\/\[]+|[\/\]]+$/g,"")
+    .replace(/ɹ/g,"r").replace(/ɡ/g,"g")
+    .trim();
+}
+function fetchWordPhonetic(token){
+  var w=token.toLowerCase();
+  return fetchFreeDict(w)
+    .then(function(data){ return pickIPA(data); })
+    .catch(function(){ return ""; })
+    .then(function(ipa){
+      if(ipa) return ipa;
+      if(w.indexOf("-")>0){
+        return Promise.all(w.split("-").filter(Boolean).map(fetchWordPhonetic))
+          .then(function(parts){
+            return parts.every(Boolean) ? parts.join("-") : "";
+          });
+      }
+      if(w.indexOf("'")>0) return fetchWordPhonetic(w.replace(/'/g,""));
+      return "";
+    });
+}
+function fillPhoneticEls(key,phon){
+  var el=document.getElementById("resultPhon");
+  if(el && el.dataset.en===key){
+    el.textContent=phon;
+    el.classList.remove("loading");
+  }
+  document.querySelectorAll(".js-dict-phon").forEach(function(s){
+    if(s.dataset.en!==key) return;
+    if(phon) s.textContent=phon;
+    else if(s.textContent==="音标…") s.textContent=""; // keep MW's \…\ if shown
+  });
+}
+function loadPhonetic(english){
+  var key=String(english||"").trim().toLowerCase();
+  if(!key) return Promise.resolve("");
+  if(phoneticCache[key]!==undefined) return Promise.resolve(phoneticCache[key]);
+  if(phoneticPromises[key]) return phoneticPromises[key];
+  var tokens=key.match(/[a-z]+(?:[-'][a-z]+)*/g)||[];
+  phoneticPromises[key]=Promise.all(tokens.map(fetchWordPhonetic))
+    .then(function(parts){
+      var phon=(parts.length && parts.every(Boolean))
+        ? "/"+parts.join(" ")+"/" : "";
+      phoneticCache[key]=phon;
+      fillPhoneticEls(key,phon);
+      return phon;
+    })
+    .catch(function(){
+      phoneticCache[key]="";
+      fillPhoneticEls(key,"");
+      return "";
+    });
+  return phoneticPromises[key];
+}
 function fetchRelated(word){
   var syn=[], ant=[], seen={};
   seen[word.toLowerCase()]=1;
@@ -2579,12 +2707,22 @@ function loadMW(word,key,reqId){
     if(!entries.length) throw new Error("mw-empty");
     var head=entries[0];
     var hw=(head.hwi&&head.hwi.hw||word).replace(/\*/g,"·");
-    var pr=head.hwi&&head.hwi.prs&&head.hwi.prs[0]&&head.hwi.prs[0].mw;
+    // First MW pronunciation on any entry (the head entry sometimes
+    // carries none); shown until the IPA arrives, and kept as the
+    // fallback when no IPA exists for the word.
+    var pr="";
+    entries.forEach(function(e){
+      if(pr || !e.hwi || !e.hwi.prs) return;
+      e.hwi.prs.forEach(function(p){ if(!pr && p && p.mw) pr=p.mw; });
+    });
+    var ipa=phoneticCache[word];
+    var phonText=(ipa!==undefined && ipa) ? ipa
+      : (pr ? "\\ "+pr+" \\" : (ipa===undefined ? "音标…" : ""));
     var extras={ examples:[], also:[] };
     entries.forEach(function(e){ collectMWExtras(e,extras); });
     var examples=extras.examples.slice(0,3);
     var html='<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">'+esc(hw)+'</span>'+
-      (pr?'<span class="phon">\\ '+esc(pr)+' \\</span>':'')+
+      '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phonText)+'</span>'+
       '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
@@ -2599,6 +2737,7 @@ function loadMW(word,key,reqId){
     attachDefWords(box);
     attachExamples(examples,reqId);
     attachRelated(reqId,extras.also);
+    if(ipa===undefined) loadPhonetic(word); // swap MW \…\ for IPA when it lands
   });
 }
 function loadFreeDict(word,mwFailed,reqId){
@@ -2607,9 +2746,11 @@ function loadFreeDict(word,mwFailed,reqId){
     .then(function(data){
       if(reqId!==dictReqId) return;
       var entry=data[0];
-      var phon=entry.phonetic||"";
-      if(!phon && entry.phonetics){
-        for(var i=0;i<entry.phonetics.length;i++){ if(entry.phonetics[i].text){ phon=entry.phonetics[i].text; break; } }
+      var ipa=pickIPA(data); // US pronunciation preferred, same as result card
+      var phon=ipa ? "/"+ipa+"/" : "";
+      if(phon && phoneticCache[word]===undefined){
+        phoneticCache[word]=phon;
+        fillPhoneticEls(word,phon);
       }
       var examples=[];
       (entry.meanings||[]).slice(0,3).forEach(function(m){
@@ -2619,7 +2760,7 @@ function loadFreeDict(word,mwFailed,reqId){
       });
       examples=examples.slice(0,3);
       var html='<h3>英文释义</h3><div class="head"><span class="word">'+esc(entry.word||word)+'</span>'+
-        (phon?'<span class="phon">'+esc(phon)+'</span>':'')+
+        '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phon)+'</span>'+
         '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
