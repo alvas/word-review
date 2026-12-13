@@ -773,7 +773,12 @@ function showPage(name){
   if(name==="lookup") renderRecent();
 }
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
-  b.addEventListener("click",function(){ showPage(b.dataset.page); });
+  b.addEventListener("click",function(){
+    // 查词 doubles as the thumb-reachable 翻译 button (see handleLookupTab);
+    // the other tabs are plain navigation.
+    if(b.dataset.page==="lookup"){ handleLookupTab(); return; }
+    showPage(b.dataset.page);
+  });
 });
 function refreshBadge(){
   var n=dueWords().length, badge=document.getElementById("dueBadge");
@@ -816,6 +821,7 @@ function clearLookup(){
   else if(typeof hideVoicePanel==="function") hideVoicePanel();
   if(typeof hidePhotoPanel==="function" && typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
   qEl.value=""; updateDir();
+  lastResult=null; // retyping the same word after 清空 counts as a fresh lookup
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
   setStatus("");
@@ -833,11 +839,34 @@ speakInputBtn.addEventListener("click",function(){
   speak(t, detectDir(t)==="zh-en" ? "zh-CN" : "en-US");
 });
 goBtn.addEventListener("click",doTranslate);
+/* Bottom-bar 查词 is also the 翻译 button, so the whole flow stays under
+   the thumb: type a word, tap 查词 at the bottom, get the translation —
+   no reaching up to the 翻译 button in the input card. If the current
+   input was already translated (result still on the 查词 page), tapping
+   查词 — from another page, or again on 查词 itself — only brings the
+   page back with its result intact; it never re-translates or bumps the
+   查过 count. Editing the input makes it pending again, so the next tap
+   translates the new text. 清空 (also in the bottom bar) resets for a
+   new word. The 翻译 button in the card still force-retranslates. */
+function handleLookupTab(){
+  var wasLookup=currentPage==="lookup";
+  showPage("lookup");
+  if(voiceActive){ doTranslate(); return; } // same as 翻译: confirm recording first
+  var text=qEl.value.trim();
+  if(!text){ if(wasLookup) qEl.focus(); return; }
+  qEl.blur(); // drop the keyboard so the result is fully visible
+  if(goBtn.disabled) return; // a translation is already in flight
+  if(lastResult && lastResult.input.trim().toLowerCase()===text.toLowerCase() &&
+     document.getElementById("result").classList.contains("show")){
+    return; // already translated: just come back, keep the result as-is
+  }
+  doTranslate();
+}
 
 /* ---------- voice input (Web Speech API) ----------
    Tap 中文 / EN to open the mic in that language, speak, then tap
    确认结束: recognition stops, the recognized word is filled into the
-   input box, and the user taps 翻译 themselves (no auto-lookup).
+   input box, and the user taps 翻译 / bottom-bar 查词 themselves (no auto-lookup).
    Recognition may end on its own after a pause (especially iOS Safari);
    while the user hasn't confirmed/cancelled we restart it and keep
    accumulating, so only 确认结束 / 取消 actually ends the recording. */
@@ -1791,7 +1820,7 @@ function flatMeanings(res){
 }
 
 function doTranslate(){
-  if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 again
+  if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 / 查词 again
   var text=qEl.value.trim();
   if(!text){ qEl.focus(); return; }
   var dir=detectDir(text);
@@ -1811,7 +1840,7 @@ function doTranslate(){
       renderRecent(); refreshBadge();
     })
     .catch(function(){
-      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点翻译试试。",true);
+      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点底部「查词」试试。",true);
     })
     .then(function(){ goBtn.disabled=false; goBtn.textContent="翻译"; });
 }
@@ -1900,6 +1929,7 @@ function renderResult(word){
       return;
     }
     deleteWord(r.wordId);
+    lastResult=null; // tapping 查词 now re-looks-up instead of showing a deleted result
     box.classList.remove("show");
     document.getElementById("dict").classList.remove("show");
     toast("已删除，不会出现在复习里");
