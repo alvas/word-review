@@ -4,9 +4,13 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<!-- Do NOT add apple-mobile-web-app-capable / mobile-web-app-capable back.
+     In iOS standalone (home-screen fullscreen) mode, the Chinese/Japanese IME
+     candidate strip goes blank and pinyin typing shows no candidates
+     (WebKit bug 332785, iOS 27.2 regression; Safari tabs are unaffected).
+     Without those metas, a home-screen shortcut opens in Safari, where
+     Chinese input works. The touch icon + title below keep the shortcut's
+     icon and name. -->
 <meta name="apple-mobile-web-app-title" content="查词复习" />
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f5fb" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#10141d" />
@@ -416,6 +420,12 @@
     </div>
 
     <div class="card setting-card">
+      <h3>主屏幕快捷方式与中文输入</h3>
+      <p>从主屏幕打开时，本页会用 Safari 打开（能看到浏览器地址栏），这是故意的：iOS 的全屏网页模式有个系统 bug，拼音打字时不显示中文候选词，在 Safari 里则正常。</p>
+      <p>如果你的主屏幕图标打开后是全屏、打拼音没有候选词，说明那是旧快捷方式：长按删掉它，在 Safari 打开本页，分享 → 添加到主屏幕（如果有「作为网页 App 打开」选项，不要打开它），重新添加一次就好。重新添加后第一次打开，可能需要在上面重新粘贴一次 MW key 和 GitHub 令牌，查词记录会从 GitHub 自动同步回来。</p>
+    </div>
+
+    <div class="card setting-card">
       <h3>清空记录</h3>
       <p>删掉全部查词记录和复习计划，无法恢复。单个查错的词可以在「记录」里逐个删除，不用清空。</p>
       <button class="danger-btn" id="clearAll">清空全部记录</button>
@@ -552,6 +562,9 @@ function updateDir(){
 }
 qEl.addEventListener("input",updateDir);
 qEl.addEventListener("keydown",function(e){
+  // While composing with a Chinese IME, Enter/space belong to the IME
+  // (confirming pinyin / picking a candidate) — never submit mid-composition.
+  if(e.isComposing || e.keyCode===229) return;
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
 });
 clearBtn.addEventListener("click",function(){
