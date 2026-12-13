@@ -35,18 +35,21 @@
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html{scroll-behavior:smooth}
-  /* App shell: the tab bar sits in normal flow at the bottom of a 100dvh
-     column and only .wrap scrolls. A position:fixed tab bar gets pushed
-     partly off-screen on iPhone Safari when its bottom toolbar collapses
-     while scrolling (the fixed box anchors to the taller layout viewport),
-     which clipped the tab labels under the home indicator. In-flow +
-     dvh keeps the whole bar inside the visible viewport at all times,
-     and content can never slide underneath it. */
+  /* App shell: the tab bar sits in normal flow at the bottom of a 100svh
+     column and only .wrap scrolls, so content can never slide underneath
+     the bar. svh (small viewport = Safari's floating bottom toolbar fully
+     expanded) is deliberate, NOT dvh: dvh grows when the toolbar collapses
+     while scrolling, and when the toolbar re-expands it floats back over
+     the tab labels, clipping them half-hidden behind the address pill —
+     the bar must never move. With svh the shell always ends above the
+     expanded toolbar, so icons + labels stay fully visible; when the
+     toolbar collapses there is just a small strip below the bar. In
+     standalone/desktop (no dynamic toolbar) svh is the full height. */
   html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--ink);
     font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-    height:100vh;height:100dvh;
+    height:100vh;height:100svh;
     display:flex;flex-direction:column;overflow:hidden;
   }
   button,input,textarea,select{font:inherit;color:inherit}
