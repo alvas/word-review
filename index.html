@@ -847,13 +847,15 @@ goBtn.addEventListener("click",doTranslate);
    page back with its result intact; it never re-translates or bumps the
    查过 count. Editing the input makes it pending again, so the next tap
    translates the new text. 清空 (also in the bottom bar) resets for a
-   new word. The 翻译 button in the card still force-retranslates. */
+   new word. The 翻译 button in the card still force-retranslates.
+   Empty input: tapping 查词 — on the 查词 page itself or coming from
+   another page — activates the input (focus + keyboard) so the user
+   can start typing right away, no reaching up to tap the input box. */
 function handleLookupTab(){
-  var wasLookup=currentPage==="lookup";
   showPage("lookup");
   if(voiceActive){ doTranslate(); return; } // same as 翻译: confirm recording first
   var text=qEl.value.trim();
-  if(!text){ if(wasLookup) qEl.focus(); return; }
+  if(!text){ qEl.focus(); return; }
   qEl.blur(); // drop the keyboard so the result is fully visible
   if(goBtn.disabled) return; // a translation is already in flight
   if(lastResult && lastResult.input.trim().toLowerCase()===text.toLowerCase() &&
