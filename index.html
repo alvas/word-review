@@ -78,62 +78,78 @@
   }
   .review-note{color:var(--muted);text-align:center;line-height:1.65;padding:18px 24px;font-size:15px}
 
-  /* ---------- translate ---------- */
+  /* ---------- translate dock (input at the bottom, like 速记训练) ----------
+     The lookup input lives in a dock in normal flow between the scrolling
+     content and the tab bar, thumb-reachable, and only on the 查词 page
+     (showPage toggles [hidden]). The 清空 ✕ sits inside the input box
+     itself — there is no 清空 button in the tab bar anymore. Nothing
+     auto-focuses the input: tapping the box is what activates it. */
   .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
-  .translate-card{overflow:hidden}
-  .dir-row{display:flex;align-items:center;gap:10px;padding:14px 16px 0}
-  .dir-pill{background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:14px;border-radius:999px;padding:7px 14px}
-  .dir-row .hint{color:var(--muted);font-size:13px}
-  .input-zone{position:relative;padding:6px 16px 0}
+  .lookup-dock{
+    flex:none;z-index:49;overflow-y:auto;max-height:64svh;
+    background:color-mix(in srgb,var(--card) 94%,transparent);backdrop-filter:blur(14px);
+    border-top:1px solid var(--line);
+    padding:10px max(14px,env(safe-area-inset-right,0px)) 12px max(14px,env(safe-area-inset-left,0px));
+  }
+  .lookup-dock[hidden]{display:none}
+  .dock-inner{max-width:760px;margin:0 auto}
+  .dock-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:9px}
+  .dir-pill{background:var(--accent-soft);color:var(--accent);font-weight:700;font-size:13.5px;border-radius:999px;padding:6px 12px;white-space:nowrap}
+  .dock-tools .spacer{flex:1}
+  .input-row{display:flex;align-items:flex-end;gap:9px}
+  .input-zone{
+    position:relative;flex:1;min-width:0;background:var(--bg);
+    border:1.5px solid var(--line);border-radius:20px;
+  }
+  .input-zone:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   textarea#q{
-    width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--ink);
-    font-size:26px;line-height:1.35;padding:10px 44px 10px 2px;min-height:76px;
+    display:block;width:100%;border:0;outline:none;resize:none;background:transparent;color:var(--ink);
+    font-size:20px;line-height:1.35;padding:13px 48px 13px 16px;min-height:54px;
   }
-  textarea#q::placeholder{color:var(--muted);opacity:.75}
+  textarea#q::placeholder{color:var(--muted);opacity:.75;font-size:17px}
+  /* 清空 lives inside the input box, always visible so the current
+     word/result can be cleared from the thumb zone at any time. */
   .clear-btn{
-    position:absolute;right:12px;top:14px;width:40px;height:40px;border-radius:50%;
-    border:0;background:transparent;color:var(--muted);font-size:20px;display:none;
-    align-items:center;justify-content:center;
+    position:absolute;right:8px;top:50%;transform:translateY(-50%);
+    width:34px;height:34px;border-radius:50%;
+    border:0;background:var(--accent-soft);color:var(--accent);font-size:16px;font-weight:700;
+    display:flex;align-items:center;justify-content:center;
   }
-  .clear-btn.show{display:flex}
-  .input-actions{display:flex;align-items:center;gap:8px;padding:6px 16px 16px;flex-wrap:wrap}
+  .clear-btn:active{background:var(--accent);color:var(--accent-ink)}
   .icon-btn{
-    width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);
+    width:38px;height:38px;border-radius:50%;border:1px solid var(--line);background:var(--card);
     display:inline-flex;align-items:center;justify-content:center;color:var(--muted);flex:none;
   }
-  .icon-btn svg{width:20px;height:20px}
+  .icon-btn svg{width:18px;height:18px}
   .icon-btn:active{background:var(--accent-soft);color:var(--accent)}
   /* Fixed size on purpose: while translating the label swaps to the wider
-     「翻译中…」, and an auto-width button grew ~32px, pushing this row past
-     the card width so the button wrapped/misaligned against the 中文/EN mic
-     buttons until the label swapped back. 88px fits both labels, and 44px
-     height matches the mic/icon buttons beside it. */
+     「翻译中…」, and an auto-width button would grow and squeeze the input
+     box beside it until the label swapped back. 84px fits both labels. */
   .go-btn{
-    margin-left:auto;background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
-    font-weight:700;font-size:16px;width:88px;height:44px;padding:0 6px;flex:none;white-space:nowrap;
+    background:var(--accent);color:var(--accent-ink);border:0;border-radius:999px;
+    font-weight:700;font-size:16px;width:84px;height:54px;padding:0 6px;flex:none;white-space:nowrap;
   }
   .go-btn:disabled{opacity:.55}
-  .status{padding:0 18px 14px;color:var(--muted);font-size:14px;display:none}
+  .status{padding:9px 4px 0;color:var(--muted);font-size:14px;display:none}
   .status.show{display:block}
   .status.err{color:var(--bad)}
   [hidden]{display:none!important}
   .mic-btn{
-    height:44px;border-radius:999px;border:1px solid var(--line);background:var(--card);
+    height:38px;border-radius:999px;border:1px solid var(--line);background:var(--card);
     display:inline-flex;align-items:center;gap:5px;padding:0 12px;font-size:14px;font-weight:650;
     color:var(--ink);flex:none;
   }
-  .mic-btn svg{width:17px;height:17px;color:var(--accent)}
+  .mic-btn svg{width:16px;height:16px;color:var(--accent)}
   .mic-btn:active{background:var(--accent-soft)}
   .mic-btn.listening{background:var(--bad);border-color:var(--bad);color:#fff}
   .mic-btn.listening svg{color:#fff}
-  /* Narrow phones: tighten the action row so speak + 中文 + EN + 翻译 always
-     stay on one line (see .go-btn fixed-size note above). */
   @media (max-width:380px){
-    .input-actions{gap:6px}
-    .mic-btn{padding:0 10px}
+    .dock-tools{gap:6px}
+    .mic-btn{padding:0 9px}
+    .dir-pill{padding:6px 10px}
   }
   .voice-panel{
-    display:none;margin:0 16px 16px;border-radius:14px;padding:14px 16px;
+    display:none;margin:0 0 10px;border-radius:14px;padding:14px 16px;
     background:var(--accent-soft);
   }
   .voice-panel.show{display:block}
@@ -168,10 +184,8 @@
   .voice-again{color:var(--accent)}
 
   /* ---------- photo OCR ---------- */
-  .dir-row .hint{min-width:0}
-  @media (max-width:430px){ .dir-row .hint-more{display:none} }
   .photo-btn{
-    margin-left:auto;height:40px;border-radius:999px;border:1px solid transparent;
+    height:38px;border-radius:999px;border:1px solid transparent;
     background:var(--accent-soft);color:var(--accent);
     display:inline-flex;align-items:center;gap:5px;padding:0 13px;
     font-size:14px;font-weight:700;flex:none;
@@ -179,7 +193,7 @@
   .photo-btn svg{width:18px;height:18px}
   .photo-btn:active{background:var(--accent);color:var(--accent-ink)}
   .photo-panel{
-    display:none;margin:0 16px 16px;border-radius:14px;padding:14px 16px;
+    display:none;margin:0 0 10px;border-radius:14px;padding:14px 16px;
     background:var(--accent-soft);
   }
   .photo-panel.show{display:block}
@@ -317,7 +331,8 @@
   .rel-chip.ant{background:var(--bad-soft);color:var(--bad)}
   .rel-empty{color:var(--muted);font-size:13.5px;margin:0}
 
-  .recent{margin-top:22px}
+  .recent{margin-top:2px}
+  .result.show ~ .recent,.dict.show ~ .recent{margin-top:22px}
   .recent h2,.section-title{font-size:16px;margin:0 2px 10px}
   .recent-list{display:flex;flex-wrap:wrap;gap:8px}
   .recent-chip{
@@ -331,8 +346,7 @@
     border-radius:6px;padding:1px 7px;font-size:12px;font-weight:700;margin-right:6px;vertical-align:2px;
   }
   /* ---------- sentences ---------- */
-  textarea#q.long-input{font-size:20px}
-  @media (min-width:640px){ textarea#q.long-input{font-size:22px} }
+  textarea#q.long-input{font-size:18px}
   .result .from.sentence{font-size:16.5px;line-height:1.55}
   .result .to.sentence{font-size:24px;line-height:1.45;font-weight:650}
   .key-words{margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
@@ -470,6 +484,8 @@
     background:var(--ink);color:var(--bg);border-radius:999px;padding:12px 22px;font-size:15px;font-weight:600;
     opacity:0;pointer-events:none;transition:.25s;z-index:60;max-width:90vw;text-align:center;
   }
+  /* On 查词 the input dock sits above the tab bar, so toasts float higher. */
+  body.on-lookup .toast{bottom:calc(212px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
   .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 
   /* ---------- tab bar ---------- */
@@ -489,14 +505,6 @@
   }
   nav.tabs button svg{width:23px;height:23px}
   nav.tabs button.on{color:var(--accent)}
-  /* 清空 is an action, not a tab: a soft filled pill after 设置 so the
-     thumb can clear the current word and type a new one without reaching
-     up to the ✕ in the input box. It never takes the .on tab state. */
-  nav.tabs button.tab-clear{
-    background:var(--accent-soft);color:var(--accent);font-weight:700;
-    border-radius:14px;margin:5px 8px 5px 2px;min-height:0;
-  }
-  nav.tabs button.tab-clear:active{background:var(--accent);color:var(--accent-ink)}
   nav.tabs .badge{
     position:absolute;top:5px;left:calc(50% + 6px);background:var(--bad);color:#fff;
     font-size:11px;font-weight:800;border-radius:999px;min-width:19px;height:19px;
@@ -507,50 +515,15 @@
   .page.on{display:block}
   @media (min-width:640px){
     .wrap{padding-top:calc(28px + env(safe-area-inset-top,0px))}
-    textarea#q{font-size:30px}
     .flash .front{font-size:52px}
   }
 </style>
 </head>
-<body>
+<body class="on-lookup">
 <div class="wrap" id="scrollWrap">
 
   <!-- ============ 查词 ============ -->
   <section class="page on" id="page-lookup">
-    <div class="card translate-card">
-      <div class="dir-row">
-        <span class="dir-pill" id="dirPill">英 → 中</span>
-        <span class="hint">输入英文或中文<span class="hint-more">，词或句子都可以，自动识别</span></span>
-        <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词"><span class="photo-ico"></span>拍照</button>
-      </div>
-      <div class="input-zone">
-        <textarea id="q" rows="2" placeholder="输入单词、中文或一句话…" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-        <button class="clear-btn" id="clearBtn" aria-label="清空">✕</button>
-      </div>
-      <div class="input-actions">
-        <button class="icon-btn" id="speakInput" aria-label="朗读输入" hidden></button>
-        <button class="mic-btn" id="micZh" aria-label="语音输入中文"><span class="mic-ico"></span>中文</button>
-        <button class="mic-btn" id="micEn" aria-label="语音输入英文"><span class="mic-ico"></span>EN</button>
-        <button class="go-btn" id="goBtn">翻译</button>
-      </div>
-      <div class="voice-panel" id="voicePanel" aria-live="polite">
-        <div class="voice-head"><span class="voice-dot"></span><span id="voiceTitle">正在听…</span></div>
-        <div class="voice-text placeholder" id="voiceText">请说话…</div>
-        <div class="voice-hint" id="voiceHint"></div>
-        <div class="voice-alts" id="voiceAlts"></div>
-        <div class="voice-actions">
-          <button class="voice-confirm" id="voiceConfirm">确认结束</button>
-          <button class="voice-cancel" id="voiceCancel">取消</button>
-          <button class="voice-again" id="voiceAgain" hidden>重新录音</button>
-          <button class="voice-close" id="voiceClose" hidden>关闭</button>
-        </div>
-      </div>
-      <div class="photo-panel" id="photoPanel" aria-live="polite"></div>
-      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
-      <input type="file" id="albumInput" accept="image/*" hidden />
-      <div class="status" id="status"></div>
-    </div>
-
     <div class="card result" id="result"></div>
     <div class="card dict" id="dict"></div>
 
@@ -678,13 +651,50 @@
   </section>
 </div>
 
+<!-- 查询输入框固定在底部（tab 栏上方），拇指够得着；只在查词页显示。
+     清空 ✕ 在输入框里面；点查词标签不自动激活输入，点输入框才激活。 -->
+<div class="lookup-dock" id="lookupDock">
+  <div class="dock-inner">
+    <div class="voice-panel" id="voicePanel" aria-live="polite">
+      <div class="voice-head"><span class="voice-dot"></span><span id="voiceTitle">正在听…</span></div>
+      <div class="voice-text placeholder" id="voiceText">请说话…</div>
+      <div class="voice-hint" id="voiceHint"></div>
+      <div class="voice-alts" id="voiceAlts"></div>
+      <div class="voice-actions">
+        <button class="voice-confirm" id="voiceConfirm">确认结束</button>
+        <button class="voice-cancel" id="voiceCancel">取消</button>
+        <button class="voice-again" id="voiceAgain" hidden>重新录音</button>
+        <button class="voice-close" id="voiceClose" hidden>关闭</button>
+      </div>
+    </div>
+    <div class="photo-panel" id="photoPanel" aria-live="polite"></div>
+    <div class="dock-tools">
+      <span class="dir-pill" id="dirPill">英 → 中</span>
+      <span class="spacer"></span>
+      <button class="icon-btn" id="speakInput" aria-label="朗读输入" hidden></button>
+      <button class="mic-btn" id="micZh" aria-label="语音输入中文"><span class="mic-ico"></span>中文</button>
+      <button class="mic-btn" id="micEn" aria-label="语音输入英文"><span class="mic-ico"></span>EN</button>
+      <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词"><span class="photo-ico"></span>拍照</button>
+    </div>
+    <div class="input-row">
+      <div class="input-zone">
+        <textarea id="q" rows="1" placeholder="输入单词或一句话…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></textarea>
+        <button class="clear-btn" id="clearBtn" aria-label="清空输入和结果">✕</button>
+      </div>
+      <button class="go-btn" id="goBtn">翻译</button>
+    </div>
+    <div class="status" id="status"></div>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
+    <input type="file" id="albumInput" accept="image/*" hidden />
+  </div>
+</div>
+
 <nav class="tabs">
   <div class="inner">
     <button data-page="lookup" class="on" id="tab-lookup"></button>
     <button data-page="review" id="tab-review"><span class="badge" id="dueBadge"></span></button>
     <button data-page="history" id="tab-history"></button>
     <button data-page="settings" id="tab-settings"></button>
-    <button id="tab-clear" class="tab-clear" aria-label="清空当前词"></button>
   </div>
 </nav>
 <div class="toast" id="toast"></div>
@@ -704,12 +714,11 @@ var ICONS = {
   camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m4.5 17.5 4.8-4.8 3.2 3.2 3-3 4 4"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
-  erase:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>'
 };
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
 document.querySelector(".photo-ico").innerHTML = ICONS.camera;
-[["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"],["tab-clear","erase","清空"]]
+[["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
   b.insertAdjacentHTML("afterbegin", ICONS[t[1]]+"<span>"+t[2]+"</span>");
@@ -809,18 +818,20 @@ function showPage(name){
     document.getElementById("page-"+p).classList.toggle("on", p===name);
     document.getElementById("tab-"+p).classList.toggle("on", p===name);
   });
+  // The input dock belongs to 查词 only; other pages get the full height.
+  document.getElementById("lookupDock").hidden = name!=="lookup";
+  document.body.classList.toggle("on-lookup", name==="lookup");
   document.getElementById("scrollWrap").scrollTo(0,0);
   if(name==="history") renderHistory();
   if(name==="review") renderReviewHome();
   if(name==="lookup") renderRecent();
 }
+/* Tabs are plain navigation. In particular 查词 does NOT activate the
+   input (no focus, no keyboard) and does not translate — the input box
+   is at the bottom now, so the user taps it themselves to activate it,
+   and taps 翻译 (or the keyboard's search key) to look up. */
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
-  b.addEventListener("click",function(){
-    // 查词 doubles as the thumb-reachable 翻译 button (see handleLookupTab);
-    // the other tabs are plain navigation.
-    if(b.dataset.page==="lookup"){ handleLookupTab(); return; }
-    showPage(b.dataset.page);
-  });
+  b.addEventListener("click",function(){ showPage(b.dataset.page); });
 });
 function refreshBadge(){
   var n=dueWords().length, badge=document.getElementById("dueBadge");
@@ -866,34 +877,32 @@ function isSentenceInput(text,dir){
 function recordKind(w){ return w && w.kind==="sentence" ? "sentence" : "word"; }
 function updateDir(){
   var t=qEl.value.trim();
-  clearBtn.classList.toggle("show", t.length>0);
   // Nothing to read aloud yet: keep the speaker out of the row entirely
   // (display:none via [hidden], so it takes no space) until text exists.
   speakInputBtn.hidden = t.length===0;
   var dir=detectDir(t);
   dirPill.textContent = (dir==="zh-en" ? "中 → 英" : "英 → 中")+
     (isSentenceInput(t,dir) ? " · 句子" : "");
-  // Long input (a sentence) gets a smaller font and a taller box, so the
-  // whole sentence stays visible while typing instead of scrolling inside
-  // a two-line, 26px box.
+  // Long input (a sentence) gets a smaller font and the dock box grows
+  // (capped, then scrolls inside) so the sentence stays visible typing.
   qEl.classList.toggle("long-input", t.length>24);
   qEl.style.height="auto";
-  qEl.style.height = t ? Math.min(Math.max(qEl.scrollHeight,76),190)+"px" : "";
+  qEl.style.height = t ? Math.min(Math.max(qEl.scrollHeight,54),128)+"px" : "";
 }
 qEl.addEventListener("input",updateDir);
 qEl.addEventListener("keydown",function(e){
   // While composing with a Chinese IME, Enter/space belong to the IME
   // (confirming pinyin / picking a candidate) — never submit mid-composition.
   if(e.isComposing || e.keyCode===229) return;
+  // The keyboard's search/return key = tapping 翻译; doTranslate blurs,
+  // so the keyboard dismisses instead of staying over the result.
   if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
 });
 /* Clear the current word/result WITHOUT activating the input: the box
    is left empty and unfocused (keyboard dismissed), so clearing never
-   pops the keyboard up on its own. To look up a new word, tap the
-   bottom-bar 查词 — with an empty input that focuses the box (see
-   handleLookupTab). Shared by the ✕ in the input box and the 清空
-   thumb button in the bottom bar. The photo word list is only hidden,
-   not discarded — tapping 拍照 brings it back; a running OCR is left
+   pops the keyboard up on its own — tap the input box to activate it
+   for the next word. The photo word list is only hidden, not
+   discarded — tapping 拍照 brings it back; a running OCR is left
    alone. Saved records are untouched. */
 function clearLookup(){
   if(typeof cancelVoice==="function" && voiceActive) cancelVoice(false);
@@ -904,55 +913,19 @@ function clearLookup(){
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
   setStatus("");
-  qEl.blur(); // do not activate input: no cursor, no keyboard until 查词 is tapped
+  qEl.blur(); // do not activate input: no cursor, no keyboard until the box is tapped
 }
 clearBtn.addEventListener("click",clearLookup);
-/* Bottom-bar 清空: jump to 查词 (scrolls to top) and clear, but leave
-   the input inactive — tapping 查词 next activates it for a new word. */
-document.getElementById("tab-clear").addEventListener("click",function(){
-  showPage("lookup");
-  clearLookup();
-});
 speakInputBtn.addEventListener("click",function(){
   var t=qEl.value.trim(); if(!t) return;
   speak(t, detectDir(t)==="zh-en" ? "zh-CN" : "en-US");
 });
 goBtn.addEventListener("click",doTranslate);
-/* Bottom-bar 查词 is also the 翻译 button, so the whole flow stays under
-   the thumb: type a word, tap 查词 at the bottom, get the translation —
-   no reaching up to the 翻译 button in the input card. If the current
-   input was already translated (result still on the 查词 page), tapping
-   查词 — from another page, or again on 查词 itself — only brings the
-   page back with its result intact; it never re-translates or bumps the
-   查过 count. Editing the input makes it pending again, so the next tap
-   translates the new text. 清空 (also in the bottom bar) resets for a
-   new word. The 翻译 button in the card still force-retranslates.
-   Empty input: tapping 查词 — on the 查词 page itself or coming from
-   another page — activates the input (focus + keyboard) so the user
-   can start typing right away, no reaching up to tap the input box. */
-function handleLookupTab(){
-  showPage("lookup");
-  if(voiceActive){ doTranslate(); return; } // same as 翻译: confirm recording first
-  // The voice panel has done its job once 查词 is tapped: clear the
-  // 已识别 block so it doesn't keep taking space above the result
-  // (also covers the already-translated / empty-input paths below,
-  // which never reach doTranslate).
-  if(typeof hideVoicePanel==="function") hideVoicePanel();
-  var text=qEl.value.trim();
-  if(!text){ qEl.focus(); return; }
-  qEl.blur(); // drop the keyboard so the result is fully visible
-  if(goBtn.disabled) return; // a translation is already in flight
-  if(lastResult && lastResult.input.trim().toLowerCase()===text.toLowerCase() &&
-     document.getElementById("result").classList.contains("show")){
-    return; // already translated: just come back, keep the result as-is
-  }
-  doTranslate();
-}
 
 /* ---------- voice input (Web Speech API) ----------
    Tap 中文 / EN to open the mic in that language, speak, then tap
    确认结束: recognition stops, the recognized word is filled into the
-   input box, and the user taps 翻译 / bottom-bar 查词 themselves (no auto-lookup).
+   input box, and the user taps 翻译 themselves (no auto-lookup).
    Recognition may end on its own after a pause (especially iOS Safari);
    while the user hasn't confirmed/cancelled we restart it and keep
    accumulating, so only 确认结束 / 取消 actually ends the recording. */
@@ -1912,15 +1885,18 @@ function flatMeanings(res){
 }
 
 function doTranslate(){
-  if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 / 查词 again
-  // Actually translating now (翻译 button, bottom-bar 查词, Enter, or a
+  if(voiceActive){ confirmVoice(); return; } // finish recording first, then tap 翻译 again
+  // Actually translating now (翻译 button, keyboard search key, or a
   // re-lookup chip): clear the voice panel — the 已识别 block, its
   // alternatives and 重新录音/关闭 — instead of leaving it above the
   // result. The recognized text stays in the input box. Cleared up
   // front, not only on success, so the space is freed while loading.
   hideVoicePanel();
   var text=qEl.value.trim();
-  if(!text){ qEl.focus(); return; }
+  // Empty: do not auto-activate the input — the user taps the box
+  // themselves when they want to type.
+  if(!text){ setStatus("先点输入框，输入单词、中文或一句话。"); return; }
+  qEl.blur(); // dismiss the keyboard so the result is fully visible
   var dir=detectDir(text);
   var kind=isSentenceInput(text,dir) ? "sentence" : "word";
   goBtn.disabled=true; goBtn.textContent="翻译中…"; setStatus("");
@@ -1941,6 +1917,9 @@ function doTranslate(){
                    groups: kind==="sentence" ? [] : (res.groups||[]),
                    translit:res.translit||"" };
       renderResult(word);
+      // Result renders at the top of the scroll area while the input
+      // dock is at the bottom: bring it into view.
+      document.getElementById("scrollWrap").scrollTo({top:0,behavior:"smooth"});
       if(kind==="sentence"){
         dictReqId++; // cancel any in-flight dictionary fill for a previous word
         document.getElementById("dict").classList.remove("show");
@@ -1950,7 +1929,7 @@ function doTranslate(){
       renderRecent(); refreshBadge();
     })
     .catch(function(){
-      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点底部「查词」试试。",true);
+      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。",true);
     })
     .then(function(){ goBtn.disabled=false; goBtn.textContent="翻译"; });
 }
@@ -2530,7 +2509,7 @@ function renderReviewHome(){
     body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的内容</div>'+
       '<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，并按记忆曲线安排复习：查完第 1 天、第 3 天、第 7 天……不断重复。单词看英文想中文，句子看中文想英文怎么说，直到记住。</p>'+
       '<button class="primary-btn" id="goLookup">去查词</button></div>';
-    document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
+    document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
   if(reviewMode==="flash") startFlash(false);
@@ -2667,7 +2646,7 @@ function startQuiz(){
     body.innerHTML='<div class="card empty"><div class="big">还不够出题</div>'+
       '<p>考试模式会从你查过的内容里出选择题，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡复习里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
       '<button class="primary-btn" id="goLookup2">去查词</button></div>';
-    document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
+    document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
   var due=quizPool.filter(function(w){return dueWords().indexOf(w)>=0;});
@@ -2780,7 +2759,7 @@ function renderHistory(){
     list.innerHTML='<div class="card empty"><div class="big">还没有记录</div>'+
       '<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>'+
       '<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>';
-    document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); qEl.focus(); });
+    document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
   if(!words.length){
