@@ -1551,17 +1551,13 @@ function renderPhotoChooser(){
     '<div class="photo-choices">'+
       '<button class="photo-choice" id="photoCamera">'+ICONS.camera+'拍照</button>'+
       '<button class="photo-choice" id="photoAlbum">'+ICONS.image+'从相册选</button>'+
-    '</div>'+
-    '<div class="photo-actions"><button id="photoCancel">取消</button></div>');
+    '</div>');
   attachPhotoClose();
   document.getElementById("photoCamera").addEventListener("click",function(){
     cameraInput.click();
   });
   document.getElementById("photoAlbum").addEventListener("click",function(){
     albumInput.click();
-  });
-  document.getElementById("photoCancel").addEventListener("click",function(){
-    hidePhotoPanel(photoPrimary.length===0 && photoSecondary.length===0);
   });
   photoPanel.scrollIntoView({block:"nearest"});
 }
