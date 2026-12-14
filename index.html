@@ -441,36 +441,29 @@
   .word-main.sentence .pair .zh{display:block;margin-top:2px;font-size:15px}
 
   /* ---------- review / exam ---------- */
-  .mode-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:16px}
+  .mode-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:12px}
   .mode-switch button{
     flex:1;border:0;background:transparent;border-radius:999px;min-height:46px;font-size:15.5px;font-weight:600;color:var(--muted);padding:0 2px;white-space:nowrap;
   }
   .mode-switch button.on{background:var(--accent);color:var(--accent-ink)}
   /* ---------- 每日训练 (daily session, like 速记训练) ----------
-     A compact date header + one retrieval card at a time. Grades are
-     saved the moment they are tapped, so a session can be stopped
-     after any card — spare minutes count, nothing needs finishing. */
-  .daily-head{padding:15px 18px 13px;margin-bottom:12px}
-  .daily-head .d-row{display:flex;align-items:flex-start;gap:14px}
-  .daily-head .d-main{flex:1;min-width:0}
-  .daily-head .d-date{color:var(--muted);font-size:13.5px}
-  .daily-head .d-date b{color:var(--ink)}
-  .daily-head h2{margin:3px 0 5px;font-size:21.5px;line-height:1.25}
-  .daily-head h2 .hl{color:var(--accent)}
-  .daily-head .d-stats{color:var(--muted);font-size:13.5px;line-height:1.55}
-  .daily-head .d-stats b{color:var(--ink)}
-  .daily-head .d-stamp{
-    flex:none;border:2px solid var(--accent);color:var(--accent);border-radius:12px;
-    padding:7px 12px;text-align:center;transform:rotate(2deg);line-height:1.15;
-  }
-  .daily-head .d-stamp b{font-size:21px;display:block}
-  .daily-head .d-stamp span{font-size:12px;font-weight:650}
-  .daily-head .d-tip{margin-top:9px;font-size:13.5px;line-height:1.55;color:var(--muted)}
-  .flash.daily-flash{min-height:248px;padding:24px 22px}
-  .daily-head .d-tip b{color:var(--good)}
-  .daily-head .progress{margin:14px 0 6px}
-  .daily-head .d-prog{color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;gap:10px}
-  .daily-head .d-prog b{color:var(--good)}
+     One retrieval card at a time, with only a slim progress line
+     above it: the old 今日复习 date/tip header card took ~300px and
+     pushed the card and grade buttons off a phone screen (removed
+     2026-12-14 at the user's request — do not bring it back).
+     Grades are saved the moment they are tapped, so a session can
+     be stopped after any card. */
+  .daily-prog{margin-bottom:12px}
+  .daily-prog .progress{margin-bottom:6px}
+  .daily-prog .d-line{color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .daily-prog .d-line b{color:var(--ink)}
+  .daily-prog .d-line .d-done b{color:var(--good)}
+  .flash.daily-flash{min-height:0;padding:20px 22px 18px}
+  .daily-flash .cat-tag{margin-bottom:8px}
+  .daily-flash .side-label{margin-bottom:8px}
+  .daily-flash .speak-row{margin-top:10px}
+  .daily-flash .back{margin-top:14px;padding-top:14px}
+  .daily-flash .tap-hint{margin-top:14px}
   .cat-tag{
     display:inline-block;background:var(--accent-soft);color:var(--accent);
     border-radius:999px;padding:3px 11px;font-size:12.5px;font-weight:750;margin-bottom:12px;
@@ -3071,30 +3064,18 @@ function dailyDirection(w){
   if(recordKind(w)==="sentence") return "zh-en";
   return ((w.reviews||0)%2===0) ? "en-zh" : "zh-en";
 }
-var DAILY_TIPS=[
-  ["主动回忆","先在心里（最好说出声）说出答案，再翻卡。想的过程本身就在加固记忆，直接看答案不算复习。"],
-  ["间隔拉开","记得越牢，下次隔得越久；模糊就缩短。赶在快忘的时候想起来，记得最久。"],
-  ["交错练习","词和句子、英→中和中→英混着练，比一类刷到底更能用到真实场景里。"],
-  ["诚实评分","模糊就点「模糊」。评分决定下次间隔，虚报「记得」只会让它在更远的下次彻底忘掉。"],
-  ["少量多次","不用一次练完，评过的都已排好下次。有空点开练几张，比攒一周突击有效。"]
-];
-function dailyHeadHtml(counts,done,total){
-  var now=new Date();
-  var wk=["周日","周一","周二","周三","周四","周五","周六"][now.getDay()];
-  var tip=DAILY_TIPS[Math.floor(startOfDay(now.getTime())/86400000)%DAILY_TIPS.length];
+/* Slim progress line only — no header card. The 今日复习 · 先想，
+   再翻卡 date/tip block was removed 2026-12-14 because it pushed
+   the card and the grade buttons off the phone screen; the method
+   explanation lives in 设置. Keep this to one line + the bar so
+   card + 四档评分 fit one screen. */
+function dailyProgHtml(counts,done,total){
   var pct=total?Math.round(done/total*100):0;
-  return '<div class="card daily-head"><div class="d-row"><div class="d-main">'+
-    '<div class="d-date">今天 · <b>'+now.getFullYear()+' 年 '+(now.getMonth()+1)+' 月 '+
-      now.getDate()+' 日</b> · '+wk+'</div>'+
-    '<h2>今日复习 · 先<span class="hl">想</span>，再翻卡</h2>'+
-    '<div class="d-stats">到期 <b>'+counts.due+'</b> · 今日新查 <b>'+counts.fresh+
-      '</b> · 薄弱 <b>'+counts.weak+'</b> · 共记录 <b>'+counts.total+'</b> 条</div>'+
-    '</div><div class="d-stamp"><b>'+(now.getMonth()+1)+'/'+now.getDate()+'</b><span>'+wk+'</span></div></div>'+
-    '<div class="d-tip"><b>今日方法 · '+tip[0]+'：</b>'+tip[1]+'</div>'+
-    (total?'<div class="progress"><i style="width:'+pct+'%"></i></div>'+
-      '<div class="d-prog"><span>今日进度 <b>'+done+' / '+total+'</b></span>'+
-      '<span>随时可停，评过的都已排好</span></div>':'')+
-    '</div>';
+  return '<div class="daily-prog">'+
+    (total?'<div class="progress"><i style="width:'+pct+'%"></i></div>':'')+
+    '<div class="d-line"><span class="d-done">今日进度 <b>'+done+' / '+total+'</b></span>'+
+    '<span>到期 <b>'+counts.due+'</b> · 新查 <b>'+counts.fresh+
+      '</b> · 薄弱 <b>'+counts.weak+'</b></span></div></div>';
 }
 function startDaily(force){
   var pool=dailyPool(state.words,Date.now(),DAILY_LIMIT,!!force);
@@ -3116,7 +3097,7 @@ function renderDaily(){
   if(!s || !s.queue.length){
     var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
     var finished=s && s.total>0;
-    body.innerHTML=dailyHeadHtml(
+    body.innerHTML=dailyProgHtml(
         s?s.counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false).counts,
         s?s.done:0, s?s.total:0)+
       '<div class="card empty"><div class="big">'+
@@ -3152,7 +3133,7 @@ function renderDaily(){
     return '<button class="g'+g+'" data-grade="'+g+'">'+label+'<small>'+
       (g===0?"本轮再现":(d===1?"明天":d+" 天后"))+'</small></button>';
   }
-  body.innerHTML=dailyHeadHtml(s.counts,s.done,s.total)+
+  body.innerHTML=dailyProgHtml(s.counts,s.done,s.total)+
     '<div class="card flash daily-flash'+(isSentence?" sentence":"")+(s.revealed?" revealed":"")+'" id="dailyCard">'+
       '<div><span class="cat-tag '+cat+'">'+CAT_LABEL[cat]+(isRetry?" · 本轮再确认":"")+'</span></div>'+
       '<div class="side-label">'+(isSentence
@@ -4273,7 +4254,6 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(document.getElementById("modeDaily").classList.contains("on"),
            "每日训练没高亮");
     var body=document.getElementById("reviewBody");
-    assert(body.textContent.indexOf("今日复习")>=0,"每日训练日期头没出现");
     assert(body.textContent.indexOf("今日进度")>=0,"今日进度没出现");
     assert(body.textContent.indexOf("husk")>=0,"到期词没进每日训练");
     // Flip the card and grade it through the real buttons.
@@ -4288,6 +4268,26 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(state.words[0].stage,1,"点记得没进阶");
       eq(dailySession.done,1,"评分后进度没推进");
     }finally{ save=origSave; }
+  }],
+  ["每日训练无「先想再翻卡」大头卡，翻卡后评分按钮在一屏内",function(){
+    // Regression 2026-12-14: the 今日复习 date/tip header card pushed
+    // the flash card and grade buttons off the phone screen.
+    state.words=[mkWord("d1","frosting","糖霜",{due:Date.now()-1000})];
+    showPage("review");
+    document.getElementById("modeDaily").click();
+    var body=document.getElementById("reviewBody");
+    assert(!body.querySelector(".daily-head"),"大头卡又回来了");
+    assert(body.textContent.indexOf("先想")<0,"「先想再翻卡」头卡文案又回来了");
+    assert(body.textContent.indexOf("今日方法")<0,"今日方法提示块又回来了");
+    assert(body.querySelector(".daily-prog"),"一行进度条不见了");
+    document.getElementById("scrollWrap").scrollTop=0;
+    document.getElementById("dailyCard").click();
+    var btn=body.querySelector('[data-grade="2"]');
+    assert(btn,"翻卡后评分按钮没出现");
+    var tabs=document.querySelector("nav.tabs");
+    assert(btn.getBoundingClientRect().bottom<=tabs.getBoundingClientRect().top+2,
+           "评分按钮被顶到屏幕外（bottom="+Math.round(btn.getBoundingClientRect().bottom)+
+           "，tab 栏 top="+Math.round(tabs.getBoundingClientRect().top)+"）");
   }],
   ["每日组卷：到期优先、新查保留名额、今天评过的不重复、封顶 20",function(){
     var now=Date.now(), today=startOfDay(now), words=[], i;
