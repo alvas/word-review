@@ -559,6 +559,10 @@
   .danger-btn.confirming{background:var(--bad);color:#fff}
   .curve{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
   .curve span{background:var(--accent-soft);color:var(--accent);font-weight:700;border-radius:999px;padding:8px 14px;font-size:14px}
+  .test-list{list-style:none;margin:12px 0 0;padding:0;font-size:13.5px;line-height:1.55}
+  .test-list li{padding:5px 0;border-top:1px solid var(--line);color:var(--muted);word-break:break-word}
+  .test-list li.pass{color:var(--good)}
+  .test-list li.fail{color:var(--bad);font-weight:650}
   .toast{
     position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:calc(82px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     background:var(--ink);color:var(--bg);border-radius:999px;padding:12px 22px;font-size:15px;font-weight:600;
@@ -729,6 +733,16 @@
       <h3>清空记录</h3>
       <p>删掉全部查词记录和复习计划，无法恢复。单个查错的词或句子可以在「记录」里逐个删除，不用清空。</p>
       <button class="danger-btn" id="clearAll">清空全部记录</button>
+    </div>
+
+    <div class="card setting-card">
+      <h3>回归测试</h3>
+      <p>以前修过的 bug 都写成了 test 放在这里，防止改版时旧问题复发。点下面按钮在本机跑一遍：不联网，也不改你的记录和设置。</p>
+      <div class="btn-row">
+        <button class="primary-btn" id="runTestsBtn">运行回归测试</button>
+      </div>
+      <p class="sync-state" id="testSummary"></p>
+      <ul class="test-list" id="testList" hidden></ul>
     </div>
   </section>
 </div>
@@ -3602,6 +3616,447 @@ if(setupApplied){
   toast("一键设置链接无效");
 }
 if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restores itself
+</script>
+<script>
+"use strict";
+/* ================= regression tests =================
+   Standing rule (2026-12-14): every bug fix in this app — and in
+   速记训练, which keeps its own copy of this setup — must add a test
+   here that would have caught the bug, so it cannot silently come
+   back in a later edit. Name each test after the bug it guards.
+   Run them from 设置 → 回归测试, or by opening the page with ?test=1.
+   Tests run fully offline (network functions are stubbed with
+   fixtures) and snapshot/restore all app state, records, DOM and
+   localStorage, so running them never changes the user's data. */
+(function(){
+  function assert(cond,msg){ if(!cond) throw new Error(msg||"断言失败"); }
+  function eq(a,b,msg){
+    if(a!==b) throw new Error((msg||"不相等")+"（得到 "+JSON.stringify(a)+
+                              "，期望 "+JSON.stringify(b)+"）");
+  }
+  function tick(){ return new Promise(function(r){ setTimeout(r,0); }); }
+  function mkEntry(input,translation){
+    return { input:input, dictWord:null,
+      result:{ wordId:"test-"+input, input:input, translation:translation,
+               mainText:translation, dir:"en-zh", kind:"word",
+               alternatives:[], groups:[], translit:"" },
+      wordSnapshot:{ id:"test-"+input, count:2, due:Date.now()+86400000 } };
+  }
+  function mkWord(id,input,translation,extra){
+    var w={ id:id, input:input, translation:translation, en:input, zh:translation,
+            dir:"en-zh", kind:"word", meanings:[], count:1, stage:0,
+            due:Date.now()+86400000, reviews:0, correct:0, wrong:0,
+            createdAt:Date.now(), lastAt:Date.now(), updatedAt:Date.now() };
+    if(extra) Object.keys(extra).forEach(function(k){ w[k]=extra[k]; });
+    return w;
+  }
+
+  var TESTS=[
+  ["中文输入法候选栏：不能加全屏 meta（iOS standalone 下拼音无候选词）",function(){
+    assert(!document.querySelector('meta[name="apple-mobile-web-app-capable"]'),
+           "apple-mobile-web-app-capable 又被加回来了");
+    assert(!document.querySelector('meta[name="mobile-web-app-capable"]'),
+           "mobile-web-app-capable 又被加回来了");
+    assert(!document.querySelector('link[rel="manifest"]'),
+           "manifest 可能让主屏幕图标全屏打开");
+    assert(document.querySelector('meta[name="apple-mobile-web-app-title"]'),
+           "主屏幕快捷方式的名字 meta 不见了");
+  }],
+  ["查词输入框在底部 dock，清空 ✕ 在输入框里，tab 栏没有清空按钮",function(){
+    var wrap=document.getElementById("scrollWrap"),
+        dock=document.getElementById("lookupDock"),
+        tabs=document.querySelector("nav.tabs");
+    assert(wrap.compareDocumentPosition(dock)&Node.DOCUMENT_POSITION_FOLLOWING,
+           "dock 不在滚动区之后");
+    assert(dock.compareDocumentPosition(tabs)&Node.DOCUMENT_POSITION_FOLLOWING,
+           "dock 不在 tab 栏上方");
+    assert(dock.contains(qEl),"输入框不在 dock 里");
+    var zone=qEl.closest(".input-zone");
+    assert(zone&&zone.contains(clearBtn),"✕ 不在输入框里面");
+    eq(clearBtn.textContent.trim(),"✕","清空按钮不是 ✕");
+    assert(tabs.textContent.indexOf("清空")<0,"tab 栏又出现清空按钮");
+    eq(qEl.getAttribute("enterkeyhint"),"search","键盘回车键应是搜索键");
+  }],
+  ["dock 工具按钮一排、同高（方向/语音/拍照不再大小不一占屏幕）",function(){
+    showPage("lookup"); qEl.value=""; updateDir();
+    var ids=["dirPill","micZh","micEn","photoBtn"], rects=ids.map(function(id){
+      return document.getElementById(id).getBoundingClientRect();
+    });
+    rects.forEach(function(r,i){
+      assert(Math.abs(r.top-rects[0].top)<=2,ids[i]+" 不在同一排");
+      assert(Math.abs(r.height-32)<=1,ids[i]+" 高度不是 32px："+r.height);
+    });
+    assert(speakInputBtn.hidden,"没输入时朗读按钮应隐藏不占位");
+  }],
+  ["底部不浪费空间也不遮挡：dock/tab 栏在正常流里，内容区自己滚动",function(){
+    showPage("lookup");
+    var dock=document.getElementById("lookupDock"),
+        tabs=document.querySelector("nav.tabs"),
+        wrap=document.getElementById("scrollWrap");
+    eq(getComputedStyle(dock).position,"static","dock 不应在正常流之外");
+    eq(getComputedStyle(tabs).position,"static","tab 栏不应浮在内容上");
+    eq(getComputedStyle(wrap).overflowY,"auto","只有内容区滚动");
+    assert(dock.getBoundingClientRect().bottom<=tabs.getBoundingClientRect().top+2,
+           "dock 和 tab 栏重叠");
+    assert(tabs.getBoundingClientRect().bottom<=window.innerHeight+2,
+           "tab 栏被挤出屏幕底部（会被 Safari 工具栏遮挡）");
+  }],
+  ["点查词 tab 不自动激活输入框（不弹键盘）",function(){
+    qEl.blur(); showPage("settings");
+    document.getElementById("tab-lookup").click();
+    eq(currentPage,"lookup","没切到查词页");
+    assert(document.activeElement!==qEl,"点 tab 后输入框被自动激活了");
+    assert(!document.getElementById("lookupDock").hidden,"查词页 dock 应显示");
+    showPage("settings");
+    assert(document.getElementById("lookupDock").hidden,"非查词页 dock 应隐藏");
+  }],
+  ["✕ 清空输入、结果和查询链，且不激活输入框",function(){
+    showPage("lookup");
+    qEl.value="husk"; updateDir();
+    lastResult=mkEntry("husk","外壳").result;
+    document.getElementById("result").classList.add("show");
+    resetChain(); pushChain(mkEntry("husk","外壳")); pushChain(mkEntry("layer","层"));
+    clearBtn.click();
+    eq(qEl.value,"","输入没清空");
+    assert(!document.getElementById("result").classList.contains("show"),"结果没清掉");
+    eq(lookupChain.length,0,"查询链没结束");
+    assert(document.getElementById("chainBar").hidden,"查询链条没隐藏");
+    assert(document.activeElement!==qEl,"清空后输入框被激活了");
+  }],
+  ["拼音组字时按回车不提交；组字外回车 = 翻译",function(){
+    var calls=0, orig=doTranslate;
+    doTranslate=function(){ calls++; };
+    try{
+      qEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",isComposing:true,bubbles:true,cancelable:true}));
+      eq(calls,0,"组字中回车误触发了翻译");
+      qEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true}));
+      eq(calls,1,"回车没有触发翻译");
+    }finally{ doTranslate=orig; }
+  }],
+  ["蛀牙旧坏记录自动修复为 tooth decay",function(){
+    state.words.push(mkWord("test-bad","蛀牙","mind to intro",{dir:"zh-en"}));
+    repairKnownBadTranslations();
+    var w=state.words.filter(function(x){return x.id==="test-bad";})[0];
+    eq(w.translation,"tooth decay","蛀牙没被修复");
+    eq(w.en,"tooth decay","蛀牙英文侧没被修复");
+  }],
+  ["翻译校验：回声/错语言/服务警告一律拒绝",function(){
+    assert(!plausibleTranslation("蛀牙","蛀牙","zh-en"),"原样回声被接受");
+    assert(plausibleTranslation("蛀牙","tooth decay","zh-en"),"正确译法被拒绝");
+    assert(!plausibleTranslation("husk","husk","en-zh"),"英文回声被接受");
+    assert(plausibleTranslation("husk","外壳","en-zh"),"正确中文被拒绝");
+    assert(!plausibleTranslation("husk","INVALID QUERY","en-zh"),"服务警告被当译文");
+  }],
+  ["MyMemory 模糊匹配不能当译文（蛀牙→mind to intro 的根源）",function(){
+    var orig=fetchJSON;
+    fetchJSON=function(){ return Promise.resolve({
+      responseData:{translatedText:"mind to intro"},
+      matches:[{segment:"蛀牙疼",translation:"mind to intro",quality:99,match:0.9}] }); };
+    return translateMyMemory("蛀牙","zh-en").then(function(r){
+      fetchJSON=orig;
+      throw new Error("模糊匹配被接受了："+JSON.stringify(r));
+    },function(){ fetchJSON=orig; });
+  }],
+  ["MyMemory 精确匹配胜过未确认的主译文",function(){
+    var orig=fetchJSON;
+    fetchJSON=function(){ return Promise.resolve({
+      responseData:{translatedText:"mind to intro"},
+      matches:[{segment:"蛀牙疼",translation:"mind to intro",quality:99,match:0.9},
+               {segment:"蛀牙",translation:"tooth decay",quality:80,match:1}] }); };
+    return translateMyMemory("蛀牙","zh-en").then(function(r){
+      fetchJSON=orig; eq(r.text,"tooth decay","没选精确匹配");
+    },function(e){ fetchJSON=orig; throw e; });
+  }],
+  ["单词/句子判定（蛀牙是词，我想去学校是句子）",function(){
+    assert(!isSentenceInput("蛀牙"),"蛀牙被当句子");
+    assert(isSentenceInput("我想去学校"),"中文句子没识别");
+    assert(!isSentenceInput("tooth decay"),"短语被当句子");
+    assert(isSentenceInput("How are you"),"英文句子没识别");
+  }],
+  ["查询链：上一个/下一个、两端禁用、回跳不重复计数",function(){
+    showPage("lookup"); resetChain();
+    pushChain(mkEntry("husk","外壳"));
+    pushChain(mkEntry("layer","层"));
+    pushChain(mkEntry("seeds","种子"));
+    var bar=document.getElementById("chainBar");
+    assert(!bar.hidden,"查询链条没出现");
+    assert(bar.textContent.indexOf("查询链 3 / 3")>=0,"链位置不对："+bar.textContent);
+    assert(bar.querySelector('[data-chain-nav="1"]').disabled,"末尾下一个应禁用");
+    assert(!bar.querySelector('[data-chain-nav="-1"]').disabled,"上一个应可用");
+    var counts=lookupChain.map(function(e){return e.wordSnapshot.count;});
+    goChain(0);
+    eq(chainIndex,0,"没跳回第一个词");
+    eq(qEl.value,"husk","输入框没恢复成 husk");
+    eq(lastResult.input,"husk","结果没恢复");
+    assert(bar.querySelector('[data-chain-nav="-1"]').disabled,"开头上一个应禁用");
+    assert(!bar.querySelector('[data-chain-nav="1"]').disabled,"下一个应可用");
+    eq(JSON.stringify(lookupChain.map(function(e){return e.wordSnapshot.count;})),
+       JSON.stringify(counts),"回跳改动了查过次数");
+  }],
+  ["查询链：回跳后查新词替换前路；同词重查不重复进链",function(){
+    resetChain();
+    pushChain(mkEntry("husk","外壳"));
+    pushChain(mkEntry("layer","层"));
+    pushChain(mkEntry("seeds","种子"));
+    goChain(0);
+    pushChain(mkEntry("membrane","膜"));
+    eq(lookupChain.length,2,"旧前路没被替换");
+    eq(lookupChain[1].input,"membrane","新词没进链");
+    pushChain(mkEntry("membrane","薄膜"));
+    eq(lookupChain.length,2,"同词重查重复进链");
+    eq(lookupChain[1].result.translation,"薄膜","同词重查没刷新");
+  }],
+  ["音标优先美式发音，ɹ/ɡ 归一化",function(){
+    eq(pickIPA([{phonetic:"/ˈnjuː.kli.əs/",phonetics:[
+      {text:"/ˈnjuː.kli.əs/",audio:"https://x/nucleus-uk.mp3"},
+      {text:"/ˈnuːkli.əs/",audio:"https://x/nucleus-us.mp3"}]}]),
+      "ˈnuːkli.əs","没优先美式音标");
+    eq(pickIPA([{phonetics:[{text:"/ɹʌɡ/",audio:""}]}]),"rʌg","ɹ/ɡ 没归一化");
+  }],
+  ["中→英结果卡：音标在英文下方，✎ 把译词放入查词框（词本身不可点防误触）",function(){
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"糖霜",translation:"frosting",
+                mainText:"frosting",dir:"zh-en",kind:"word",
+                alternatives:["icing sugar"],groups:[],translit:""};
+    renderResult(mkWord("test-result","糖霜","frosting"));
+    eq(document.getElementById("resultPhon").textContent,"/ˈfrɒst.ɪŋ/","音标没显示");
+    var toText=document.querySelector("#result .to-text");
+    eq(toText.textContent,"frosting","大号译词不对");
+    eq(toText.tagName,"SPAN","大号译词不该是可点元素");
+    qEl.value="旧词"; updateDir(); qEl.blur();
+    toText.click();
+    eq(qEl.value,"旧词","点译词本身误触改了输入框");
+    document.getElementById("editTranslation").click();
+    eq(qEl.value,"frosting","✎ 没把译词放入查词框");
+    assert(document.activeElement===qEl,"✎ 后输入框没激活");
+    eq(qEl.selectionStart,"frosting".length,"光标不在词尾");
+    assert(dirPill.textContent.indexOf("英")===0,"方向没跟着翻成英→中");
+  }],
+  ["英→中结果卡：英文词旁显示音标",function(){
+    lastResult={wordId:"test-result",input:"husk",translation:"外壳",
+                mainText:"外壳",dir:"en-zh",kind:"word",
+                alternatives:[],groups:[],translit:""};
+    renderResult(mkWord("test-result","husk","外壳"));
+    var line=document.querySelector("#result .en-line.above");
+    assert(line,"英文行没出现");
+    assert(line.textContent.indexOf("husk")>=0,"英文词没显示");
+    assert(line.textContent.indexOf("/hʌsk/")>=0,"音标没显示在词旁");
+    eq(document.querySelector("#result .to-text").textContent,"外壳","中文译词不对");
+  }],
+  ["拍照面板只有 ✕ 关闭，没有多余的取消按钮",function(){
+    renderPhotoChooser();
+    var panel=document.getElementById("photoPanel");
+    assert(document.getElementById("photoClose"),"✕ 关闭按钮不见了");
+    assert(document.getElementById("photoCamera"),"拍照按钮不见了");
+    assert(document.getElementById("photoAlbum"),"从相册选按钮不见了");
+    var hasCancel=Array.prototype.some.call(panel.querySelectorAll("button"),
+      function(b){ return b.textContent.trim()==="取消"; });
+    assert(!hasCancel,"拍照面板又出现取消按钮");
+  }],
+  ["MW 卡：释义里的词可点、生僻词带虚线、说明文字已删、音标同步",function(){
+    var orig=fetchJSON, origRelated=dictRelatedPromise;
+    fetchJSON=function(){ return Promise.resolve([
+      {hwi:{hw:"husk",prs:[{mw:"ˈhəsk"}]},fl:"noun",
+       shortdef:["a usually thin, dry layer that covers some seeds and fruits"]}]); };
+    dictRelatedPromise=Promise.resolve({syn:[],ant:[]});
+    function cleanup(){ fetchJSON=orig; dictRelatedPromise=origRelated; }
+    return loadMW("husk","test-key",++dictReqId).then(tick).then(function(){
+      var box=document.getElementById("dict");
+      assert(box.querySelector('[data-def-word="layer"]'),"释义里的 layer 不可点");
+      assert(box.querySelector(".def-word.uncommon"),"生僻词没带虚线标记");
+      assert(box.textContent.indexOf("/hʌsk/")>=0,"MW 标题旁没显示音标");
+      assert(box.textContent.indexOf("释义和例句里的词都可以点")<0,"说明文字又回来了");
+      assert(box.textContent.indexOf("释义与例句来自")<0,"来源说明又回来了");
+      assert(box.textContent.indexOf("Datamuse")<0,"来源说明又回来了");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["拍照 OCR 过滤：简单词降级，生僻词排前面",function(){
+    var r=filterOcrWords([{text:"the",confidence:95},
+                          {text:"membrane",confidence:95},
+                          {text:"seeds",confidence:95}]);
+    var primary=r.primary.map(function(e){return e.lower;}),
+        secondary=r.secondary.map(function(e){return e.lower;});
+    assert(primary.indexOf("membrane")>=0,"membrane 应在主列表");
+    assert(primary.indexOf("the")<0,"the 不该在主列表");
+    assert(secondary.indexOf("the")>=0,"the 应降级到简单词组");
+  }],
+  ["语音识别文本清理：单词去句号，句子保留句号",function(){
+    eq(cleanVoiceText(" 糖 霜。 ","zh-CN"),"糖霜","中文单词清理不对");
+    eq(cleanVoiceText('"frosting."',"en-US"),"frosting","英文单词清理不对");
+    eq(cleanVoiceText("我想去学校。","zh-CN"),"我想去学校。","句子句号不该去掉");
+  }],
+  ["GitHub 同步仓库/文件名预填，不用重填",function(){
+    eq(document.getElementById("ghRepo").getAttribute("value"),
+       "alvas/word-review-data","仓库没预填");
+    eq(document.getElementById("ghPath").getAttribute("value"),
+       "records.json","文件名没预填");
+    var saved=state.settings.github;
+    state.settings.github={repo:"",path:"",token:""};
+    try{
+      eq(ghConfig().repo,"alvas/word-review-data","空仓库没回落到默认");
+      eq(ghConfig().path,"records.json","空文件名没回落到默认");
+    }finally{ state.settings.github=saved; }
+  }],
+  ["同步合并：删除墓碑生效，重查复活，新版本胜出",function(){
+    var now=Date.now();
+    state.words=[mkWord("a","husk","外壳",{updatedAt:now-10000,lastAt:now-10000})];
+    state.deleted={};
+    mergeRemote({words:[],deleted:{husk:now-5000}});
+    eq(state.words.length,0,"删除没同步过来");
+    state.words=[mkWord("a","husk","外壳",{updatedAt:now,lastAt:now})];
+    state.deleted={husk:now-5000};
+    mergeRemote({words:[],deleted:{}});
+    eq(state.words.length,1,"重查后没复活");
+    assert(!state.deleted.husk,"复活后墓碑没清掉");
+    state.words=[mkWord("a","husk","旧译法",{updatedAt:now-1000,lastAt:now-1000})];
+    state.deleted={};
+    mergeRemote({words:[mkWord("b","husk","新译法",{updatedAt:now,lastAt:now})],
+                 deleted:{}});
+    eq(state.words[0].translation,"新译法","新版本没胜出");
+  }],
+  ["同步/设置链接编码：中文往返不乱码",function(){
+    eq(b64decodeUtf8(b64encodeUtf8("蛀牙 tooth decay")),"蛀牙 tooth decay",
+       "base64 中文往返乱码");
+    var payload=JSON.stringify({mwKey:"k",note:"糖霜"});
+    eq(b64urlDecode(b64urlEncode(payload)),payload,"一键设置链接编码往返不对");
+  }],
+  ["闪卡答错回到第 1 天并在本轮再出现",function(){
+    var w=mkWord("test-flash","husk","外壳",
+                 {stage:3,due:Date.now()-1000,count:3});
+    state.words=[w];
+    session={queue:[w.id],total:1,done:0,practice:false,revealed:true,
+             retried:{},remembered:0,forgot:0};
+    var origSave=save; save=function(){};
+    try{ judgeFlash(false); }finally{ save=origSave; }
+    eq(w.stage,0,"答错没回到第 1 天");
+    eq(w.wrong,1,"答错次数没记");
+    eq(startOfDay(w.due),addDays(Date.now(),INTERVALS[0]),"答错后不是明天复习");
+    assert(session.queue.indexOf(w.id)>=0,"答错的词没在本轮再出现");
+  }],
+  ["待复习红点只在复习 tab 上",function(){
+    assert(document.querySelector("#tab-review .badge"),"复习 tab 红点不见了");
+    ["tab-lookup","tab-history","tab-settings"].forEach(function(id){
+      assert(!document.querySelector("#"+id+" .badge"),id+" 不该有红点");
+    });
+  }]
+  ];
+
+  /* ---- snapshot / restore: running tests must not touch user data ---- */
+  var PHON_KEYS=["husk","layer","seeds","membrane","frosting"];
+  var PHON_FIXTURE={husk:"/hʌsk/",layer:"/ˈleɪər/",seeds:"/siːdz/",
+                    membrane:"/ˈmembreɪn/",frosting:"/ˈfrɒst.ɪŋ/"};
+  function snapEl(id){
+    var el=document.getElementById(id);
+    return {el:el,html:el.innerHTML,cls:el.className,hidden:el.hidden,
+            style:el.getAttribute("style")};
+  }
+  function restoreEl(s){
+    s.el.innerHTML=s.html; s.el.className=s.cls; s.el.hidden=s.hidden;
+    if(s.style==null) s.el.removeAttribute("style");
+    else s.el.setAttribute("style",s.style);
+  }
+  function snapshot(){
+    var phon={};
+    PHON_KEYS.forEach(function(k){
+      phon[k]={has:Object.prototype.hasOwnProperty.call(phoneticCache,k),
+               value:phoneticCache[k]};
+      phoneticCache[k]=PHON_FIXTURE[k]; // fixtures: no phonetic network calls
+    });
+    var ls=null; try{ ls=localStorage.getItem(LS_KEY); }catch(e){}
+    return {
+      state:JSON.parse(JSON.stringify(state)), ls:ls, page:currentPage,
+      q:qEl.value, lastResult:lastResult, chain:lookupChain,
+      chainIndex:chainIndex, session:session, phon:phon,
+      goDisabled:goBtn.disabled, goText:goBtn.textContent,
+      ghRepo:document.getElementById("ghRepo").value,
+      ghToken:document.getElementById("ghToken").value,
+      ghPath:document.getElementById("ghPath").value,
+      scrollTop:document.getElementById("scrollWrap").scrollTop,
+      els:["result","dict","chainBar","photoPanel","voicePanel","recentBox",
+           "recentList","reviewBody","dueBanner","histList","status"].map(snapEl)
+    };
+  }
+  function restore(s){
+    state=s.state;
+    try{
+      if(s.ls==null) localStorage.removeItem(LS_KEY);
+      else localStorage.setItem(LS_KEY,s.ls);
+    }catch(e){}
+    lastResult=s.lastResult; lookupChain=s.chain; chainIndex=s.chainIndex;
+    session=s.session;
+    PHON_KEYS.forEach(function(k){
+      if(s.phon[k].has) phoneticCache[k]=s.phon[k].value;
+      else delete phoneticCache[k];
+    });
+    var wrap=document.getElementById("scrollWrap");
+    wrap.style.scrollBehavior="auto"; // no smooth-scroll fighting the restore
+    showPage(s.page);
+    s.els.forEach(restoreEl);
+    qEl.value=s.q; updateDir(); qEl.blur();
+    goBtn.disabled=s.goDisabled; goBtn.textContent=s.goText;
+    document.getElementById("ghRepo").value=s.ghRepo;
+    document.getElementById("ghToken").value=s.ghToken;
+    document.getElementById("ghPath").value=s.ghPath;
+    wrap.scrollTop=s.scrollTop;
+    wrap.style.scrollBehavior="";
+  }
+
+  var running=null;
+  function runRegressionTests(){
+    if(running) return running;
+    var btn=document.getElementById("runTestsBtn"),
+        summary=document.getElementById("testSummary"),
+        list=document.getElementById("testList");
+    btn.disabled=true; summary.className="sync-state"; summary.textContent="运行中…";
+    var snap=snapshot(), results=[], chain=Promise.resolve();
+    TESTS.forEach(function(t){
+      chain=chain.then(function(){
+        return Promise.resolve().then(t[1]).then(function(){
+          results.push({name:t[0],ok:true});
+        },function(e){
+          results.push({name:t[0],ok:false,error:String(e&&e.message||e)});
+        });
+      });
+    });
+    running=chain.then(function(){
+      restore(snap);
+      var passed=results.filter(function(r){return r.ok;}).length;
+      list.innerHTML=results.map(function(r){
+        return '<li class="'+(r.ok?"pass":"fail")+'">'+(r.ok?"✓ ":"✕ ")+
+               esc(r.name)+(r.ok?"":" — "+esc(r.error))+"</li>";
+      }).join("");
+      list.hidden=false;
+      summary.className="sync-state "+(passed===results.length?"ok":"err");
+      summary.textContent=passed===results.length
+        ? "全部通过："+passed+" / "+results.length+" 条"
+        : "失败 "+(results.length-passed)+" 条（通过 "+passed+" / "+
+          results.length+"），看下面标红的";
+      document.body.dataset.regressionTests=passed+"/"+results.length;
+      window.__regressionTestResults=results;
+      btn.disabled=false; running=null;
+      // Results expand below the button: bring the summary into view
+      // instantly (the wrap's smooth scrolling would leave it off-screen).
+      var wrap=document.getElementById("scrollWrap");
+      wrap.style.scrollBehavior="auto";
+      summary.scrollIntoView({block:"nearest"});
+      wrap.style.scrollBehavior="";
+      return results;
+    });
+    return running;
+  }
+  window.runRegressionTests=runRegressionTests;
+  document.getElementById("runTestsBtn")
+    .addEventListener("click",runRegressionTests);
+  // ?test=1 (or #test) auto-runs and lands on 设置 so results are visible.
+  if(/(?:[?&#])test(?:[=&]|$)/.test(location.search+location.hash) &&
+     location.hash.indexOf("setup=")<0){
+    showPage("settings");
+    runRegressionTests();
+  }
+})();
 </script>
 </body>
 </html>
