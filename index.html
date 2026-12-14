@@ -271,7 +271,26 @@
   .result{margin-top:16px;padding:20px;display:none}
   .result.show{display:block}
   .result .from{color:var(--muted);font-size:15px;word-break:break-word}
-  .result .to{font-size:34px;font-weight:750;line-height:1.25;margin:6px 0 4px;word-break:break-word}
+  .result .to{
+    font-size:34px;font-weight:750;line-height:1.25;margin:6px 0 4px;
+    display:flex;align-items:flex-start;gap:9px;
+  }
+  .result .to .to-text{min-width:0;word-break:break-word}
+  /* Only the small pencil button beside the big translation is
+     tappable — the word itself is plain text, so reading / scrolling
+     over the card can never trigger it by accident. Tapping the
+     pencil drops the translation into the lookup box at the bottom,
+     focused and ready to edit, so a translation that isn't quite
+     the word wanted can be tweaked and re-queried without retyping
+     it. Same size/look as the 音标 speaker button beside it. */
+  .result .edit-translation-btn{
+    flex:none;width:34px;height:34px;border-radius:50%;margin-top:5px;
+    border:0;background:var(--accent-soft);color:var(--accent);
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .result .edit-translation-btn svg{width:16px;height:16px}
+  .result .edit-translation-btn:active{background:var(--accent);color:var(--accent-ink)}
+  .result .to.sentence .edit-translation-btn{margin-top:2px}
   .result .translit{color:var(--accent);font-size:16px;margin:2px 0 4px}
   /* 音标 line: the English word/phrase with its IPA and a speak button,
      right at the top of the result card (above the Chinese for 英→中，
@@ -810,6 +829,7 @@ var ICONS = {
   camera:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h2.5l1.8-2.5h7.4L17.5 8H20a1 1 0 0 1 1 1v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.6"/></svg>',
   image:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><circle cx="8.6" cy="9.6" r="1.7"/><path d="m4.5 17.5 4.8-4.8 3.2 3.2 3-3 4 4"/></svg>',
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
 };
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
@@ -2270,7 +2290,13 @@ function renderResult(word){
   box.innerHTML =
     (enLineAbove ||
      '<div class="from'+(isSentence?" sentence":"")+'">'+esc(r.input)+'</div>')+
-    '<div class="to'+(isSentence?" sentence":"")+'">'+esc(r.translation)+'</div>'+
+    '<div class="to'+(isSentence?" sentence":"")+'">'+
+      '<span class="to-text">'+esc(r.translation)+'</span>'+
+      '<button type="button" class="edit-translation-btn" id="editTranslation"'+
+        ' aria-label="编辑重查：把「'+esc(r.translation)+'」放入查词框" title="编辑重查">'+
+        ICONS.edit+
+      '</button>'+
+    '</div>'+
     enLineBelow+
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
     '<div class="meta"><span class="saved-note">已记入复习计划 · '+esc(dueLabel(word))+'（查过 '+word.count+' 次）</span></div>'+
@@ -2284,6 +2310,23 @@ function renderResult(word){
       '<button class="tool-btn danger" id="delResult">'+ICONS.trash+delLabel+'</button>'+
     '</div>';
   box.classList.add("show");
+  /* Tap the pencil beside the big translation -> it lands in the
+     lookup box, focused
+     with the cursor at the end, ready to edit and re-query （翻译
+     button or the keyboard's search key). Deliberately NOT an
+     auto-lookup: the whole point is to change the word first. The
+     result card and 查询链 stay as they are until the edited query
+     is actually submitted, and updateDir flips the direction pill
+     to match the filled-in language. */
+  document.getElementById("editTranslation").addEventListener("click",function(){
+    if(voiceActive) cancelVoice(false);
+    else hideVoicePanel();
+    if(typeof hidePhotoPanel==="function" && typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
+    qEl.value=r.translation;
+    updateDir();
+    qEl.focus();
+    try{ qEl.setSelectionRange(qEl.value.length,qEl.value.length); }catch(e){}
+  });
   document.getElementById("speakResult").addEventListener("click",function(){
     speak(r.translation, r.dir==="zh-en" ? "en-US" : "zh-CN");
   });
