@@ -575,6 +575,43 @@
   .word-row.confirming .del-confirm{display:flex}
   .del-confirm button{border-radius:999px;min-height:44px;padding:0 12px;white-space:nowrap;font-weight:700;border:1px solid var(--line);background:var(--card)}
   .del-confirm .yes-del{background:var(--bad);border-color:var(--bad);color:#fff}
+  /* ---------- memory analysis （记录页） ----------
+     Compact rows only: label + retention bar + %/n on one line, so a
+     whole dimension fits in a few lines on a phone. */
+  .hist-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:10px}
+  .hist-switch button{flex:1;border:0;background:transparent;border-radius:999px;min-height:40px;font-size:15px;font-weight:650;color:var(--muted);padding:0 2px;white-space:nowrap}
+  .hist-switch button.on{background:var(--accent);color:var(--accent-ink)}
+  .analysis-card{padding:14px 16px;margin-bottom:10px}
+  .analysis-card h3{margin:0;font-size:16.5px}
+  .analysis-head{display:flex;align-items:center;gap:10px}
+  .analysis-head h3{flex:1;min-width:0}
+  .analysis-head .ghost-btn{min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap}
+  .analysis-note{color:var(--muted);font-size:13.5px;line-height:1.6;margin:8px 0 0}
+  .finding-list{margin:10px 0 0;padding-left:20px;line-height:1.65;font-size:14.5px}
+  .finding-list li{margin:5px 0}
+  .finding-list b{color:var(--accent)}
+  .bar-row{display:grid;grid-template-columns:86px 1fr 74px;align-items:center;gap:9px;margin:8px 0;font-size:13.5px}
+  .bar-row .bar-label{color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .bar-track{height:9px;background:var(--line);border-radius:99px;overflow:hidden}
+  .bar-track i{display:block;height:100%;background:var(--good);border-radius:99px}
+  .bar-track i.low{background:var(--bad)}
+  .bar-track i.mid{background:var(--warn)}
+  .bar-row .bar-val{text-align:right;font-weight:700;white-space:nowrap}
+  .bar-row .bar-val span{color:var(--muted);font-weight:500;font-size:12px}
+  .weak-row{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;min-height:48px}
+  .weak-row:first-of-type{border-top:0}
+  .weak-main{flex:1;min-width:0}
+  .weak-main .pair{font-size:16.5px;font-weight:700;word-break:break-word;line-height:1.35}
+  .weak-main .pair .zh{color:var(--muted);font-weight:600}
+  .weak-main .sub{color:var(--muted);font-size:12.5px;margin-top:3px;line-height:1.5}
+  .weak-score{flex:none;text-align:right;font-weight:800;color:var(--bad);font-size:15px}
+  .weak-score span{display:block;color:var(--muted);font-weight:500;font-size:11.5px;margin-top:2px}
+  .event-row{display:flex;gap:9px;align-items:baseline;border-top:1px solid var(--line);padding:8px 0;font-size:13.5px;line-height:1.5}
+  .event-row:first-of-type{border-top:0}
+  .event-row .when{color:var(--muted);white-space:nowrap;font-size:12.5px}
+  .event-row .what{flex:1;min-width:0;word-break:break-word}
+  .event-row .res{font-weight:800;white-space:nowrap}
+  .event-row .res.good{color:var(--good)} .event-row .res.bad{color:var(--bad)} .event-row .res.mid{color:var(--warn)}
 
   /* ---------- settings ---------- */
   .setting-card{padding:16px;margin-bottom:10px}
@@ -696,15 +733,22 @@
       <div class="stat"><b id="statDue">0</b><span>今天待复习</span></div>
       <div class="stat"><b id="statMastered">0</b><span>已巩固（30天+）</span></div>
     </div>
-    <div class="search-row">
-      <input id="histSearch" type="search" placeholder="搜索英文或中文…" autocomplete="off" />
-      <select id="histSort" aria-label="排序">
-        <option value="recent">最近查的</option>
-        <option value="due">复习时间</option>
-        <option value="count">查得最多</option>
-      </select>
+    <div class="hist-switch">
+      <button id="histWordsTab" class="on">词表</button>
+      <button id="histAnalysisTab">记忆分析</button>
     </div>
-    <div id="histList"></div>
+    <div id="histAnalysis" hidden></div>
+    <div id="histWordsBox">
+      <div class="search-row">
+        <input id="histSearch" type="search" placeholder="搜索英文或中文…" autocomplete="off" />
+        <select id="histSort" aria-label="排序">
+          <option value="recent">最近查的</option>
+          <option value="due">复习时间</option>
+          <option value="count">查得最多</option>
+        </select>
+      </div>
+      <div id="histList"></div>
+    </div>
   </section>
 
   <!-- ============ 设置 ============ -->
@@ -774,7 +818,7 @@
 
     <div class="card setting-card">
       <h3>备份与恢复</h3>
-      <p>手动导出备份（只有记录，不含 key/令牌）；导入会合并到现有记录。</p>
+      <p>手动导出备份（记录和记忆分析数据，不含 key/令牌）；导入会合并到现有记录。</p>
       <div class="btn-row">
         <button class="ghost-btn" id="exportBtn">导出全部记录</button>
         <button class="ghost-btn" id="importBtn">导入备份</button>
@@ -789,7 +833,7 @@
 
     <div class="card setting-card">
       <h3>清空记录</h3>
-      <p>删掉全部记录和复习计划，无法恢复。单个词在「记录」里删。</p>
+      <p>删掉全部记录、复习计划和记忆分析数据，无法恢复。单个词在「记录」里删。</p>
       <button class="danger-btn" id="clearAll">清空全部记录</button>
     </div>
 
@@ -926,11 +970,16 @@ function load(){
       if(s && s.words){
         s.settings = s.settings || {};
         s.deleted = s.deleted || {}; // tombstones: input-key -> deleted-at ts, so deletions sync too
+        // Append-only memory-event log: one entry per training/exam
+        // judgement, with the context needed to analyse forgetting
+        // (gap, stage, ease, direction, word features, response time).
+        s.events = Array.isArray(s.events) ? s.events : [];
+        s.eventsClearedAt = s.eventsClearedAt || 0;
         return s;
       }
     }
   }catch(e){}
-  return { words:[], deleted:{}, settings:{ mwKey:"", github:{ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" } } };
+  return { words:[], deleted:{}, events:[], eventsClearedAt:0, settings:{ mwKey:"", github:{ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" } } };
 }
 function saveLocal(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
@@ -2984,8 +3033,9 @@ function computeGrade(w,grade,now){
   }
   return { stage:stage, days:Math.max(1,days), ef:Math.round(ef*100)/100 };
 }
-function gradeWord(w,grade,now){
+function gradeWord(w,grade,now,meta){
   now=now||Date.now();
+  var before=memorySnapshot(w);
   var r=computeGrade(w,grade,now);
   w.reviews=(w.reviews||0)+1;
   if(grade===0){ w.wrong=(w.wrong||0)+1; w.lapses=(w.lapses||0)+1; }
@@ -2993,8 +3043,117 @@ function gradeWord(w,grade,now){
   w.stage=r.stage; w.ef=r.ef;
   w.due=addDays(now,r.days);
   w.lastReviewAt=now; w.updatedAt=now;
+  if(meta) logMemoryEvent(w,grade,meta,before,memorySnapshot(w),now);
   save();
   return r;
+}
+
+/* ---------- memory-event log （遗忘分析的数据） ----------
+   Every training/exam judgement appends one event: the result plus
+   the context that might explain it — how long since the last review
+   (the real gap, not just the scheduled one), stage/ease before,
+   direction, mode, word length/kind, lookup & review counts, and how
+   long recall took. Aggregate correct/wrong counters alone cannot
+   answer "is forgetting about the interval, the difficulty, or how
+   often I review?" — this log can. Events sync with the records
+   (union-merged by id, so two devices never lose each other's) and
+   are included in the manual backup. Same-session retries and
+   practice rounds are logged too, flagged attempt:"retry" /
+   practice:true, so analysis can separate first-test retention from
+   minutes-later re-tests. */
+var GRADE_LABEL=["忘了","模糊","记得","很熟"];
+function memorySnapshot(w){
+  return { stage:w.stage||0, ef:w.ef||2.5, due:w.due||0,
+           reviews:w.reviews||0, correct:w.correct||0, wrong:w.wrong||0,
+           lapses:w.lapses||0, count:w.count||1,
+           createdAt:w.createdAt||0, lastAt:w.lastAt||0,
+           lastReviewAt:w.lastReviewAt||0 };
+}
+function newSessionId(){
+  return "s"+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+}
+function logMemoryEvent(w,grade,meta,before,after,now){
+  meta=meta||{}; now=now||Date.now();
+  before=before||memorySnapshot(w); after=after||memorySnapshot(w);
+  var gapBase=before.lastReviewAt||before.createdAt||now;
+  var en=String(w.en||""), zh=String(w.zh||"");
+  var d=new Date(now);
+  var ev={
+    v:1, app:"word-review", type:"grade",
+    id:"e"+now.toString(36)+Math.random().toString(36).slice(2,9),
+    ts:now, sessionId:meta.sessionId||"", position:meta.position||0,
+    wordId:w.id, key:String(w.input||"").trim().toLowerCase(),
+    input:w.input, en:en, zh:zh, kind:recordKind(w),
+    mode:meta.mode||"", category:meta.category||"",
+    direction:meta.direction||"", attempt:meta.attempt||"first",
+    retryIndex:meta.retryIndex||0, practice:!!meta.practice,
+    scheduled:meta.scheduled!==false,
+    grade:grade, outcome:GRADE_LABEL[grade]||"",
+    remembered:grade>=2,
+    // context before this judgement
+    stageBefore:before.stage, efBefore:before.ef,
+    reviewsBefore:before.reviews, correctBefore:before.correct,
+    wrongBefore:before.wrong, lapsesBefore:before.lapses,
+    lookupCount:before.count,
+    gapDays:Math.round((now-gapBase)/864000)/100,
+    sinceLookupDays:before.lastAt
+      ? Math.round((now-before.lastAt)/864000)/100 : null,
+    ageDays:before.createdAt
+      ? Math.round((now-before.createdAt)/864000)/100 : null,
+    scheduledDays:before.due
+      ? Math.max(0,Math.round((startOfDay(before.due)-startOfDay(gapBase))/86400000))
+      : null,
+    overdueDays:before.due
+      ? Math.round((startOfDay(now)-startOfDay(before.due))/86400000) : null,
+    dueBefore:before.due,
+    // result of scheduling
+    stageAfter:after.stage, efAfter:after.ef, dueAfter:after.due,
+    nextIntervalDays:after.due
+      ? Math.max(0,Math.round((startOfDay(after.due)-startOfDay(now))/86400000))
+      : null,
+    // word features (pattern hunting)
+    enLetters:(en.match(/[A-Za-z]/g)||[]).length,
+    enWords:(en.match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g)||[]).length,
+    zhChars:(zh.match(/[\u4e00-\u9fff]/g)||[]).length,
+    meaningsCount:(w.meanings&&w.meanings.length)||0,
+    hour:d.getHours(), weekday:d.getDay()
+  };
+  if(meta.picked!==undefined) ev.picked=meta.picked;
+  if(meta.answer!==undefined) ev.answer=meta.answer;
+  if(meta.shownAt){
+    ev.responseMs=Math.max(0,now-meta.shownAt);
+    if(meta.revealedAt && meta.revealedAt>=meta.shownAt){
+      ev.recallMs=meta.revealedAt-meta.shownAt;
+      ev.decisionMs=Math.max(0,now-meta.revealedAt);
+    }
+  }
+  state.events=state.events||[];
+  state.events.push(ev);
+  if(state.events.length>20000) state.events=state.events.slice(-20000);
+  return ev;
+}
+/* Log a judgement that does not move the schedule (same-session
+   retry, flash practice round): same event shape, before == after. */
+function logPracticeEvent(w,grade,meta,now){
+  now=now||Date.now();
+  meta=meta||{}; meta.scheduled=false;
+  var snap=memorySnapshot(w);
+  var ev=logMemoryEvent(w,grade,meta,snap,snap,now);
+  save();
+  return ev;
+}
+/* Union-merge event logs by id (sync + import). A clear-all sets
+   eventsClearedAt; events at/before it stay cleared on every device. */
+function mergeMemoryEvents(incoming,clearedAt){
+  var cleared=Math.max(state.eventsClearedAt||0,clearedAt||0);
+  var byId={};
+  (state.events||[]).concat(incoming||[]).forEach(function(ev){
+    if(ev && ev.id && ev.ts>cleared) byId[ev.id]=ev;
+  });
+  state.eventsClearedAt=cleared;
+  state.events=Object.keys(byId).map(function(k){return byId[k];})
+    .sort(function(a,b){return a.ts-b.ts;}).slice(-20000);
+  return state.events.length;
 }
 function weakness(w){
   return (w.wrong||0)*2+(w.lapses||0)*2+
@@ -3097,7 +3256,8 @@ function startDaily(force){
     queue:pool.items.map(function(it){return it.w.id;}),
     cats:{}, dirs:{}, graded:{}, retried:{},
     total:pool.items.length, done:0, revealed:false,
-    counts:pool.counts, tally:[0,0,0,0], force:!!force
+    counts:pool.counts, tally:[0,0,0,0], force:!!force,
+    sessionId:newSessionId(), eventSeq:0, shownKey:"", shownAt:0, revealedAt:0
   };
   pool.items.forEach(function(it){
     dailySession.cats[it.w.id]=it.cat;
@@ -3132,6 +3292,10 @@ function renderDaily(){
   }
   var w=wordById(s.queue[0]);
   if(!w){ s.queue.shift(); renderDaily(); return; }
+  // Recall timer: starts when a card (or its retry) first appears,
+  // not on the reveal re-render.
+  var shownKey=w.id+"#"+(s.retried[w.id]||0)+"#"+(s.graded[w.id]!==undefined?1:0);
+  if(s.shownKey!==shownKey){ s.shownKey=shownKey; s.shownAt=Date.now(); s.revealedAt=0; }
   var isSentence=recordKind(w)==="sentence";
   var dir=s.dirs[w.id]||dailyDirection(w);
   var frontText=dir==="en-zh" ? w.en : w.zh;
@@ -3174,7 +3338,7 @@ function renderDaily(){
   if(!isSentence) loadPhonetic(w.en);
   document.getElementById("dailyCard").addEventListener("click",function(e){
     if(e.target.closest("#speakDaily")) return;
-    if(!s.revealed){ s.revealed=true; renderDaily(); }
+    if(!s.revealed){ s.revealed=true; s.revealedAt=Date.now(); renderDaily(); }
   });
   document.getElementById("speakDaily").addEventListener("click",function(e){
     e.stopPropagation();
@@ -3192,10 +3356,20 @@ function gradeDaily(grade){
   var id=s.queue.shift();
   var w=wordById(id);
   var isRetry=s.graded[id]!==undefined;
-  if(w && !isRetry){
-    gradeWord(w,grade,Date.now());
-    s.graded[id]=grade;
-    s.tally[grade]+=1;
+  if(w){
+    var meta={ mode:"daily", category:s.cats[id]||"rest",
+               direction:s.dirs[id]||dailyDirection(w),
+               attempt:isRetry?"retry":"first",
+               retryIndex:s.retried[id]||0,
+               sessionId:s.sessionId, position:++s.eventSeq,
+               shownAt:s.shownAt, revealedAt:s.revealedAt };
+    if(!isRetry){
+      gradeWord(w,grade,Date.now(),meta);
+      s.graded[id]=grade;
+      s.tally[grade]+=1;
+    }else{
+      logPracticeEvent(w,grade,meta,Date.now());
+    }
   }
   // 忘了 / 模糊 come back once or twice later in this same session
   // (a short learning step while it is still warm); passing the
@@ -3270,7 +3444,9 @@ function startFlash(practiceAll){
   session={
     queue:shuffle(pool).map(function(w){return w.id;}),
     total:pool.length, done:0, remembered:0, forgot:0,
-    practice:!!practiceAll, revealed:false, retried:{}
+    practice:!!practiceAll, revealed:false, retried:{},
+    sessionId:newSessionId(), eventSeq:0, seen:{},
+    shownKey:"", shownAt:0, revealedAt:0
   };
   renderFlash();
 }
@@ -3287,6 +3463,10 @@ function renderFlash(){
   }
   var w=wordById(session.queue[0]);
   if(!w){ session.queue.shift(); renderFlash(); return; }
+  var shownKey=w.id+"#"+(session.retried[w.id]||0);
+  if(session.shownKey!==shownKey){
+    session.shownKey=shownKey; session.shownAt=Date.now(); session.revealedAt=0;
+  }
   var pct=Math.round(session.done/Math.max(1,session.total+Object.keys(session.retried).length)*100);
   var nextInterval=computeGrade(w,2,Date.now()).days;
   // A sentence is reviewed in the production direction — Chinese in
@@ -3321,7 +3501,9 @@ function renderFlash(){
     '</div>';
   document.getElementById("flashCard").addEventListener("click",function(e){
     if(e.target.closest("#speakFlash")) return;
-    if(!session.revealed){ session.revealed=true; renderFlash(); }
+    if(!session.revealed){
+      session.revealed=true; session.revealedAt=Date.now(); renderFlash();
+    }
   });
   document.getElementById("speakFlash").addEventListener("click",function(e){
     e.stopPropagation();
@@ -3337,11 +3519,29 @@ function judgeFlash(remembered){
   var id=session.queue.shift();
   var w=wordById(id);
   session.graded=session.graded||{};
+  session.seen=session.seen||{};
+  var isRetry=!!session.seen[id];
+  session.seen[id]=1;
   // Only the first judgement in a session moves the schedule; a
   // same-session retry passing minutes later must not inflate it.
-  if(w && !session.practice && session.graded[id]===undefined){
-    session.graded[id]=remembered?2:0;
-    gradeWord(w,remembered?2:0,Date.now());
+  // Every judgement is logged either way (retries/practice flagged).
+  if(w){
+    var grade=remembered?2:0;
+    var meta={ mode:"flash",
+               category:session.practice?"practice":"due",
+               direction:recordKind(w)==="sentence"?"zh-en":"en-zh",
+               attempt:isRetry?"retry":"first",
+               retryIndex:session.retried[id]||0,
+               practice:!!session.practice,
+               sessionId:session.sessionId,
+               position:(session.eventSeq=(session.eventSeq||0)+1),
+               shownAt:session.shownAt, revealedAt:session.revealedAt };
+    if(!session.practice && session.graded[id]===undefined){
+      session.graded[id]=grade;
+      gradeWord(w,grade,Date.now(),meta);
+    }else{
+      logPracticeEvent(w,grade,meta,Date.now());
+    }
   }
   if(remembered){
     session.remembered+=1; session.done+=1;
@@ -3382,7 +3582,8 @@ function startQuiz(){
   var due=quizPool.filter(function(w){return dueWords().indexOf(w)>=0;});
   var rest=quizPool.filter(function(w){return due.indexOf(w)<0;});
   var picked=shuffle(due).concat(shuffle(rest)).slice(0,Math.min(10,quizPool.length));
-  quiz={ ids:picked.map(function(w){return w.id;}), idx:0, score:0, answered:false };
+  quiz={ ids:picked.map(function(w){return w.id;}), idx:0, score:0, answered:false,
+         sessionId:newSessionId(), shownAt:0 };
   renderQuiz();
 }
 function renderQuiz(){
@@ -3413,6 +3614,7 @@ function renderQuiz(){
   var options=shuffle([answer].concat(shuffle(pool).slice(0,3)));
   quiz.current={ id:w.id, answer:answer, askEn:askEn };
   quiz.answered=false;
+  quiz.shownAt=Date.now();
   body.innerHTML=
     '<div class="progress"><i style="width:'+Math.round(quiz.idx/quiz.ids.length*100)+'%"></i></div>'+
     '<div class="progress-label"><span>第 '+(quiz.idx+1)+' / '+quiz.ids.length+' 题</span><span>得分 '+quiz.score+'</span></div>'+
@@ -3446,7 +3648,12 @@ function answerQuiz(btn){
     if(right) quiz.score+=1;
     // Same scheduler as 每日训练: right = 记得 (early success only
     // extends modestly), wrong = 忘了 (back tomorrow).
-    gradeWord(w,right?2:0,Date.now());
+    gradeWord(w,right?2:0,Date.now(),{
+      mode:"quiz", category:"exam",
+      direction:quiz.current.askEn?"en-zh":"zh-en",
+      attempt:"first", sessionId:quiz.sessionId,
+      position:quiz.idx+1, shownAt:quiz.shownAt,
+      picked:picked, answer:quiz.current.answer });
   }
   var foot=document.getElementById("quizFoot");
   foot.innerHTML='<div class="score-line">'+(right?"答对了":"答错了，正确答案已标绿，明天会再复习")+'</div>'+
@@ -3457,14 +3664,373 @@ function answerQuiz(btn){
   refreshBadge();
 }
 
+
+/* ================= memory analysis （遗忘规律） =================
+   Reads the memory-event log and answers, from the user's own data:
+   which items are not sticking, and whether forgetting tracks the
+   review gap, the item's difficulty, or how often it has been
+   reviewed. First attempts carry the retention stats; same-session
+   retries are counted separately (remembering 2 minutes later is not
+   retention). Comparisons are correlations with sample sizes shown,
+   never dressed up as causes. */
+function pctText(r){ return Math.round(r*100)+"%"; }
+function dimensionStats(events,order,labelFn){
+  var map={};
+  order.forEach(function(label){
+    map[label]={label:label,n:0,remembered:0,fuzzy:0,forgot:0,rate:0};
+  });
+  events.forEach(function(ev){
+    var label=labelFn(ev), b=label&&map[label];
+    if(!b) return;
+    b.n++;
+    if(ev.grade>=2) b.remembered++;
+    else if(ev.grade===1) b.fuzzy++;
+    else b.forgot++;
+  });
+  return order.map(function(label){ return map[label]; })
+    .filter(function(b){ return b.n>0; })
+    .map(function(b){ b.rate=b.n?b.remembered/b.n:0; return b; });
+}
+function gapLabel(ev){
+  var g=ev.gapDays;
+  if(g==null) return null;
+  if(g<1) return "当天";
+  if(g<2) return "1 天";
+  if(g<4) return "2–3 天";
+  if(g<8) return "4–7 天";
+  if(g<15) return "8–14 天";
+  if(g<31) return "15–30 天";
+  return "31 天+";
+}
+function countLabel(n,labels){
+  if(n<=0) return labels[0];
+  if(n===1) return labels[1];
+  if(n===2) return labels[2];
+  return labels[3];
+}
+function medianOf(nums){
+  if(!nums.length) return null;
+  var a=nums.slice().sort(function(x,y){return x-y;});
+  var m=Math.floor(a.length/2);
+  return a.length%2?a[m]:(a[m-1]+a[m])/2;
+}
+function analyzeMemory(events,words,now){
+  now=now||Date.now();
+  events=(events||[]).filter(function(ev){ return ev && ev.type==="grade"; });
+  var first=events.filter(function(ev){ return ev.attempt!=="retry"; });
+  var retries=events.filter(function(ev){ return ev.attempt==="retry"; });
+  var remembered=first.filter(function(ev){ return ev.grade>=2; }).length;
+  var fuzzy=first.filter(function(ev){ return ev.grade===1; }).length;
+  var forgot=first.filter(function(ev){ return ev.grade===0; }).length;
+  var sessions={}, days={};
+  events.forEach(function(ev){
+    if(ev.sessionId) sessions[ev.sessionId]=1;
+    days[startOfDay(ev.ts)]=1;
+  });
+  var weekAgo=now-7*86400000;
+  var last7=first.filter(function(ev){ return ev.ts>=weekAgo; });
+  var dims={
+    gap:dimensionStats(first,["当天","1 天","2–3 天","4–7 天","8–14 天","15–30 天","31 天+"],gapLabel),
+    stage:dimensionStats(first,["阶段 1","阶段 2","阶段 3","阶段 4","阶段 5","阶段 6","阶段 7"],
+      function(ev){ return "阶段 "+(Math.min(6,Math.max(0,ev.stageBefore||0))+1); }),
+    reviews:dimensionStats(first,["第 1 次测","第 2 次测","第 3 次测","第 4 次+"],
+      function(ev){ return countLabel(ev.reviewsBefore||0,["第 1 次测","第 2 次测","第 3 次测","第 4 次+"]); }),
+    lookup:dimensionStats(first,["查过 1 次","查过 2 次","查过 3 次","查过 4 次+"],
+      function(ev){ return countLabel((ev.lookupCount||1)-1,["查过 1 次","查过 2 次","查过 3 次","查过 4 次+"]); }),
+    direction:dimensionStats(first,["英→中","中→英"],
+      function(ev){ return ev.direction==="zh-en"?"中→英":ev.direction==="en-zh"?"英→中":null; }),
+    kind:dimensionStats(first,["单词","句子"],
+      function(ev){ return ev.kind==="sentence"?"句子":"单词"; }),
+    length:dimensionStats(first,["短词 ≤4 字母","中词 5–7","长词 8+","句子"],
+      function(ev){
+        if(ev.kind==="sentence") return "句子";
+        var n=ev.enLetters||String(ev.en||"").replace(/[^A-Za-z]/g,"").length;
+        return n<=4?"短词 ≤4 字母":n<=7?"中词 5–7":"长词 8+";
+      }),
+    ef:dimensionStats(first,["难词 ef<2.0","偏难 2.0–2.4","正常 2.5","容易 >2.5"],
+      function(ev){
+        var ef=ev.efBefore||2.5;
+        return ef<2?"难词 ef<2.0":ef<2.5?"偏难 2.0–2.4":ef>2.5?"容易 >2.5":"正常 2.5";
+      }),
+    mode:dimensionStats(first,["每日训练","闪卡","考试"],
+      function(ev){ return {daily:"每日训练",flash:"闪卡",quiz:"考试"}[ev.mode]||null; }),
+    time:dimensionStats(first,["上午","下午","晚上","深夜"],
+      function(ev){
+        var h=ev.hour==null?new Date(ev.ts).getHours():ev.hour;
+        return h<5?"深夜":h<12?"上午":h<18?"下午":"晚上";
+      })
+  };
+  // Weak items: event history where it exists, legacy counters where
+  // the item predates the log. Only words still in the list.
+  var byKey={};
+  first.forEach(function(ev){
+    var k=ev.key||String(ev.input||"").trim().toLowerCase();
+    var a=byKey[k]||(byKey[k]={n:0,remembered:0,fuzzy:0,forgot:0,lastTs:0,lastGrade:null});
+    a.n++;
+    if(ev.grade>=2) a.remembered++; else if(ev.grade===1) a.fuzzy++; else a.forgot++;
+    if(ev.ts>=a.lastTs){ a.lastTs=ev.ts; a.lastGrade=ev.grade; }
+  });
+  var weak=(words||[]).map(function(w){
+    var a=byKey[String(w.input||"").trim().toLowerCase()];
+    var n,rem,fuz,forg,lastGrade=null,legacy=false;
+    if(a){ n=a.n; rem=a.remembered; fuz=a.fuzzy; forg=a.forgot; lastGrade=a.lastGrade; }
+    else{
+      legacy=true; n=w.reviews||0; rem=w.correct||0; fuz=0; forg=w.wrong||0;
+    }
+    var score=forg*3+fuz*2+(w.lapses||0)*1.5+
+              Math.max(0,(w.count||1)-1)*1.2-rem*0.4+
+              ((w.ef||2.5)<2.2?1.5:0)+(lastGrade===0?2:lastGrade===1?1:0);
+    return { w:w, n:n, remembered:rem, fuzzy:fuz, forgot:forg,
+             rate:n?rem/n:null, lastGrade:lastGrade, legacy:legacy,
+             score:Math.round(score*10)/10 };
+  }).filter(function(x){
+    return x.score>0 && (x.forgot>0||x.fuzzy>0||(x.w.count||1)>=3||(x.w.ef||2.5)<2.2);
+  }).sort(function(a,b){ return b.score-a.score; });
+  // Findings: biggest retention gaps inside each dimension, with n.
+  var minN=first.length>=40?5:first.length>=15?3:2;
+  var findings=[];
+  function compare(stats,subject){
+    var ok=stats.filter(function(b){ return b.n>=minN; });
+    if(ok.length<2) return;
+    var hi=ok[0],lo=ok[0];
+    ok.forEach(function(b){
+      if(b.rate>hi.rate) hi=b;
+      if(b.rate<lo.rate) lo=b;
+    });
+    if(hi.rate-lo.rate<0.18) return;
+    findings.push(subject+"：<b>"+esc(lo.label)+"</b>记得率最低 "+pctText(lo.rate)+
+      "（n="+lo.n+"），<b>"+esc(hi.label)+"</b>最高 "+pctText(hi.rate)+
+      "（n="+hi.n+"），差 "+Math.round((hi.rate-lo.rate)*100)+" 个百分点");
+  }
+  if(first.length>=8){
+    compare(dims.gap,"复习间隔");
+    compare(dims.reviews,"复习次数");
+    compare(dims.direction,"方向");
+    compare(dims.length,"词长/类型");
+    compare(dims.ef,"难度系数");
+    compare(dims.lookup,"查过次数");
+    compare(dims.mode,"训练方式");
+    compare(dims.time,"练习时段");
+  }
+  function respMedian(list){
+    return medianOf(list.map(function(ev){ return ev.responseMs; })
+      .filter(function(ms){ return ms>=300&&ms<=180000; }));
+  }
+  var respForgot=respMedian(first.filter(function(ev){return ev.grade===0;}));
+  var respRemembered=respMedian(first.filter(function(ev){return ev.grade>=2;}));
+  if(respForgot&&respRemembered&&forgot>=4&&remembered>=4&&
+     respForgot>respRemembered*1.5){
+    findings.push("忘了的卡中位想时 <b>"+Math.round(respForgot/1000)+" 秒</b>，记得的 "+
+      Math.round(respRemembered/1000)+" 秒——想得越久越可能是没记牢，翻卡前先诚实标模糊");
+  }
+  // Countermeasures tied to the patterns actually present.
+  function rateOf(stats,label){
+    var b=stats.filter(function(x){return x.label===label;})[0];
+    return b&&b.n>=minN?b.rate:null;
+  }
+  var recs=[];
+  var enZh=rateOf(dims.direction,"英→中"), zhEn=rateOf(dims.direction,"中→英");
+  if(enZh!=null&&zhEn!=null&&enZh-zhEn>=0.12)
+    recs.push("中→英明显弱于英→中：认得出不等于说得出。每日训练里中→英的卡先出声说出英文再翻卡，薄弱词多练这个方向。");
+  var shortGap=dims.gap.filter(function(b){
+        return ["当天","1 天","2–3 天"].indexOf(b.label)>=0; });
+  var longGap=dims.gap.filter(function(b){
+        return ["8–14 天","15–30 天","31 天+"].indexOf(b.label)>=0; });
+  function pooled(list){
+    var n=0,r=0;
+    list.forEach(function(b){ n+=b.n; r+=b.remembered; });
+    return n>=minN?r/n:null;
+  }
+  var sg=pooled(shortGap), lg=pooled(longGap);
+  if(sg!=null&&lg!=null&&sg-lg>=0.15)
+    recs.push("间隔拉到 8 天以上记得率明显掉：到期当天就练，别拖成逾期；忘了的词第二天必须再出现（系统已自动排）。");
+  var longWord=rateOf(dims.length,"长词 8+"), shortWord=rateOf(dims.length,"短词 ≤4 字母");
+  if(longWord!=null&&shortWord!=null&&shortWord-longWord>=0.15)
+    recs.push("长词更容易忘：查长词时拆音节/词根读一遍，再自己造一个短句，编码比多看两遍管用。");
+  var sent=rateOf(dims.kind,"句子"), wordRate=rateOf(dims.kind,"单词");
+  if(sent!=null&&wordRate!=null&&wordRate-sent>=0.15)
+    recs.push("句子比单词忘得快：看中文先整句复述英文，再点朗读跟读一遍，整句提取比逐词翻译记得牢。");
+  var manyReviews=rateOf(dims.reviews,"第 4 次+");
+  if(manyReviews!=null&&manyReviews<0.7)
+    recs.push("测了 4 次以上还不稳的词，重复看没用：换编码——造句、联想画面、或和近义词对比一次，再进复习。");
+  var quizRate=rateOf(dims.mode,"考试");
+  var recallRate=pooled(dims.mode.filter(function(b){return b.label!=="考试";}));
+  if(quizRate!=null&&recallRate!=null&&quizRate-recallRate>=0.15)
+    recs.push("考试（选择题）分数高于主动回忆：选项在提示你。判断记没记住以每日训练翻卡前的回忆为准。");
+  var legacyReviews=(words||[]).reduce(function(sum,w){return sum+(w.reviews||0);},0);
+  return {
+    total:events.length, first:first.length, retries:retries.length,
+    remembered:remembered, fuzzy:fuzzy, forgot:forgot,
+    rate:first.length?remembered/first.length:null,
+    sessions:Object.keys(sessions).length,
+    activeDays:Object.keys(days).length,
+    last7n:last7.length,
+    last7rate:last7.length
+      ? last7.filter(function(ev){return ev.grade>=2;}).length/last7.length : null,
+    dims:dims, weak:weak, findings:findings.slice(0,5), recs:recs.slice(0,4),
+    recent:events.slice().sort(function(a,b){return b.ts-a.ts;}).slice(0,8),
+    legacyReviews:legacyReviews, minN:minN
+  };
+}
+function barRowsHtml(stats){
+  if(!stats.length) return '<p class="analysis-note">还没有数据。</p>';
+  return stats.map(function(b){
+    var cls=b.rate<0.5?"low":b.rate<0.75?"mid":"";
+    return '<div class="bar-row"><span class="bar-label">'+esc(b.label)+'</span>'+
+      '<span class="bar-track"><i class="'+cls+'" style="width:'+
+      Math.round(b.rate*100)+'%"></i></span>'+
+      '<span class="bar-val">'+pctText(b.rate)+' <span>n='+b.n+'</span></span></div>';
+  }).join("");
+}
+function analysisSection(title,stats,note){
+  return '<div class="card analysis-card"><h3>'+esc(title)+'</h3>'+
+    (note?'<p class="analysis-note">'+esc(note)+'</p>':'')+
+    barRowsHtml(stats)+'</div>';
+}
+function renderMemoryAnalysis(){
+  var box=document.getElementById("histAnalysis");
+  var a=analyzeMemory(state.events||[],state.words,Date.now());
+  var html="";
+  html+='<div class="stats">'+
+    '<div class="stat"><b>'+a.total+'</b><span>已记录判断</span></div>'+
+    '<div class="stat"><b>'+(a.rate==null?"—":pctText(a.rate))+'</b><span>首次记得率</span></div>'+
+    '<div class="stat"><b>'+a.weak.length+'</b><span>薄弱词</span></div></div>';
+  html+='<div class="card analysis-card"><div class="analysis-head">'+
+    '<h3>遗忘规律</h3>'+
+    (a.weak.length?'<button class="ghost-btn" id="trainWeak">练薄弱词</button>':'')+
+    '</div>';
+  if(!a.total){
+    html+='<p class="analysis-note">从现在起，每日训练、闪卡和考试的每一次判断都会记下来'+
+      '（间隔多久、什么方向、词多长、想了几秒），并随记录一起同步。练几组之后，这里会看出'+
+      '你容易忘的是间隔太长、词太难，还是某个方向没练够。'+
+      (a.legacyReviews?'之前的 '+a.legacyReviews+' 次复习只有累计次数、没有逐次记录，'+
+        '下面的薄弱词先按旧计数排。':'')+'</p>';
+  }else{
+    html+='<p class="analysis-note">首次判断 '+a.first+' 次（记得 '+a.remembered+
+      ' · 模糊 '+a.fuzzy+' · 忘了 '+a.forgot+'），本轮重试 '+a.retries+' 次不计入记得率。'+
+      '共 '+a.sessions+' 组、'+a.activeDays+' 天'+
+      (a.last7n?'；近 7 天 '+a.last7n+' 次，记得率 '+pctText(a.last7rate):'')+
+      '。下面是相关性（带样本量 n），不是因果。</p>';
+    if(a.findings.length){
+      html+='<ul class="finding-list">'+a.findings.map(function(f){
+        return "<li>"+f+"</li>";
+      }).join("")+"</ul>";
+    }else{
+      html+='<p class="analysis-note">样本还少（首次判断 '+a.first+' 次），暂时看不出稳定规律；'+
+        '练到 30 次以上再看间隔、方向、词长的差别会更可信。</p>';
+    }
+    if(a.recs.length){
+      html+='<ul class="finding-list">'+a.recs.map(function(r){
+        return "<li>"+esc(r)+"</li>";
+      }).join("")+"</ul>";
+    }
+  }
+  html+="</div>";
+  if(a.total){
+    html+=analysisSection("间隔多久最容易忘",a.dims.gap,
+      "距上次复习（或第一次查）的真实天数 vs 记得率。");
+    html+=analysisSection("复习次数与记得率",a.dims.reviews,
+      "第几次被测到。次数越多还越低，说明这些词需要换记法。");
+    html+=analysisSection("方向：认得出 vs 说得出",a.dims.direction,"");
+    html+=analysisSection("词长与类型",a.dims.length,"");
+    html+=analysisSection("难度系数（ef）",a.dims.ef,
+      "ef 由历史表现算出：越低说明这个词过去越常被忘。");
+    html+=analysisSection("查过次数",a.dims.lookup,
+      "反复查同一个词，本身就是没记牢的信号。");
+    html+=analysisSection("训练方式",a.dims.mode,
+      "考试是选择题，有选项提示，通常比主动回忆分数高。");
+    html+=analysisSection("练习时段",a.dims.time,"");
+  }
+  if(a.weak.length){
+    html+='<div class="card analysis-card"><h3>最没记牢的</h3>'+
+      '<p class="analysis-note">按忘了/模糊次数、重查次数和难度综合排序，点一个可重查。</p>'+
+      a.weak.slice(0,10).map(function(x){
+        var w=x.w;
+        return '<button class="weak-row" data-weak-lookup="'+esc(w.input)+'">'+
+          '<span class="weak-main"><span class="pair">'+esc(w.en)+
+          ' <span class="zh">· '+esc(w.zh)+'</span></span>'+
+          '<span class="sub">测过 '+x.n+' 次 · 忘了 '+x.forgot+' · 模糊 '+x.fuzzy+
+          (x.rate==null?"":" · 记得率 "+pctText(x.rate))+
+          ' · 查过 '+(w.count||1)+' 次 · '+esc(dueLabel(w))+'</span></span>'+
+          '<span class="weak-score">'+x.score+'<span>薄弱分</span></span></button>';
+      }).join("")+"</div>";
+  }
+  if(a.recent.length){
+    var modeLabel={daily:"每日训练",flash:"闪卡",quiz:"考试"};
+    html+='<div class="card analysis-card"><h3>最近的判断</h3>'+
+      a.recent.map(function(ev){
+        var d=new Date(ev.ts);
+        var when=(d.getMonth()+1)+"/"+d.getDate()+" "+
+          String(d.getHours()).padStart(2,"0")+":"+
+          String(d.getMinutes()).padStart(2,"0");
+        var cls=ev.grade>=2?"good":ev.grade===1?"mid":"bad";
+        return '<div class="event-row"><span class="when">'+when+'</span>'+
+          '<span class="what">'+esc(ev.en||ev.input||"")+' · '+
+          esc(modeLabel[ev.mode]||ev.mode||"")+
+          (ev.attempt==="retry"?" · 重试":"")+
+          (ev.gapDays!=null?" · 间隔 "+ev.gapDays+" 天":"")+'</span>'+
+          '<span class="res '+cls+'">'+esc(ev.outcome||GRADE_LABEL[ev.grade]||"")+
+          '</span></div>';
+      }).join("")+"</div>";
+  }
+  box.innerHTML=html;
+  var trainBtn=document.getElementById("trainWeak");
+  if(trainBtn) trainBtn.addEventListener("click",startWeakTraining);
+  box.querySelectorAll("[data-weak-lookup]").forEach(function(el){
+    el.addEventListener("click",function(){
+      showPage("lookup");
+      qEl.value=el.dataset.weakLookup; updateDir(); doTranslate();
+    });
+  });
+}
+/* One-tap session over the weakest items, graded and logged exactly
+   like 每日训练 (category "weak"), so the countermeasure feeds the
+   same analysis loop. */
+function startWeakTraining(){
+  var a=analyzeMemory(state.events||[],state.words,Date.now());
+  var ids=a.weak.slice(0,20).map(function(x){ return x.w.id; });
+  if(!ids.length){ toast("还没有薄弱词"); return; }
+  showPage("review");
+  reviewMode="daily";
+  document.getElementById("modeDaily").classList.add("on");
+  document.getElementById("modeFlash").classList.remove("on");
+  document.getElementById("modeQuiz").classList.remove("on");
+  dailySession={
+    queue:ids.slice(), cats:{}, dirs:{}, graded:{}, retried:{},
+    total:ids.length, done:0, revealed:false,
+    counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false).counts,
+    tally:[0,0,0,0], force:true,
+    sessionId:newSessionId(), eventSeq:0, shownKey:"", shownAt:0, revealedAt:0
+  };
+  ids.forEach(function(id){
+    var w=wordById(id);
+    dailySession.cats[id]="weak";
+    if(w) dailySession.dirs[id]=dailyDirection(w);
+  });
+  renderDaily();
+  document.getElementById("scrollWrap").scrollTo(0,0);
+}
+
 /* ================= history ================= */
 document.getElementById("histSearch").addEventListener("input",renderHistory);
 document.getElementById("histSort").addEventListener("change",renderHistory);
+var histView="words"; // "words" | "analysis"
+document.getElementById("histWordsTab").addEventListener("click",function(){
+  histView="words"; renderHistory();
+});
+document.getElementById("histAnalysisTab").addEventListener("click",function(){
+  histView="analysis"; renderHistory();
+});
 function renderHistory(){
   document.getElementById("statTotal").textContent=state.words.length;
   document.getElementById("statDue").textContent=dueWords().length;
   document.getElementById("statMastered").textContent=
     state.words.filter(function(w){return w.stage>=4;}).length;
+  document.getElementById("histWordsTab").classList.toggle("on",histView==="words");
+  document.getElementById("histAnalysisTab").classList.toggle("on",histView==="analysis");
+  document.getElementById("histWordsBox").hidden=histView!=="words";
+  document.getElementById("histAnalysis").hidden=histView!=="analysis";
+  if(histView==="analysis"){ renderMemoryAnalysis(); return; }
   var list=document.getElementById("histList");
   var q=document.getElementById("histSearch").value.trim().toLowerCase();
   var sort=document.getElementById("histSort").value;
@@ -3548,7 +4114,9 @@ document.getElementById("saveKey").addEventListener("click",function(){
 document.getElementById("exportBtn").addEventListener("click",function(){
   // Records only — never the MW key or GitHub token.
   var data={ app:"cha-ci-fu-xi", exportedAt:new Date().toISOString(),
-             words:state.words, deleted:state.deleted||{} };
+             words:state.words, deleted:state.deleted||{},
+             events:state.events||[],
+             eventsClearedAt:state.eventsClearedAt||0 };
   var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});
   var a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
@@ -3579,6 +4147,7 @@ importFile.addEventListener("change",function(){
           Object.assign(existing,w); existing.id=id;
         }
       });
+      mergeMemoryEvents(data.events||[],data.eventsClearedAt||0);
       save(); refreshBadge(); renderRecent();
       toast("导入完成，新增 "+added+" 条");
     }catch(e){ toast("这个文件不是有效的备份"); }
@@ -3598,10 +4167,13 @@ clearAllBtn.addEventListener("click",function(){
     return;
   }
   state.deleted=state.deleted||{};
+  var clearedAt=Date.now();
   state.words.forEach(function(w){
-    state.deleted[w.input.trim().toLowerCase()]=Date.now();
+    state.deleted[w.input.trim().toLowerCase()]=clearedAt;
   });
-  state.words=[]; save();
+  state.words=[];
+  state.events=[]; state.eventsClearedAt=clearedAt;
+  save();
   clearAllBtn.classList.remove("confirming");
   clearAllBtn.textContent="清空全部记录";
   refreshBadge(); renderRecent();
@@ -3609,7 +4181,8 @@ clearAllBtn.addEventListener("click",function(){
 });
 
 /* ================= GitHub sync =================
-   Records (words + review progress + deletion tombstones) sync to a JSON
+   Records (words + review progress + deletion tombstones + the
+   memory-event log behind 记忆分析） sync to a JSON
    file in the user's own private GitHub repo via the Contents API.
    The MW API key and the GitHub token live only in this device's
    localStorage and are never part of the synced payload. */
@@ -3689,11 +4262,16 @@ function mergeRemote(remote){
   });
   state.words=words;
   state.deleted=tomb;
+  // Event logs union-merge by id: judgements made on two devices
+  // both survive, even when one device's word schedule wins.
+  mergeMemoryEvents(remote.events||[],remote.eventsClearedAt||0);
   repairKnownBadTranslations(); // never let a synced bad copy re-enter
   return restored;
 }
 function syncCore(){
-  return JSON.stringify({ words:state.words, deleted:state.deleted||{} });
+  return JSON.stringify({ words:state.words, deleted:state.deleted||{},
+                          events:state.events||[],
+                          eventsClearedAt:state.eventsClearedAt||0 });
 }
 function ghSync(manual,retried){
   if(!ghConfigured() || ghSyncing) return Promise.resolve();
@@ -3729,12 +4307,16 @@ function ghSync(manual,retried){
         if(currentPage==="history") renderHistory();
       }
       var remoteCore = remote
-        ? JSON.stringify({ words:remote.words||[], deleted:remote.deleted||{} })
+        ? JSON.stringify({ words:remote.words||[], deleted:remote.deleted||{},
+                           events:remote.events||[],
+                           eventsClearedAt:remote.eventsClearedAt||0 })
         : null;
       if(remoteCore !== null && remoteCore === syncCore()) return; // already in sync
-      var payload={ app:"cha-ci-fu-xi", version:1,
+      var payload={ app:"cha-ci-fu-xi", version:2,
                     updatedAt:new Date().toISOString(),
-                    words:state.words, deleted:state.deleted||{} };
+                    words:state.words, deleted:state.deleted||{},
+                    events:state.events||[],
+                    eventsClearedAt:state.eventsClearedAt||0 };
       var body={ message:"同步查词记录 "+new Date().toLocaleString("zh-CN"),
                  content:b64encodeUtf8(JSON.stringify(payload,null,2)) };
       if(sha) body.sha=sha;
@@ -4446,6 +5028,150 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       el.textContent=old;
     });
   }],
+
+  ["记忆事件：每日训练首次+重试都记录，带间隔/阶段/方向/用时",function(){
+    var now=Date.now();
+    var w=mkWord("ev1","husk","外壳",
+      {stage:3,due:now-86400000,ef:2.1,reviews:4,count:3,
+       createdAt:now-20*86400000,lastAt:now-9*86400000,
+       lastReviewAt:now-8*86400000});
+    state.words=[w]; state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      startDaily(false);
+      dailySession.shownAt=now-6000; dailySession.revealedAt=now-1000;
+      gradeDaily(0);
+      eq(state.events.length,1,"首次判断没记录");
+      var ev=state.events[0];
+      eq(ev.mode,"daily","模式没记"); eq(ev.attempt,"first","首次标记不对");
+      eq(ev.grade,0,"评分没记"); eq(ev.stageBefore,3,"阶段没记");
+      eq(ev.efBefore,2.1,"难度系数没记");
+      assert(ev.gapDays>=7.9&&ev.gapDays<=8.1,"真实间隔不对："+ev.gapDays);
+      assert(ev.overdueDays>=0,"逾期天数没记");
+      assert(ev.direction==="en-zh"||ev.direction==="zh-en","方向没记");
+      assert(ev.responseMs>=5000,"回忆用时没记："+ev.responseMs);
+      eq(ev.enLetters,4,"词长没记");
+      eq(ev.stageAfter,0,"评分后阶段没记");
+      // Same-session retry: logged, flagged, schedule untouched.
+      gradeDaily(2);
+      eq(state.events.length,2,"重试没记录");
+      eq(state.events[1].attempt,"retry","重试标记不对");
+      eq(state.events[1].scheduled,false,"重试不该动计划");
+      eq(w.reviews,5,"重试重复计了复习次数");
+    }finally{ save=origSave; }
+  }],
+  ["记忆事件：闪卡提前练习和考试答题都记录",function(){
+    var now=Date.now();
+    var w=mkWord("ev2","frosting","糖霜",{due:addDays(now,5),stage:2});
+    state.words=[w]; state.events=[]; state.eventsClearedAt=0;
+    session={queue:[w.id],total:1,done:0,practice:true,revealed:true,
+             retried:{},remembered:0,forgot:0,sessionId:"test-s",
+             eventSeq:0,seen:{},shownAt:now-3000,revealedAt:now-500};
+    var origSave=save; save=function(){};
+    try{
+      judgeFlash(false);
+      eq(state.events.length,1,"闪卡练习没记录");
+      eq(state.events[0].mode,"flash","闪卡模式没记");
+      eq(state.events[0].practice,true,"提前练习标记没记");
+      eq(w.stage,2,"提前练习动了计划");
+      // Quiz: real question, real option click.
+      state.words=[0,1,2,3].map(function(i){
+        return mkWord("q"+i,"word"+i,"意思"+i,{due:now-1000});
+      });
+      startQuiz();
+      var opt=document.querySelector("#reviewBody .option");
+      assert(opt,"考试选项没出现");
+      var picked=opt.dataset.opt;
+      opt.click();
+      var qev=state.events[state.events.length-1];
+      eq(qev.mode,"quiz","考试没记录");
+      eq(qev.picked,picked,"考试所选答案没记");
+      assert(qev.answer,"考试正确答案没记");
+      eq(qev.remembered,picked===qev.answer,"考试对错没记对");
+    }finally{ save=origSave; }
+  }],
+  ["记忆事件同步合并：两台设备并集去重，清空墓碑生效",function(){
+    var now=Date.now();
+    function ev(id,ts){ return {id:id,ts:ts,type:"grade",grade:2,attempt:"first"}; }
+    state.words=[]; state.deleted={};
+    state.events=[ev("e1",now-3000),ev("e2",now-2000)];
+    state.eventsClearedAt=0;
+    mergeRemote({words:[],deleted:{},
+                 events:[ev("e2",now-2000),ev("e3",now-1000)]});
+    eq(state.events.length,3,"事件没并集去重");
+    assert(syncCore().indexOf('"e3"')>=0,"同步内容没带事件日志");
+    mergeRemote({words:[],deleted:{},events:[ev("e4",now-500)],
+                 eventsClearedAt:now});
+    eq(state.events.length,0,"清空后旧事件又回来了");
+    eq(state.eventsClearedAt,now,"清空墓碑没同步");
+  }],
+  ["记忆分析：间隔/方向/词长分组、规律发现、薄弱词排序",function(){
+    var now=Date.now(), events=[], i;
+    function ev(o){
+      var base={id:"t"+events.length,ts:now-events.length*1000,type:"grade",
+        attempt:"first",mode:"daily",direction:"en-zh",kind:"word",
+        grade:2,gapDays:1,stageBefore:1,efBefore:2.5,reviewsBefore:1,
+        lookupCount:1,enLetters:4,en:"husk",zh:"外壳",input:"husk",
+        key:"husk",hour:10,responseMs:3000};
+      Object.keys(o||{}).forEach(function(k){ base[k]=o[k]; });
+      events.push(base);
+    }
+    for(i=0;i<10;i++) ev({gapDays:1,grade:2});
+    for(i=0;i<10;i++) ev({gapDays:12,grade:0,direction:"zh-en",
+                           enLetters:11,en:"pronunciation",input:"pronunciation",
+                           key:"pronunciation",zh:"发音",responseMs:9000});
+    ev({attempt:"retry",grade:2}); // retries must not inflate retention
+    var words=[mkWord("a","husk","外壳",{count:1,reviews:10,correct:10,wrong:0}),
+               mkWord("b","pronunciation","发音",
+                      {count:4,reviews:10,correct:0,wrong:10,lapses:5,ef:1.7})];
+    var a=analyzeMemory(events,words,now);
+    eq(a.first,20,"首次判断计数不对");
+    eq(a.retries,1,"重试计数不对");
+    eq(a.rate,0.5,"记得率不对");
+    var gapLong=a.dims.gap.filter(function(b){return b.label==="8–14 天";})[0];
+    assert(gapLong&&gapLong.rate===0,"长间隔记得率不对");
+    assert(a.findings.join(" ").indexOf("复习间隔")>=0,"没发现间隔规律");
+    assert(a.findings.join(" ").indexOf("方向")>=0,"没发现方向规律");
+    assert(a.recs.length>0,"没有针对性对策");
+    eq(a.weak[0].w.id,"b","最薄弱的词没排第一");
+    assert(a.weak[0].forgot===10,"薄弱词忘了次数不对");
+  }],
+  ["记录页记忆分析：切换、分组条、练薄弱词入口",function(){
+    var now=Date.now();
+    state.words=[mkWord("w1","pronunciation","发音",
+                   {count:4,reviews:6,correct:1,wrong:5,lapses:3,ef:1.8,
+                    due:now-1000})];
+    state.events=[{id:"ui1",ts:now-1000,type:"grade",attempt:"first",
+      mode:"daily",direction:"zh-en",kind:"word",grade:0,gapDays:9,
+      stageBefore:2,efBefore:1.8,reviewsBefore:5,lookupCount:4,
+      enLetters:13,en:"pronunciation",zh:"发音",input:"pronunciation",
+      key:"pronunciation",hour:21,outcome:"忘了"}];
+    state.eventsClearedAt=0;
+    try{
+      showPage("history");
+      document.getElementById("histAnalysisTab").click();
+      eq(histView,"analysis","没切到记忆分析");
+      assert(!document.getElementById("histAnalysis").hidden,"分析区没显示");
+      assert(document.getElementById("histWordsBox").hidden,"词表没隐藏");
+      var box=document.getElementById("histAnalysis");
+      assert(box.textContent.indexOf("间隔多久最容易忘")>=0,"间隔分组没出现");
+      assert(box.textContent.indexOf("最没记牢的")>=0,"薄弱词没出现");
+      assert(box.textContent.indexOf("pronunciation")>=0,"薄弱词内容没出现");
+      var tabs=document.getElementById("histWordsTab").getBoundingClientRect(),
+          tabs2=document.getElementById("histAnalysisTab").getBoundingClientRect();
+      assert(Math.abs(tabs.top-tabs2.top)<=1,"记录页切换按钮不对齐");
+      assert(Math.abs(tabs.width-tabs2.width)<=2,"记录页切换按钮宽度不一");
+      var origSave=save; save=function(){};
+      try{
+        document.getElementById("trainWeak").click();
+      }finally{ save=origSave; }
+      eq(currentPage,"review","练薄弱词没跳到复习");
+      eq(dailySession.queue[0],"w1","薄弱词没进训练队列");
+      eq(dailySession.cats.w1,"weak","薄弱词分类不对");
+    }finally{
+      histView="words";
+    }
+  }],
   ["待复习红点只在复习 tab 上",function(){
     assert(document.querySelector("#tab-review .badge"),"复习 tab 红点不见了");
     ["tab-lookup","tab-history","tab-settings"].forEach(function(id){
@@ -4480,14 +5206,15 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       state:JSON.parse(JSON.stringify(state)), ls:ls, page:currentPage,
       q:qEl.value, lastResult:lastResult, chain:lookupChain,
       chainIndex:chainIndex, session:session, phon:phon,
-      dailySession:dailySession, reviewMode:reviewMode,
+      dailySession:dailySession, reviewMode:reviewMode, histView:histView,
       goDisabled:goBtn.disabled, goText:goBtn.textContent,
       ghRepo:document.getElementById("ghRepo").value,
       ghToken:document.getElementById("ghToken").value,
       ghPath:document.getElementById("ghPath").value,
       scrollTop:document.getElementById("scrollWrap").scrollTop,
       els:["result","dict","chainBar","photoPanel","voicePanel","recentBox",
-           "recentList","reviewBody","dueBanner","histList","status"].map(snapEl)
+           "recentList","reviewBody","dueBanner","histList","histAnalysis",
+           "histWordsBox","histWordsTab","histAnalysisTab","status"].map(snapEl)
     };
   }
   function restore(s){
@@ -4498,6 +5225,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     }catch(e){}
     lastResult=s.lastResult; lookupChain=s.chain; chainIndex=s.chainIndex;
     session=s.session; dailySession=s.dailySession; reviewMode=s.reviewMode;
+    histView=s.histView||"words";
     document.getElementById("modeDaily").classList.toggle("on",reviewMode==="daily");
     document.getElementById("modeFlash").classList.toggle("on",reviewMode==="flash");
     document.getElementById("modeQuiz").classList.toggle("on",reviewMode==="quiz");
@@ -4516,6 +5244,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     document.getElementById("ghPath").value=s.ghPath;
     wrap.scrollTop=s.scrollTop;
     wrap.style.scrollBehavior="";
+    refreshBadge();
   }
 
   var running=null;
