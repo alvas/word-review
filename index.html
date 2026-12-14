@@ -72,19 +72,8 @@
             max(16px,env(safe-area-inset-left,0px));
   }
 
-  /* ---------- review status banner (复习 page only) ---------- */
-  .due-banner{
-    display:flex;align-items:center;gap:14px;background:var(--good-soft);color:var(--ink);
-    border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:10px;
-  }
-  .due-banner .txt{flex:1;min-width:0}
-  .due-banner .txt b{font-size:16px;display:block}
-  .due-banner .txt span{font-size:13px;opacity:.88}
-  .due-banner button{
-    background:var(--card);color:var(--accent);border:1px solid var(--line);border-radius:999px;
-    font-weight:700;padding:0 16px;min-height:42px;white-space:nowrap;font-size:15px;
-  }
   .review-note{color:var(--muted);text-align:center;line-height:1.6;padding:10px 8px;font-size:14.5px}
+  .review-note .primary-btn{margin-top:12px}
 
   /* ---------- translate dock (input at the bottom, like 速记训练) ----------
      The lookup input lives in a dock in normal flow between the scrolling
@@ -717,7 +706,6 @@
 
   <!-- ============ 复习 ============ -->
   <section class="page" id="page-review">
-    <div id="dueBanner"></div>
     <div class="mode-switch">
       <button id="modeDaily" class="on">每日训练</button>
       <button id="modeFlash">闪卡复习</button>
@@ -2954,9 +2942,8 @@ function loadFreeDict(word,mwFailed,reqId){
 
 /* ---------- recent lookups (lookup page) ----------
    Review status deliberately does NOT live here: the 查词 page stays
-   clean for looking words up, the 复习 tab badge signals words due
-   today, and the "今天的复习完成了" block sits on the 复习 page
-   (renderDueBanner below). */
+   clean for looking words up, and the 复习 tab badge signals words
+   due today. */
 function renderRecent(){
   var recent=state.words.slice().sort(function(a,b){return b.lastAt-a.lastAt;}).slice(0,8);
   var box=document.getElementById("recentBox");
@@ -3389,31 +3376,7 @@ function gradeDaily(grade){
 }
 function wordById(id){ return state.words.filter(function(w){return w.id===id;})[0]; }
 
-/* "今天的复习完成了" block, on the 复习 page where it belongs.
-   Only the completed state gets a banner, and only in flash mode:
-   with words due, the session's progress line already shows what is
-   left; quiz mode is itself practice, so the banner would just take
-   space above the questions. Tapping 提前练习 hides the banner and
-   starts a practice round over all words. */
-function renderDueBanner(){
-  var banner=document.getElementById("dueBanner");
-  var total=state.words.length;
-  if(reviewMode!=="flash" || total===0 || dueWords().length>0){
-    banner.innerHTML="";
-    return;
-  }
-  var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
-  banner.innerHTML='<div class="due-banner"><div class="txt"><b>今天的复习完成了</b>'+
-    '<span>下一条'+esc(dueLabel(next))+' · 共记录 '+total+' 条（词和句子）</span></div>'+
-    '<button id="bannerGo">提前练习</button></div>';
-  document.getElementById("bannerGo").addEventListener("click",function(){
-    banner.innerHTML="";
-    startFlash(true);
-  });
-}
-
 function renderReviewHome(){
-  renderDueBanner();
   var body=document.getElementById("reviewBody");
   if(state.words.length===0){
     body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的内容</div>'+
@@ -3430,15 +3393,16 @@ function renderReviewHome(){
 function startFlash(practiceAll){
   var pool = practiceAll ? state.words.slice() : dueWords();
   if(!pool.length){
-    // Nothing due: the banner above already says 今天的复习完成了 with
-    // the next due date and the 提前练习 button, so the body only adds
-    // the one thing the banner doesn't say. renderDueBanner() again
-    // covers arriving here via 再来一轮 after finishing a due session,
-    // when the banner was hidden at entry.
-    renderDueBanner();
+    // Nothing due: one compact line plus the practice entry, no big
+    // status card above the mode switch.
+    var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
     document.getElementById("reviewBody").innerHTML=
-      '<div class="review-note">点上面的「提前练习」可以先练一遍全部 '+state.words.length+
-      ' 条（词和句子），不会改变复习计划；也可以切换到考试模式。</div>';
+      '<div class="review-note">今天没有到期的，下一条'+esc(dueLabel(next))+
+      ' · 共记录 '+state.words.length+' 条（词和句子）<br>'+
+      '<button class="primary-btn" id="practiceAll">提前练习全部</button></div>';
+    document.getElementById("practiceAll").addEventListener("click",function(){
+      startFlash(true);
+    });
     return;
   }
   session={
@@ -5177,6 +5141,20 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     ["tab-lookup","tab-history","tab-settings"].forEach(function(id){
       assert(!document.querySelector("#"+id+" .badge"),id+" 不该有红点");
     });
+  }],
+  ["复习页没有「今天的复习完成了」大卡片，提前练习入口还在",function(){
+    var now=Date.now();
+    state.words=[mkWord("nb1","frosting","糖霜",{due:addDays(now,3),stage:2})];
+    reviewMode="flash";
+    renderReviewHome();
+    var page=document.getElementById("page-review");
+    assert(page.textContent.indexOf("今天的复习完成了")<0,"完成大卡片又出现了");
+    assert(!document.getElementById("dueBanner"),"dueBanner 元素又加回来了");
+    var btn=document.getElementById("practiceAll");
+    assert(btn,"提前练习入口不见了");
+    btn.click();
+    eq(session.practice,true,"提前练习没进入练习轮");
+    eq(session.total,1,"提前练习条数不对");
   }]
   ];
 
@@ -5213,7 +5191,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       ghPath:document.getElementById("ghPath").value,
       scrollTop:document.getElementById("scrollWrap").scrollTop,
       els:["result","dict","chainBar","photoPanel","voicePanel","recentBox",
-           "recentList","reviewBody","dueBanner","histList","histAnalysis",
+           "recentList","reviewBody","histList","histAnalysis",
            "histWordsBox","histWordsTab","histAnalysisTab","status"].map(snapEl)
     };
   }
