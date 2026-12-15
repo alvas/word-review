@@ -447,7 +447,11 @@
      scrolls as before (auto margin collapses to 0). */
   #page-review.on{display:flex;flex-direction:column;min-height:100%}
   #reviewBody{flex:1;display:flex;flex-direction:column}
-  #reviewBody .card.flash{margin-top:auto}
+  /* Exam too (2026-12-15 request): question card + options/spelling
+     input + 下一题 hug the bottom like the flash card; only the
+     progress line stays at the top. */
+  #reviewBody .card.flash,#reviewBody .card.quiz-q,
+  #reviewBody .card.quiz-empty{margin-top:auto}
   /* ---------- 每日训练 (daily session, like 速记训练) ----------
      One retrieval card at a time, with only a slim progress line
      above it: the old 今日复习 date/tip header card took ~300px and
@@ -553,9 +557,11 @@
   .option:disabled{opacity:1;color:var(--ink)}
   .quiz-next{margin-top:12px;width:100%}
   .spell-row{display:flex;gap:8px;margin-top:12px}
+  /* 清空 ✕ inside the spelling box, same as the lookup input. */
+  .spell-zone{position:relative;flex:1;min-width:0;display:flex}
   .spell-row input{
     flex:1;min-width:0;border:1.5px solid var(--line);background:var(--card);
-    border-radius:16px;padding:0 16px;min-height:54px;font-size:20px;outline:none;
+    border-radius:16px;padding:0 46px 0 16px;min-height:54px;font-size:20px;outline:none;
   }
   .spell-row input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   .spell-row input.right{border-color:var(--good);background:var(--good-soft);font-weight:700}
@@ -3783,7 +3789,7 @@ function startQuiz(){
     return recordKind(w)==="word" || sentenceCount>=4;
   });
   if(quizPool.length<4){
-    body.innerHTML='<div class="card empty"><div class="big">还不够出题</div>'+
+    body.innerHTML='<div class="card empty quiz-empty"><div class="big">还不够出题</div>'+
       '<p>考试模式双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡复习里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
       '<button class="primary-btn" id="goLookup2">去查词</button></div>';
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
@@ -3810,7 +3816,7 @@ function renderQuiz(){
   if(quiz.idx>=quiz.ids.length){
     if(!quiz.finishedAt) quiz.finishedAt=Date.now();
     var pct=Math.round(quiz.score/quiz.ids.length*100);
-    body.innerHTML='<div class="card empty"><div class="big">考试完成：'+quiz.score+' / '+quiz.ids.length+'</div>'+
+    body.innerHTML='<div class="card empty quiz-empty"><div class="big">考试完成：'+quiz.score+' / '+quiz.ids.length+'</div>'+
       '<p>正确率 '+pct+'%。'+(quiz.score===quiz.ids.length
         ? '全对，这些已经记得很牢了。'
         : '答错的已经回到明天的复习列表，明天会再见到它们。')+' '+
@@ -3855,10 +3861,12 @@ function renderQuiz(){
     '<div class="front'+(isSentence?" sentence":"")+'" style="margin-top:10px">'+esc(front)+'</div>'+
     '</div>'+
     (spelling
-      ? '<div class="spell-row">'+
+      ? '<div class="spell-row"><div class="spell-zone">'+
           '<input id="spellInput" type="text" placeholder="输入英文拼写…" '+
           'autocomplete="off" autocapitalize="off" autocorrect="off" '+
           'spellcheck="false" enterkeyhint="done" aria-label="输入英文拼写" />'+
+          '<button class="clear-btn" id="spellClear" type="button" '+
+          'aria-label="清空输入">✕</button></div>'+
           '<button class="spell-check" id="spellCheck" aria-label="判对错">✓</button>'+
         '</div>'+
         '<button class="spell-giveup" id="spellGiveup">想不起来，看答案</button>'
@@ -3885,7 +3893,16 @@ function renderQuiz(){
         if(!quiz.answered) submitSpelling(false);
       }
     });
-    try{ input.focus({preventScroll:true}); }catch(e){ input.focus(); }
+    // ✕ clears in place without stealing/activating focus: if the
+    // keyboard is up it stays up for retyping, if not it stays down.
+    var spellClear=document.getElementById("spellClear");
+    function clearSpelling(){ if(!quiz.answered) input.value=""; }
+    spellClear.addEventListener("pointerdown",function(e){
+      e.preventDefault(); clearSpelling();
+    });
+    spellClear.addEventListener("click",clearSpelling);
+    // No auto-focus (2026-12-15 request): a new question never pops
+    // the keyboard by itself — tapping the box activates it.
   }
 }
 function normalizeSpelling(t){
@@ -3895,13 +3912,16 @@ function submitSpelling(giveUp){
   if(quiz.answered) return;
   var input=document.getElementById("spellInput");
   var picked=giveUp ? "" : input.value.trim();
-  if(!giveUp && !picked){ input.focus(); return; }
+  // Empty ✓ does nothing — and never activates the input either.
+  if(!giveUp && !picked) return;
   var right=!giveUp &&
     normalizeSpelling(picked)===normalizeSpelling(quiz.current.answer);
   input.value=picked;
   input.disabled=true;
   input.classList.add(right?"right":"wrong");
   document.getElementById("spellCheck").disabled=true;
+  var spellClear=document.getElementById("spellClear");
+  if(spellClear) spellClear.hidden=true;
   var give=document.getElementById("spellGiveup");
   if(give) give.hidden=true;
   finishQuizAnswer(picked,right);
@@ -5807,6 +5827,50 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(session.forgot,1,"左滑没记不记得数");
       save=origSave;
     },function(e){ save=origSave; throw e; });
+  }],
+  ["考试靠底部，拼写题不自动激活输入，✕ 清空不激活",function(){
+    var now=Date.now();
+    state.words=[0,1,2,3].map(function(i){
+      return mkWord("qb"+i,"quizword"+i,"考义"+i,{due:addDays(now,5),stage:2});
+    });
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      showPage("review"); reviewMode="quiz"; startQuiz();
+      var guard=0;
+      while(!quiz.current.spelling && guard++<10){
+        var opts=[].slice.call(
+          document.querySelectorAll("#reviewBody .option"));
+        assert(opts.length,"考试选择题没出现");
+        opts.filter(function(b){
+          return b.dataset.opt===quiz.current.answer; })[0].click();
+        document.getElementById("quizNext").click();
+      }
+      assert(quiz.current.spelling,"没走到拼写题");
+      var input=document.getElementById("spellInput");
+      assert(input,"拼写题没有输入框");
+      assert(document.activeElement!==input,"拼写题自动激活了输入");
+      // Question + input hug the bottom, like the flash card.
+      var tabs=document.querySelector("nav.tabs");
+      var giveup=document.getElementById("spellGiveup");
+      assert(tabs.getBoundingClientRect().top-
+               giveup.getBoundingClientRect().bottom<=40,
+             "考试没靠屏幕底部");
+      // ✕ lives inside the input box and clears without activating.
+      var clear=document.getElementById("spellClear");
+      assert(clear,"拼写框没有 ✕");
+      eq(clear.textContent.trim(),"✕","清空按钮不是 ✕");
+      assert(input.closest(".spell-zone").contains(clear),
+             "✕ 不在拼写输入框里面");
+      input.value="abc";
+      clear.click();
+      eq(input.value,"","✕ 没清空拼写输入");
+      assert(document.activeElement!==input,"✕ 激活了输入框");
+      // Empty ✓ neither submits nor activates the input.
+      document.getElementById("spellCheck").click();
+      assert(!quiz.answered,"空输入点了 ✓ 就判了");
+      assert(document.activeElement!==input,"空 ✓ 激活了输入框");
+    }finally{ save=origSave; }
   }]
   ];
 
