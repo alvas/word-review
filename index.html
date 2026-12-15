@@ -682,6 +682,20 @@
     flex:1;min-width:200px;border:1px solid var(--line);background:var(--bg);border-radius:12px;
     padding:0 14px;min-height:46px;font-size:15px;outline:none;
   }
+  /* Saved-secret placeholder (MW key / GitHub token): fixed dots
+     (not the secret, not its length), same box as the input so
+     保存/编辑 rows line up. Not selectable/copyable, and the saved
+     value itself is never put back into the page. */
+  .key-mask{
+    flex:1;min-width:200px;border:1px solid var(--line);background:var(--bg);border-radius:12px;
+    padding:0 14px;min-height:46px;display:flex;align-items:center;
+    color:var(--muted);letter-spacing:3px;font-size:15px;
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+  }
+  .key-edit-actions{margin-top:8px}
+  /* Token input sits in a .field (width:100%) but shares its row
+     with 取消 while editing, so let it shrink instead of wrapping. */
+  .setting-card .field .key-row input{width:auto;min-width:0}
   .btn-row{display:flex;gap:8px;flex-wrap:wrap}
   /* Equal-width, same-height buttons in a row: uneven pill widths
      (and 50/48px height mixes) read as misalignment and wrapped
@@ -814,9 +828,20 @@
     <div class="card setting-card">
       <h3>Merriam-Webster 释义</h3>
       <p>填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。</p>
-      <div class="key-row">
-        <input id="mwKey" type="text" placeholder="粘贴 Merriam-Webster API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      <!-- Saved key is never shown: fixed dots + 编辑. The input only
+           appears with no key yet, or after tapping 编辑 to paste a
+           new one (type=password, so even that is masked). -->
+      <div class="key-row" id="mwKeySaved" hidden>
+        <span class="key-mask" role="img" aria-label="已保存的 API key，已隐藏">••••••••••••</span>
+        <button class="ghost-btn" id="editKey">编辑</button>
+      </div>
+      <div class="key-row" id="mwKeyEdit">
+        <input id="mwKey" type="password" placeholder="粘贴 MW API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
         <button class="primary-btn" id="saveKey">保存</button>
+      </div>
+      <div class="btn-row key-edit-actions" id="mwKeyEditActions" hidden>
+        <button class="ghost-btn" id="cancelKeyEdit">取消</button>
+        <button class="danger-btn" id="clearKey">清除原 key</button>
       </div>
       <p id="keyState" style="margin:12px 0 0"></p>
     </div>
@@ -829,14 +854,24 @@
 
     <div class="card setting-card">
       <h3>GitHub 同步（换手机不丢记录）</h3>
-      <p>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传。</p>
+      <p>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
       <div class="field">
         <label for="ghRepo">私有仓库（用户名/仓库名）</label>
         <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
       </div>
       <div class="field">
-        <label for="ghToken">GitHub 访问令牌（token）</label>
-        <input id="ghToken" type="password" placeholder="粘贴令牌，只存在这台手机里" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <label>GitHub 访问令牌（token）</label>
+        <!-- Same as the MW key: saved token shows only fixed,
+             unselectable dots + 编辑; the input (empty, masked)
+             appears only with no token yet or while editing. -->
+        <div class="key-row" id="ghTokenSaved" hidden>
+          <span class="key-mask" role="img" aria-label="已保存的 GitHub 令牌，已隐藏">••••••••••••</span>
+          <button class="ghost-btn" id="editGhToken">编辑</button>
+        </div>
+        <div class="key-row" id="ghTokenEdit">
+          <input id="ghToken" type="password" aria-label="GitHub 访问令牌" placeholder="粘贴令牌，只存在这台手机里" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button class="ghost-btn" id="cancelGhTokenEdit" hidden>取消</button>
+        </div>
       </div>
       <div class="field">
         <label for="ghPath">记录文件名</label>
@@ -854,7 +889,7 @@
           <li>仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。</li>
           <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
           <li>回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
-          <li>令牌到期后同步会报错，到 GitHub 重新生成一个粘贴进来即可，记录不会丢。</li>
+          <li>令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。</li>
         </ol>
       </details>
     </div>
@@ -4781,16 +4816,61 @@ function renderHistory(){
 document.getElementById("curveBox").innerHTML=
   INTERVALS.map(function(d,i){ return "<span>第 "+(i+1)+" 次 · "+d+" 天后</span>"; }).join("");
 var mwKeyEl=document.getElementById("mwKey");
+/* Saved MW key / GitHub token are never shown again (2026-12-15):
+   the settings page shows fixed unselectable dots + 编辑, and the
+   saved value is not put back into any input, so it cannot be
+   read off the screen or selected/copied. 编辑 opens an empty
+   masked input to paste a replacement; 保存 returns to the dots.
+   Clearing is its own explicit button, never an empty save. */
+var mwKeyEditing=false;
 function renderKeyState(){
-  mwKeyEl.value=state.settings.mwKey||"";
-  document.getElementById("keyState").textContent = state.settings.mwKey
+  var hasKey=!!(state.settings.mwKey||"").trim();
+  var showSaved=hasKey && !mwKeyEditing;
+  document.getElementById("mwKeySaved").hidden=!showSaved;
+  document.getElementById("mwKeyEdit").hidden=showSaved;
+  document.getElementById("mwKeyEditActions").hidden=!(hasKey && mwKeyEditing);
+  if(showSaved) mwKeyEl.value="";
+  mwKeyEl.placeholder=hasKey ? "粘贴新 API key" : "粘贴 MW API key";
+  document.getElementById("keyState").textContent = showSaved
     ? "已保存 key，查词时会显示 Merriam-Webster 释义。"
-    : "还没有 key，查词时显示免费词典释义。";
+    : (hasKey ? "原 key 不会显示。粘贴新 key 保存后同样隐藏；不改点取消。"
+              : "还没有 key，查词时显示免费词典释义。");
 }
-document.getElementById("saveKey").addEventListener("click",function(){
-  state.settings.mwKey=mwKeyEl.value.trim();
+var clearKeyBtn=document.getElementById("clearKey"), clearKeyTimer=null;
+function resetClearKeyBtn(){
+  clearTimeout(clearKeyTimer);
+  clearKeyBtn.classList.remove("confirming");
+  clearKeyBtn.textContent="清除原 key";
+}
+document.getElementById("editKey").addEventListener("click",function(){
+  mwKeyEditing=true; mwKeyEl.value=""; resetClearKeyBtn(); renderKeyState();
+  // No autofocus: the user taps the input to paste (no surprise keyboard).
+});
+document.getElementById("cancelKeyEdit").addEventListener("click",function(){
+  mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn(); renderKeyState();
+});
+clearKeyBtn.addEventListener("click",function(){
+  if(!clearKeyBtn.classList.contains("confirming")){
+    clearKeyBtn.classList.add("confirming");
+    clearKeyBtn.textContent="确认清除原 key？";
+    clearKeyTimer=setTimeout(resetClearKeyBtn,3500);
+    return;
+  }
+  state.settings.mwKey="";
+  mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
   save(); renderKeyState();
-  toast(state.settings.mwKey ? "key 已保存" : "key 已清除");
+  toast("key 已清除");
+});
+document.getElementById("saveKey").addEventListener("click",function(){
+  var val=mwKeyEl.value.trim();
+  if(!val){
+    toast(state.settings.mwKey ? "还没粘贴新 key，原 key 还在" : "先粘贴 key 再保存");
+    return;
+  }
+  state.settings.mwKey=val;
+  mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
+  save(); renderKeyState();
+  toast("key 已保存，已隐藏");
 });
 document.getElementById("exportBtn").addEventListener("click",function(){
   // Records only — never the MW key or GitHub token.
@@ -4894,13 +4974,35 @@ function renderGhState(msg,isErr,isOk){
   el.textContent=msg;
   el.className="sync-state"+(isErr?" err":(isOk?" ok":""));
 }
+var ghTokenEditing=false;
+function renderGhTokenState(){
+  var hasToken=!!ghConfig().token;
+  var showSaved=hasToken && !ghTokenEditing;
+  document.getElementById("ghTokenSaved").hidden=!showSaved;
+  document.getElementById("ghTokenEdit").hidden=showSaved;
+  document.getElementById("cancelGhTokenEdit").hidden=!(hasToken && ghTokenEditing);
+  var input=document.getElementById("ghToken");
+  if(showSaved) input.value=""; // saved token never sits in the page
+  input.placeholder=hasToken ? "粘贴新令牌" : "粘贴令牌，只存在这台手机里";
+}
 function renderGhForm(){
   var c=ghConfig();
   document.getElementById("ghRepo").value=c.repo;
-  document.getElementById("ghToken").value=c.token;
   document.getElementById("ghPath").value=c.path;
+  renderGhTokenState();
   renderGhState();
 }
+document.getElementById("editGhToken").addEventListener("click",function(){
+  ghTokenEditing=true;
+  document.getElementById("ghToken").value="";
+  renderGhTokenState();
+  // No autofocus: the user taps the input to paste.
+});
+document.getElementById("cancelGhTokenEdit").addEventListener("click",function(){
+  ghTokenEditing=false;
+  document.getElementById("ghToken").value="";
+  renderGhTokenState();
+});
 function b64encodeUtf8(str){
   var bytes=new TextEncoder().encode(str), bin="";
   for(var i=0;i<bytes.length;i+=0x8000){
@@ -5037,17 +5139,26 @@ function scheduleSync(){
 }
 document.getElementById("saveGh").addEventListener("click",function(){
   var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
-  var token=document.getElementById("ghToken").value.trim();
+  var typedToken=document.getElementById("ghToken").value.trim();
   var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
     renderGhState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。",true);
     return;
   }
+  if(ghTokenEditing && !typedToken){
+    renderGhState("还没粘贴新令牌，原令牌还在。不改令牌点「取消」，再点「保存并同步」。",true);
+    return;
+  }
+  // Saved token is not in the input any more: an untouched token
+  // field means "keep the saved one" (e.g. only repo/path changed).
+  var token=typedToken || ghConfig().token;
   if(!token){
     renderGhState("还没粘贴令牌。按下面「第一次用」的步骤生成一个，粘贴进来。",true);
     return;
   }
   state.settings.github={ repo:repo, path:path, token:token };
+  ghTokenEditing=false;
+  document.getElementById("ghToken").value="";
   saveLocal(); renderGhForm();
   ghSync(true);
 });
@@ -5067,6 +5178,8 @@ disconnectBtn.addEventListener("click",function(){
     return;
   }
   state.settings.github={ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" };
+  ghTokenEditing=false;
+  document.getElementById("ghToken").value="";
   saveLocal(); renderGhForm();
   disconnectBtn.classList.remove("confirming");
   disconnectBtn.textContent="断开同步";
@@ -5106,11 +5219,13 @@ function setupLinkBase(){
   return "https://alvas.github.io/word-review/";
 }
 document.getElementById("genSetupLink").addEventListener("click",function(){
-  // Use what's currently in the form (and save it), so the link always
-  // matches this device even if the user forgot to tap 保存 first.
-  var mwKey=mwKeyEl.value.trim();
+  // Use what's currently typed in the form (and save it), so the link
+  // always matches this device even if the user forgot to tap 保存
+  // first. Saved secrets are not in the inputs any more, so an empty
+  // input means "keep the saved one", never "clear it".
+  var mwKey=mwKeyEl.value.trim() || (state.settings.mwKey||"").trim();
   var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
-  var token=document.getElementById("ghToken").value.trim();
+  var token=document.getElementById("ghToken").value.trim() || ghConfig().token;
   var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
     renderSetupState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。",true);
@@ -5122,6 +5237,8 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   }
   state.settings.mwKey=mwKey;
   state.settings.github={ repo:repo, path:path, token:token };
+  mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
+  ghTokenEditing=false; document.getElementById("ghToken").value="";
   saveLocal(); renderKeyState(); renderGhForm();
   var payload={ v:1 };
   if(mwKey) payload.mwKey=mwKey;
@@ -5482,6 +5599,130 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(ghConfig().repo,"alvas/word-review-data","空仓库没回落到默认");
       eq(ghConfig().path,"records.json","空文件名没回落到默认");
     }finally{ state.settings.github=saved; }
+  }],
+  ["MW key 保存后不显示明文：掩码不可选中复制，点编辑粘贴新 key 更换",function(){
+    showPage("settings");
+    var savedKey=state.settings.mwKey, origSave=save;
+    save=function(){};
+    function cleanupSetup(){
+      document.getElementById("setupLinkBox").classList.remove("show");
+      document.getElementById("setupLinkText").value="";
+      renderSetupState("");
+    }
+    function maskUnselectable(card){
+      var cs=getComputedStyle(card.querySelector(".key-mask"));
+      return cs.userSelect==="none" || cs.webkitUserSelect==="none";
+    }
+    try{
+      state.settings.mwKey="mw-secret-old-123"; mwKeyEditing=false; renderKeyState();
+      var card=document.getElementById("mwKeySaved").closest(".setting-card");
+      assert(!document.getElementById("mwKeySaved").hidden,"保存后应显示掩码行");
+      assert(document.getElementById("mwKeyEdit").hidden,"保存后输入框应隐藏");
+      eq(mwKeyEl.value,"","保存的 key 不该留在输入框里");
+      eq(mwKeyEl.type,"password","key 输入框应掩码显示");
+      assert(card.textContent.indexOf("mw-secret-old-123")<0,"key 明文出现在界面上");
+      assert(maskUnselectable(card),"掩码应不可选中复制");
+      eq(document.getElementById("editKey").textContent.trim(),"编辑","没有编辑按钮");
+      document.getElementById("editKey").click();
+      assert(!document.getElementById("mwKeyEdit").hidden,"点编辑后输入框没出现");
+      eq(mwKeyEl.value,"","编辑时原 key 不该显示出来");
+      document.getElementById("saveKey").click(); // empty save must not clear
+      eq(state.settings.mwKey,"mw-secret-old-123","空保存把原 key 清掉了");
+      assert(mwKeyEditing,"空保存后应留在编辑状态");
+      document.getElementById("cancelKeyEdit").click();
+      assert(!mwKeyEditing && !document.getElementById("mwKeySaved").hidden,
+             "取消后没回到掩码");
+      document.getElementById("editKey").click();
+      mwKeyEl.value="mw-secret-new-456";
+      document.getElementById("saveKey").click();
+      eq(state.settings.mwKey,"mw-secret-new-456","新 key 没保存");
+      eq(mwKeyEl.value,"","保存后新 key 还留在输入框里");
+      assert(!document.getElementById("mwKeySaved").hidden,"保存后没回到掩码");
+      assert(card.textContent.indexOf("mw-secret-new-456")<0,"新 key 明文出现在界面上");
+      // Hidden (empty) input must not wipe the saved key via setup link.
+      document.getElementById("genSetupLink").click();
+      eq(state.settings.mwKey,"mw-secret-new-456","生成一键链接把已保存 key 清掉了");
+      assert(document.getElementById("setupLinkText").value.indexOf("#setup=")>0,
+             "一键链接没生成");
+      cleanupSetup();
+      document.getElementById("editKey").click();
+      document.getElementById("clearKey").click();
+      document.getElementById("clearKey").click();
+      eq(state.settings.mwKey,"","清除原 key 没生效");
+      assert(!document.getElementById("mwKeyEdit").hidden,"清除后应回到粘贴输入");
+      assert(document.getElementById("mwKeySaved").hidden,"清除后掩码行应隐藏");
+    }finally{
+      cleanupSetup();
+      state.settings.mwKey=savedKey; mwKeyEditing=false; mwKeyEl.value="";
+      resetClearKeyBtn(); renderKeyState(); save=origSave;
+    }
+  }],
+  ["GitHub 令牌保存后掩码不可复制：点编辑更换，保存后回到掩码",function(){
+    showPage("settings");
+    var savedGh=state.settings.github, origSync=ghSync, syncCalls=0;
+    ghSync=function(){ syncCalls++; return Promise.resolve(); };
+    function cleanupSetup(){
+      document.getElementById("setupLinkBox").classList.remove("show");
+      document.getElementById("setupLinkText").value="";
+      renderSetupState("");
+    }
+    try{
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"ghp-secret-old-123"};
+      ghTokenEditing=false; renderGhForm();
+      var input=document.getElementById("ghToken");
+      var card=document.getElementById("ghTokenSaved").closest(".setting-card");
+      assert(!document.getElementById("ghTokenSaved").hidden,"保存后应显示掩码行");
+      assert(document.getElementById("ghTokenEdit").hidden,"保存后输入框应隐藏");
+      eq(input.value,"","保存的令牌不该留在输入框里");
+      eq(input.type,"password","令牌输入框应掩码显示");
+      assert(card.textContent.indexOf("ghp-secret-old-123")<0,"令牌明文出现在界面上");
+      var cs=getComputedStyle(card.querySelector(".key-mask"));
+      assert(cs.userSelect==="none" || cs.webkitUserSelect==="none",
+             "掩码应不可选中复制");
+      eq(document.getElementById("editGhToken").textContent.trim(),"编辑","没有编辑按钮");
+      document.getElementById("editGhToken").click();
+      assert(!document.getElementById("ghTokenEdit").hidden,"点编辑后输入框没出现");
+      eq(input.value,"","编辑时原令牌不该显示出来");
+      assert(!document.getElementById("cancelGhTokenEdit").hidden,"编辑时应有取消");
+      document.getElementById("saveGh").click(); // empty edit must not clear/sync
+      eq(state.settings.github.token,"ghp-secret-old-123","空保存把原令牌清掉了");
+      assert(ghTokenEditing,"空保存后应留在编辑状态");
+      eq(syncCalls,0,"空保存不该触发同步");
+      document.getElementById("cancelGhTokenEdit").click();
+      assert(!ghTokenEditing && !document.getElementById("ghTokenSaved").hidden,
+             "取消后没回到掩码");
+      // Repo/path-only save keeps the saved (hidden) token.
+      document.getElementById("saveGh").click();
+      eq(state.settings.github.token,"ghp-secret-old-123","只改仓库保存把令牌清掉了");
+      eq(syncCalls,1,"保存并同步没触发同步");
+      assert(!document.getElementById("ghTokenSaved").hidden,"保存后没回到掩码");
+      document.getElementById("editGhToken").click();
+      input.value="ghp-secret-new-456";
+      document.getElementById("saveGh").click();
+      eq(state.settings.github.token,"ghp-secret-new-456","新令牌没保存");
+      eq(input.value,"","保存后新令牌还留在输入框里");
+      assert(!document.getElementById("ghTokenSaved").hidden,"保存后没回到掩码");
+      assert(card.textContent.indexOf("ghp-secret-new-456")<0,"新令牌明文出现在界面上");
+      eq(syncCalls,2,"换令牌保存没触发同步");
+      // Hidden (empty) input must not wipe the saved token via setup link.
+      document.getElementById("genSetupLink").click();
+      eq(state.settings.github.token,"ghp-secret-new-456",
+         "生成一键链接把已保存令牌清掉了");
+      cleanupSetup();
+      document.getElementById("disconnectGh").click();
+      document.getElementById("disconnectGh").click();
+      eq(state.settings.github.token,"","断开后令牌没清除");
+      assert(!document.getElementById("ghTokenEdit").hidden,"断开后应回到粘贴输入");
+      assert(document.getElementById("ghTokenSaved").hidden,"断开后掩码行应隐藏");
+    }finally{
+      cleanupSetup();
+      state.settings.github=savedGh; ghTokenEditing=false;
+      document.getElementById("ghToken").value=""; renderGhForm();
+      var d=document.getElementById("disconnectGh");
+      d.classList.remove("confirming"); d.textContent="断开同步";
+      ghSync=origSync;
+    }
   }],
   ["同步合并：删除墓碑生效，重查复活，新版本胜出",function(){
     var now=Date.now();
@@ -6438,6 +6679,8 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       ghRepo:document.getElementById("ghRepo").value,
       ghToken:document.getElementById("ghToken").value,
       ghPath:document.getElementById("ghPath").value,
+      mwKeyValue:mwKeyEl.value, mwKeyEditing:mwKeyEditing,
+      ghTokenEditing:ghTokenEditing,
       scrollTop:document.getElementById("scrollWrap").scrollTop,
       els:["result","dict","chainBar","photoPanel","voicePanel","recentBox",
            "recentList","reviewBody","histList","histAnalysis",
@@ -6471,8 +6714,12 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     qEl.value=s.q; updateDir(); qEl.blur();
     goBtn.disabled=s.goDisabled; goBtn.textContent=s.goText;
     document.getElementById("ghRepo").value=s.ghRepo;
-    document.getElementById("ghToken").value=s.ghToken;
     document.getElementById("ghPath").value=s.ghPath;
+    // Secret fields: back to exactly the mask/edit state (and any
+    // unsaved typed replacement) from before the tests ran.
+    mwKeyEditing=!!s.mwKeyEditing; renderKeyState(); mwKeyEl.value=s.mwKeyValue||"";
+    ghTokenEditing=!!s.ghTokenEditing; renderGhTokenState();
+    document.getElementById("ghToken").value=s.ghToken||"";
     wrap.scrollTop=s.scrollTop;
     wrap.style.scrollBehavior="";
     refreshBadge();
