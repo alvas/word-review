@@ -60,7 +60,7 @@
   button,input,textarea,select{font:inherit;color:inherit}
   button{cursor:pointer}
   .wrap{
-    flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain;scroll-behavior:smooth;
     width:100%;max-width:760px;margin:0 auto;align-self:center;
     /* Bottom padding is just breathing room at the end of the scroll:
@@ -439,6 +439,15 @@
     flex:1;border:0;background:transparent;border-radius:999px;min-height:42px;font-size:15.5px;font-weight:600;color:var(--muted);padding:0 2px;white-space:nowrap;
   }
   .mode-switch button.on{background:var(--accent);color:var(--accent-ink)}
+  /* Word card sits at the bottom of the screen (2026-12-15 request):
+     the review page fills the scroll area, the mode switch and the
+     slim progress line stay at the top, and margin-top:auto pushes
+     the card + grade/judge buttons down to thumb reach — no blank
+     strip underneath them. A card taller than the screen just
+     scrolls as before (auto margin collapses to 0). */
+  #page-review.on{display:flex;flex-direction:column;min-height:100%}
+  #reviewBody{flex:1;display:flex;flex-direction:column}
+  #reviewBody .card.flash{margin-top:auto}
   /* ---------- 每日训练 (daily session, like 速记训练) ----------
      One retrieval card at a time, with only a slim progress line
      above it: the old 今日复习 date/tip header card took ~300px and
@@ -500,6 +509,23 @@
   .flash .back-meanings{color:var(--muted);font-size:16px;font-weight:500;line-height:1.6;margin-top:10px}
   .flash .tap-hint{color:var(--muted);font-size:14px;margin-top:14px}
   .flash.revealed .tap-hint{display:none}
+  /* Swipe to judge, after reveal only: left = 不记得/忘了,
+     right = 记得. pan-y keeps vertical page scroll native while
+     horizontal drags come to us as pointermove. */
+  .flash{position:relative}
+  .flash.revealed{touch-action:pan-y;cursor:grab}
+  .flash.dragging{cursor:grabbing;transition:none;will-change:transform}
+  .flash.swipe-settle{transition:transform .22s ease,opacity .22s ease}
+  .swipe-stamp{
+    position:absolute;top:14px;padding:3px 12px;border:2.5px solid;
+    border-radius:10px;font-size:19px;font-weight:800;letter-spacing:.06em;
+    opacity:0;pointer-events:none;background:var(--card);
+  }
+  .swipe-stamp.yes{left:16px;color:var(--good);border-color:var(--good);transform:rotate(-8deg)}
+  .swipe-stamp.no{right:16px;color:var(--bad);border-color:var(--bad);transform:rotate(8deg)}
+  @media (prefers-reduced-motion:reduce){
+    .flash.swipe-settle{transition:none}
+  }
   .flash .speak-row{margin-top:10px}
   .flash .daily-top .side-label,.flash .flash-top .side-label{margin:0}
   .flash .daily-top .cat-tag{margin:0}
@@ -774,7 +800,7 @@
 
     <div class="card setting-card">
       <h3>记忆曲线复习节奏</h3>
-      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字判分），方向记入遗忘分析。基础阶梯：</p>
+      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字判分），方向记入遗忘分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -3359,6 +3385,83 @@ function startDaily(force){
   });
   renderDaily();
 }
+/* Swipe-to-judge on a revealed card (2026-12-15 request): drag left
+   = 不记得/忘了, drag right = 记得, same judgement as the buttons
+   below (buttons stay). The card follows the finger with a stamp
+   showing which way it will land; releasing past the threshold
+   flies it out and judges, releasing short snaps it back with no
+   judgement. Attached only after reveal, so a swipe can never
+   grade a card whose answer was not seen. touch-action:pan-y (CSS)
+   keeps vertical scrolling native — a mostly-vertical drag ends in
+   pointercancel and snaps back. */
+function attachCardSwipe(card,onLeft,onRight){
+  if(!card) return;
+  var yesStamp=card.querySelector(".swipe-stamp.yes"),
+      noStamp=card.querySelector(".swipe-stamp.no"),
+      startX=0,startY=0,dx=0,dy=0,
+      active=false,dragging=false,pointerId=null,committed=false;
+  function setStamps(){
+    var p=Math.min(1,Math.abs(dx)/72);
+    if(yesStamp) yesStamp.style.opacity=dx>0?p:0;
+    if(noStamp) noStamp.style.opacity=dx<0?p:0;
+  }
+  card.addEventListener("pointerdown",function(e){
+    if(committed||e.target.closest("button")) return;
+    if(e.pointerType==="mouse"&&e.button!==0) return;
+    active=true; dragging=false; pointerId=e.pointerId;
+    startX=e.clientX; startY=e.clientY; dx=0; dy=0;
+  });
+  card.addEventListener("pointermove",function(e){
+    if(!active||e.pointerId!==pointerId) return;
+    dx=e.clientX-startX; dy=e.clientY-startY;
+    if(!dragging){
+      if(Math.abs(dx)<8) return;
+      if(Math.abs(dy)>Math.abs(dx)*1.2){ active=false; return; }
+      dragging=true;
+      card.classList.remove("swipe-settle");
+      card.classList.add("dragging");
+      try{ card.setPointerCapture(pointerId); }catch(_){}
+    }
+    e.preventDefault();
+    var rot=Math.max(-9,Math.min(9,dx/16));
+    card.style.transform="translateX("+dx+"px) rotate("+rot+"deg)";
+    setStamps();
+  });
+  function end(e,cancelled){
+    if(!active||e.pointerId!==pointerId) return;
+    active=false;
+    if(!dragging) return;
+    dragging=false;
+    card.classList.remove("dragging");
+    card.classList.add("swipe-settle");
+    var threshold=Math.min(110,Math.max(64,card.offsetWidth*0.22));
+    if(!cancelled&&Math.abs(dx)>=threshold){
+      committed=true;
+      var dir=dx>0?1:-1;
+      var reduce=window.matchMedia&&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      card.style.transform="translateX("+
+        (dir*(card.offsetWidth+90))+"px) rotate("+(dir*10)+"deg)";
+      card.style.opacity="0";
+      card.style.pointerEvents="none";
+      // The fly-out takes ~180ms before the judgement lands; freeze
+      // the grade buttons meanwhile so a tap cannot judge this card
+      // and then the swipe judge the next, unseen one.
+      var scope=card.parentElement;
+      if(scope) scope.querySelectorAll("button").forEach(function(b){
+        b.disabled=true;
+      });
+      setTimeout(function(){ if(dir>0) onRight(); else onLeft(); },
+                 reduce?0:180);
+    }else{
+      card.style.transform=""; card.style.opacity="";
+      dx=0; setStamps();
+      setTimeout(function(){ card.classList.remove("swipe-settle"); },240);
+    }
+  }
+  card.addEventListener("pointerup",function(e){ end(e,false); });
+  card.addEventListener("pointercancel",function(e){ end(e,true); });
+}
 function renderDaily(){
   var body=document.getElementById("reviewBody");
   var s=dailySession;
@@ -3404,12 +3507,15 @@ function renderDaily(){
   function gradeBtn(g,label){
     var d=computeGrade(w,g,Date.now()).days;
     var moves=shouldMoveSchedule(w,g,Date.now(),!s.force);
-    return '<button class="g'+g+'" data-grade="'+g+'">'+label+'<small>'+
+    return '<button class="g'+g+'" data-grade="'+g+'">'+
+      (g===0?"← ":"")+label+(g===2?" →":"")+'<small>'+
       (g===0?"本轮再现":(!moves?"只记录":(d===1?"明天":d+" 天后")))+
       '</small></button>';
   }
   body.innerHTML=dailyProgHtml(s.counts,s.done,s.total)+
     '<div class="card flash daily-flash'+(isSentence?" sentence":"")+(s.revealed?" revealed":"")+'" id="dailyCard">'+
+      '<div class="swipe-stamp yes" aria-hidden="true">记得</div>'+
+      '<div class="swipe-stamp no" aria-hidden="true">忘了</div>'+
       '<div class="daily-top"><span class="cat-tag '+cat+'">'+CAT_LABEL[cat]+(isRetry?" · 本轮再确认":"")+'</span>'+
       '<span class="side-label">'+(isSentence
         ? '句子 · 先说出英文怎么说'
@@ -3427,8 +3533,8 @@ function renderDaily(){
     (s.revealed
       ? (isRetry
         ? '<div class="grade-row two show">'+
-            '<button class="g0" data-grade="0">还是忘了<small>明天再复习</small></button>'+
-            '<button class="g2" data-grade="2">想起来了<small>下次按计划</small></button></div>'
+            '<button class="g0" data-grade="0">← 还是忘了<small>明天再复习</small></button>'+
+            '<button class="g2" data-grade="2">想起来了 →<small>下次按计划</small></button></div>'
         : '<div class="grade-row show">'+gradeBtn(0,"忘了")+gradeBtn(1,"模糊")+
             gradeBtn(2,"记得")+gradeBtn(3,"很熟")+'</div>')
       : '');
@@ -3446,6 +3552,8 @@ function renderDaily(){
   body.querySelectorAll("[data-grade]").forEach(function(btn){
     btn.addEventListener("click",function(){ gradeDaily(parseInt(btn.dataset.grade,10)); });
   });
+  if(s.revealed) attachCardSwipe(document.getElementById("dailyCard"),
+    function(){ gradeDaily(0); }, function(){ gradeDaily(2); });
 }
 function gradeDaily(grade){
   var s=dailySession;
@@ -3568,6 +3676,8 @@ function renderFlash(){
     (session.dueCount?' · 到期 '+session.dueCount+' 条在前':' · 没到期也能练')+
     '</span><span>还剩 '+session.queue.length+' 条</span></div>'+
     '<div class="card flash'+(isSentence?" sentence":"")+(session.revealed?" revealed":"")+'" id="flashCard">'+
+      '<div class="swipe-stamp yes" aria-hidden="true">记得</div>'+
+      '<div class="swipe-stamp no" aria-hidden="true">不记得</div>'+
       '<div class="flash-top"><div class="side-label">'+(isSentence
         ? '句子 · 看中文，先在心里想英文怎么说'
         : dir==="en-zh" ? '英文 · 先在心里想中文意思'
@@ -3586,8 +3696,8 @@ function renderFlash(){
         : dir==="zh-en" ? '想好拼写点卡片对照' : '点卡片看答案')+'</div>'+
     '</div>'+
     '<div class="judge'+(session.revealed?" show":"")+'" id="judgeRow">'+
-      '<button class="no" id="judgeNo">不记得<small>明天再复习</small></button>'+
-      '<button class="yes" id="judgeYes">记得<small>'+
+      '<button class="no" id="judgeNo">← 不记得<small>明天再复习</small></button>'+
+      '<button class="yes" id="judgeYes">记得 →<small>'+
       (yesMoves?nextInterval+' 天后再复习':'只记录，不改计划')+
       '</small></button>'+
     '</div>';
@@ -3606,6 +3716,8 @@ function renderFlash(){
   if(session.revealed){
     document.getElementById("judgeYes").addEventListener("click",function(){ judgeFlash(true); });
     document.getElementById("judgeNo").addEventListener("click",function(){ judgeFlash(false); });
+    attachCardSwipe(document.getElementById("flashCard"),
+      function(){ judgeFlash(false); }, function(){ judgeFlash(true); });
   }
 }
 function judgeFlash(remembered){
@@ -5633,6 +5745,68 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(lastEv.picked,"zzzz","拼错的输入没记录");
       eq(lastEv.remembered,false,"拼错没记为忘了");
     }finally{ save=origSave; }
+  }],
+  ["看答案后左滑不记得右滑记得，滑不够弹回不判定，词卡靠屏幕底部",function(){
+    var now=Date.now();
+    state.words=[0,1,2].map(function(i){
+      return mkWord("sw"+i,"swipe"+i,"滑动"+i,{due:addDays(now,3),stage:2});
+    });
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    function wait(ms){ return new Promise(function(r){ setTimeout(r,ms); }); }
+    function swipe(el,dx){
+      var r=el.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+40;
+      function ev(type,cx){
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,clientX:cx,
+          clientY:y,pointerId:7,pointerType:"touch",isPrimary:true}));
+      }
+      ev("pointerdown",x); ev("pointermove",x+dx/2);
+      ev("pointermove",x+dx); ev("pointerup",x+dx);
+    }
+    showPage("review"); reviewMode="flash"; startFlash();
+    var tabs=document.querySelector("nav.tabs");
+    var card=document.getElementById("flashCard");
+    assert(card,"闪卡没出现");
+    // Card + buttons hug the bottom (thumb reach), no blank strip below.
+    assert(tabs.getBoundingClientRect().top-
+             card.getBoundingClientRect().bottom<=40,
+           "词卡没靠屏幕底部");
+    // A swipe before reveal must not judge an unseen answer.
+    var head=session.queue[0];
+    swipe(card,180);
+    return wait(280).then(function(){
+      eq(state.events.length,0,"没看答案滑动就判定了");
+      eq(session.queue[0],head,"没看答案滑动换了卡");
+      document.getElementById("flashCard").click();
+      assert(session.revealed,"点卡片没看答案");
+      var judge=document.getElementById("judgeRow");
+      assert(tabs.getBoundingClientRect().top-
+               judge.getBoundingClientRect().bottom<=40,
+             "评分按钮没靠屏幕底部");
+      // Short drag snaps back, no judgement.
+      swipe(document.getElementById("flashCard"),30);
+      return wait(280);
+    }).then(function(){
+      eq(state.events.length,0,"滑不够也判定了");
+      eq(session.queue[0],head,"滑不够换了卡");
+      // Right swipe = 记得.
+      swipe(document.getElementById("flashCard"),180);
+      return wait(320);
+    }).then(function(){
+      eq(state.events.length,1,"右滑没判定");
+      eq(state.events[0].remembered,true,"右滑不是记得");
+      eq(session.remembered,1,"右滑没记记得数");
+      document.getElementById("flashCard").click();
+      assert(session.revealed,"第二张没看答案");
+      // Left swipe = 不记得.
+      swipe(document.getElementById("flashCard"),-180);
+      return wait(320);
+    }).then(function(){
+      eq(state.events.length,2,"左滑没判定");
+      eq(state.events[1].remembered,false,"左滑不是不记得");
+      eq(session.forgot,1,"左滑没记不记得数");
+      save=origSave;
+    },function(e){ save=origSave; throw e; });
   }]
   ];
 
