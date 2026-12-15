@@ -778,8 +778,8 @@
   <section class="page" id="page-review">
     <div class="mode-switch">
       <button id="modeDaily" class="on">每日训练</button>
-      <button id="modeFlash">闪卡复习</button>
-      <button id="modeQuiz">考试模式</button>
+      <button id="modeFlash">闪卡</button>
+      <button id="modeQuiz">考试</button>
     </div>
     <div id="reviewBody"></div>
   </section>
@@ -3086,7 +3086,9 @@ function renderRecent(){
 }
 
 /* ================= review =================
-   Three modes, mirroring 速记训练: 每日训练 (default) / 闪卡复习 / 考试.
+   Three modes, mirroring 速记训练: 每日训练 (default) / 闪卡 / 考试.
+   Short labels only （闪卡 / 考试， no 闪卡复习 / 考试模式 long titles),
+   same as 速记训练, per 2026-12-15 request.
    每日训练 is the anti-forgetting-curve engine; flash and quiz are
    extra practice on top of the same schedule. */
 var reviewMode="daily";
@@ -3863,7 +3865,7 @@ function startQuiz(){
   });
   if(quizPool.length<4){
     body.innerHTML='<div class="card empty quiz-empty"><div class="big">还不够出题</div>'+
-      '<p>考试模式双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡复习里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
+      '<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
       '<button class="primary-btn" id="goLookup2">去查词</button></div>';
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
     return;
@@ -3902,7 +3904,7 @@ function renderQuiz(){
       esc(sessionTimeNote(quiz.startedAt,quiz.finishedAt))+'</p>'+
       '<div class="daily-done-btns">'+
       '<button class="primary-btn" id="quizAgain">再考一次</button>'+
-      '<button class="ghost-btn" id="quizToFlash">去闪卡复习</button></div></div>';
+      '<button class="ghost-btn" id="quizToFlash">去闪卡</button></div></div>';
     document.getElementById("quizAgain").addEventListener("click",startQuiz);
     document.getElementById("quizToFlash").addEventListener("click",function(){ setMode("flash"); });
     refreshBadge();
@@ -4424,7 +4426,7 @@ function renderMemoryAnalysis(){
   }
   html+="</div>";
   if(a.total && a.sessionList.length){
-    var modeLabelS={daily:"每日训练",flash:"闪卡复习",quiz:"考试"};
+    var modeLabelS={daily:"每日训练",flash:"闪卡",quiz:"考试"};
     var perPage=7, pages=Math.max(1,Math.ceil(a.sessionList.length/perPage));
     if(analysisSessionPage>=pages) analysisSessionPage=pages-1;
     if(analysisSessionPage<0) analysisSessionPage=0;
@@ -5394,6 +5396,11 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(document.getElementById("modeDaily"),"每日训练按钮不见了");
     assert(document.getElementById("modeFlash"),"闪卡按钮不见了");
     assert(document.getElementById("modeQuiz"),"考试按钮不见了");
+    // Short titles only, same as 速记训练 (2026-12-15): 闪卡 / 考试，
+    // never the long 闪卡复习 / 考试模式.
+    eq(document.getElementById("modeDaily").textContent.trim(),"每日训练","每日训练标题变了");
+    eq(document.getElementById("modeFlash").textContent.trim(),"闪卡","闪卡标题又变长了");
+    eq(document.getElementById("modeQuiz").textContent.trim(),"考试","考试标题又变长了");
     document.getElementById("modeDaily").click();
     eq(reviewMode,"daily","没切到每日训练");
     assert(document.getElementById("modeDaily").classList.contains("on"),
