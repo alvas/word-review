@@ -823,7 +823,7 @@
 
     <div class="card setting-card">
       <h3>记忆曲线复习节奏</h3>
-      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，会记一次遗忘（同日不重复计，点开记录查看不算）并拉回明天复习，数据进记忆分析。基础阶梯：</p>
+      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -2414,25 +2414,32 @@ function doTranslate(source){
    remembered (2026-12-15 request): log it as a forgetting event for
    the 遗忘分析， with the same context as a training judgement (gap
    since the last lookup/test, stage, direction, source), and pull
-   the word back to tomorrow like a 忘了 grade. Guards against
-   double-counting one episode: a second re-lookup the same day, or
-   re-checking after already grading 忘了 today, is still logged but
-   flagged attempt:"retry" and moves nothing; opening the record
-   from a list where the pair is already visible (source "view") is
-   logged the same way, not counted as forgetting. 查询链 back/forward
-   never reaches here, so browsing the chain logs nothing.
+   the word back to tomorrow like a 忘了 grade. Counting matches
+   速记训练 (unified 2026-12-15): EVERY manual re-lookup counts —
+   morning and again in the evening is two forgetting episodes, and
+   re-checking after grading 忘了 in training earlier today counts
+   too; the gap days recorded with each event let the analysis tell
+   same-day lapses from lapses after several days. The only guard
+   is a 10-minute cooldown since the last exposure (lookup, view or
+   test): resubmitting right after seeing the answer is a duplicate
+   submission, still logged but flagged attempt:"retry" and moving
+   nothing. Opening the record from a list where the pair is
+   already visible (source "view") is logged the same way, not
+   counted as forgetting. 查询链 back/forward never reaches here, so
+   browsing the chain logs nothing.
    lastLookupInfo tells renderResult which note to show. */
 var lastLookupInfo=null; // {relookup, counted, view}
-function forgotAlreadyToday(key,now){
-  var today=startOfDay(now);
-  return (state.events||[]).some(function(e){
-    return e && e.key===key && e.grade===0 && e.attempt!=="retry" &&
-           e.ts>=today && e.ts<today+86400000;
+var RELOOKUP_COOLDOWN_MS=10*60*1000;
+function lastExposureAt(w,key){
+  var t=Math.max(w.lastAt||0,w.lastReviewAt||0,w.lastTestAt||0);
+  (state.events||[]).forEach(function(e){
+    if(e && e.key===key && e.ts>t) t=e.ts;
   });
+  return t;
 }
-function recordLookup(input,translation,dir,meanings,kind,source){
+function recordLookup(input,translation,dir,meanings,kind,source,now){
   var key=input.trim().toLowerCase();
-  var now=Date.now();
+  now=now||Date.now();
   var existing=null;
   state.words.forEach(function(w){ if(w.input.trim().toLowerCase()===key) existing=w; });
   if(existing){
@@ -2445,7 +2452,8 @@ function recordLookup(input,translation,dir,meanings,kind,source){
     existing.dir=dir;
     // Log before count/lastAt move, so the event's lookupCount and
     // sinceLookupDays describe the state before this re-lookup.
-    var counted=source!=="view" && !forgotAlreadyToday(key,now);
+    var counted=source!=="view" &&
+      now-lastExposureAt(existing,key)>=RELOOKUP_COOLDOWN_MS;
     var meta={ mode:"relookup", category:"relookup",
                answerMode:"relookup", direction:dir,
                attempt:counted?"first":"retry", practice:!counted,
@@ -2572,7 +2580,7 @@ function renderResult(word){
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
     '<div class="meta"><span class="saved-note">已记入复习计划 · '+esc(dueLabel(word))+'（查过 '+word.count+' 次'+
       (r.relookup&&r.relookup.counted?' · 重查记为遗忘':
-       r.relookup&&r.relookup.relookup&&!r.relookup.view?' · 今天已记过遗忘':'')+
+       r.relookup&&r.relookup.relookup&&!r.relookup.view?' · 刚查过，不重复记':'')+
       '）</span>'+alts+'</div>'+
     groupsHtml+keyHtml+
     '<div class="tools">'+
@@ -4430,12 +4438,16 @@ function analyzeMemory(events,words,now){
   if(quizRate!=null&&recallRate!=null&&quizRate-recallRate>=0.15)
     recs.push("考试（选择题）分数高于主动回忆：选项在提示你。判断记没记住以每日训练翻卡前的回忆为准。");
   var legacyReviews=(words||[]).reduce(function(sum,w){return sum+(w.reviews||0);},0);
-  // 重查遗忘 breakdown: how long after the previous lookup/test the
-  // word had to be looked up again, and which direction failed
-  // （英→中 forgot the meaning, 中→英 forgot the spelling).
+  // 重查遗忘 breakdown: how long after the previous exposure (lookup
+  // or test, whichever was most recent) the word had to be looked up
+  // again, and which direction failed （英→中 forgot the meaning,
+  // 中→英 forgot the spelling). Every manual re-lookup counts, so a
+  // same-day second lapse lands in 当天 instead of being merged away.
   var relookupGap={}, relookupDir={enZh:0,zhEn:0};
   relookupFirst.forEach(function(ev){
-    var g=ev.sinceLookupDays!=null?ev.sinceLookupDays:ev.gapDays;
+    var g=ev.sinceLookupDays!=null && ev.gapDays!=null
+      ? Math.min(ev.sinceLookupDays,ev.gapDays)
+      : (ev.sinceLookupDays!=null?ev.sinceLookupDays:ev.gapDays);
     var label=gapLabelValue(g);
     if(label) relookupGap[label]=(relookupGap[label]||0)+1;
     if(ev.direction==="zh-en") relookupDir.zhEn++;
@@ -4497,7 +4509,7 @@ function renderMemoryAnalysis(){
   }else if(!a.first){
     html+='<p class="analysis-note">还没有训练判断'+
       (a.relookups?'；重查遗忘 '+a.relookups+' 次已记下来（见下面「重查遗忘」）'
-                  :'；同日重复/查看已记录，不算遗忘')+
+                  :'；10 分钟内重复/查看已记录，不算遗忘')+
       '。练几组之后，这里会看出间隔、方向、词长的规律。</p>';
   }else{
     html+='<p class="analysis-note">首次判断 '+a.first+' 次（记得 '+a.remembered+
@@ -4565,9 +4577,9 @@ function renderMemoryAnalysis(){
       return label+" "+a.relookupGap[label];
     }).join(" · ");
     html+='<div class="card analysis-card"><h3>重查遗忘</h3>'+
-      '<p class="analysis-note">查过的词又查一遍，记一次遗忘并拉回明天复习；'+
-      '同日再查、点开记录查看只记录，不重复计。共 '+a.relookups+' 次'+
-      (a.relookupRepeats?'（同日重复 '+a.relookupRepeats+' 次）':'')+
+      '<p class="analysis-note">查过的词又查一遍，每次手动重查都记一次遗忘并拉回明天复习；'+
+      '10 分钟内重复提交、点开记录查看只记录，不重复计。共 '+a.relookups+' 次'+
+      (a.relookupRepeats?'（10 分钟内重复 '+a.relookupRepeats+' 次）':'')+
       (a.relookupViews?'（查看 '+a.relookupViews+' 次）':'')+'。</p>'+
       (gapText?'<div class="event-row"><span class="when">间隔</span>'+
         '<span class="what">距上次查/测：'+esc(gapText)+'</span>'+
@@ -4625,8 +4637,9 @@ function renderMemoryAnalysis(){
           (ev.answerMode==="spelling"?"拼写":"")+
           (ev.attempt==="retry"
             ? (ev.mode==="relookup"
-               ? (ev.source==="view"?" · 查看":" · 同日重复") : " · 重试")
-            : ev.dayAttempt==="repeat"?" · 同日重测":"")+
+               ? (ev.source==="view"?" · 查看":" · 10 分钟内重复") : " · 重试")
+            : ev.dayAttempt==="repeat"
+              ? (ev.mode==="relookup"?" · 同日再查":" · 同日重测") : "")+
           (ev.gapDays!=null?" · 间隔 "+ev.gapDays+" 天":"")+'</span>'+
           '<span class="res '+cls+'">'+esc(ev.outcome||GRADE_LABEL[ev.grade]||"")+
           '</span></div>';
@@ -5905,15 +5918,15 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       histView="words";
     }
   }],
-  ["重查旧词记一次遗忘：拉回明天、同日不重复计、查看不算",function(){
-    var now=Date.now();
+  ["重查旧词每次手动都记遗忘：拉回明天、隔几小时再查照记、10 分钟内和查看不算",function(){
+    var now=Date.now(), H=3600000;
     state.words=[mkWord("m1","mole","土拨鼠",
                    {count:1,stage:3,due:addDays(now,10),ef:2.5,lapses:0,
                     createdAt:now-5*86400000,lastAt:now-5*86400000})];
     state.events=[]; state.eventsClearedAt=0; state.deleted={};
     var origSave=save; save=function(){};
     try{
-      var w=recordLookup("mole","土拨鼠","en-zh",[],"word","direct");
+      var w=recordLookup("mole","土拨鼠","en-zh",[],"word","direct",now);
       eq(w.count,2,"重查没加查过次数");
       eq(state.events.length,1,"重查没记遗忘事件");
       var ev=state.events[0];
@@ -5928,28 +5941,40 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(startOfDay(w.due),addDays(now,1),"重查遗忘没拉回明天复习");
       eq(w.lapses,1,"重查遗忘没记 lapse");
       assert(lastLookupInfo.counted,"结果提示没标已记遗忘");
-      // Same day again: still logged, but not a second lapse.
-      recordLookup("mole","土拨鼠","en-zh",[],"word","direct");
-      eq(state.events.length,2,"同日再查没记录");
-      eq(state.events[1].attempt,"retry","同日再查不该重复计数");
-      eq(w.lapses,1,"同日再查重复记了 lapse");
-      eq(w.count,3,"同日再查没加次数");
+      // Resubmitting within 10 minutes of seeing the answer is a
+      // duplicate submission: logged, but not a second lapse.
+      recordLookup("mole","土拨鼠","en-zh",[],"word","direct",now+60000);
+      eq(state.events.length,2,"10 分钟内再查没记录");
+      eq(state.events[1].attempt,"retry","10 分钟内再查不该重复计数");
+      eq(w.lapses,1,"10 分钟内再查重复记了 lapse");
+      eq(w.count,3,"10 分钟内再查没加次数");
+      assert(!lastLookupInfo.counted,"10 分钟内再查被标成已记遗忘");
+      // A few hours later the same day it is forgotten again: every
+      // manual re-lookup counts (速记版口径）, gap recorded as <1 day.
+      recordLookup("mole","土拨鼠","en-zh",[],"word","direct",now+2*H);
+      eq(state.events.length,3,"隔几小时再查没记录");
+      eq(state.events[2].attempt,"first","同日隔几小时再查应再记一次遗忘");
+      eq(w.lapses,2,"同日第二次重查没记 lapse");
+      assert(lastLookupInfo.counted,"同日第二次重查没标已记遗忘");
+      assert(state.events[2].sinceLookupDays<1,
+             "同日再查的间隔没记成当天");
       // Opening from a list where the pair is visible is a view.
       state.events=[]; w.stage=3; w.due=addDays(now,10);
-      recordLookup("mole","土拨鼠","en-zh",[],"word","view");
+      recordLookup("mole","土拨鼠","en-zh",[],"word","view",now+3*H);
       eq(state.events[0].attempt,"retry","点开查看不该算遗忘");
       eq(state.events[0].source,"view","查看来源没记");
       eq(w.stage,3,"点开查看动了阶段");
-      eq(w.lapses,1,"点开查看记了 lapse");
-      // Already graded 忘了 today: re-checking is the same episode.
-      state.events=[{id:"q1",ts:now,type:"grade",mode:"quiz",grade:0,
+      eq(w.lapses,2,"点开查看记了 lapse");
+      // Already graded 忘了 in training today, then manually
+      // re-checking an hour later still counts as its own episode.
+      state.events=[{id:"q1",ts:now+3*H,type:"grade",mode:"quiz",grade:0,
                      attempt:"first",key:"mole",input:"mole"}];
-      recordLookup("mole","土拨鼠","en-zh",[],"word","direct");
-      eq(state.events[1].attempt,"retry","今天已忘了又重查不该重复计数");
-      eq(w.lapses,1,"今天已忘了又重查重复记了 lapse");
+      recordLookup("mole","土拨鼠","en-zh",[],"word","direct",now+4*H);
+      eq(state.events[1].attempt,"first","训练已忘了又手动重查应再记一次遗忘");
+      eq(w.lapses,3,"训练已忘了又重查没记 lapse");
       // A brand-new word logs no forgetting event.
       var before=state.events.length;
-      recordLookup("husk","外壳","en-zh",[],"word","direct");
+      recordLookup("husk","外壳","en-zh",[],"word","direct",now+4*H);
       eq(state.events.length,before,"新词不该记遗忘事件");
       assert(!lastLookupInfo.relookup,"新词被标成重查");
       // Chinese-side re-lookup records the zh-en direction.
@@ -5957,10 +5982,11 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         {dir:"zh-en",en:"mole",zh:"土拨鼠",count:1,stage:2,
          due:addDays(now,7),ef:2.5,lapses:0,
          createdAt:now-3*86400000,lastAt:now-3*86400000}));
-      recordLookup("土拨鼠","mole","zh-en",[],"word","direct");
+      recordLookup("土拨鼠","mole","zh-en",[],"word","direct",now+4*H);
       var ev2=state.events[state.events.length-1];
       eq(ev2.mode,"relookup","中文重查没记遗忘事件");
       eq(ev2.direction,"zh-en","中文重查方向没记");
+      eq(ev2.attempt,"first","中文重查应计数");
     }finally{ save=origSave; }
   }],
   ["记忆分析：重查遗忘单独统计，不拉低记得率，进薄弱词",function(){
@@ -5976,34 +6002,48 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       return base;
     }
     var events=[ev({}),
+      // Counted re-lookup: last lookup 5 days ago but last test 3
+      // days ago — the gap bucket follows the most recent exposure.
       ev({mode:"relookup",grade:0,answerMode:"relookup",source:"direct",
-          sinceLookupDays:5,lookupCount:1,sessionId:""}),
+          sinceLookupDays:5,gapDays:3,lookupCount:1,sessionId:""}),
+      // Second manual re-lookup the same day counts again （速记版）.
+      ev({mode:"relookup",grade:0,answerMode:"relookup",source:"direct",
+          direction:"zh-en",dayAttempt:"repeat",
+          sinceLookupDays:0.08,gapDays:0.08,lookupCount:2,sessionId:""}),
       ev({mode:"relookup",grade:0,answerMode:"relookup",source:"direct",
           attempt:"retry",sinceLookupDays:0,sessionId:""}),
       ev({mode:"relookup",grade:0,answerMode:"relookup",source:"view",
           attempt:"retry",sinceLookupDays:0,sessionId:""})];
     var words=[mkWord("m1","mole","土拨鼠",
-                 {count:3,stage:0,due:addDays(now,1),ef:2.3,lapses:1})];
+                 {count:4,stage:0,due:addDays(now,1),ef:2.1,lapses:2})];
     var a=analyzeMemory(events,words,now);
-    eq(a.total,4,"总判断数不对");
+    eq(a.total,5,"总判断数不对");
     eq(a.first,1,"重查混进了首次判断");
     eq(a.rate,1,"重查拉低了记得率");
-    eq(a.relookups,1,"重查遗忘次数不对");
-    eq(a.relookupRepeats,1,"同日重复次数不对");
+    eq(a.relookups,2,"同日两次手动重查没都计数");
+    eq(a.relookupRepeats,1,"10 分钟内重复次数不对");
     eq(a.relookupViews,1,"查看次数不对");
-    eq(a.relookupGap["4–7 天"],1,"重查间隔分组不对");
+    eq(a.relookupGap["2–3 天"],1,"重查间隔没按最近一次查/测分组");
+    eq(a.relookupGap["当天"],1,"同日再查没进当天间隔组");
     eq(a.relookupDir.enZh,1,"重查方向分组不对");
+    eq(a.relookupDir.zhEn,1,"重查中→英方向分组不对");
     eq(a.sessionList.length,1,"重查混进了每次复习/考试记录");
-    eq(a.weak[0].relookups,1,"薄弱词没带重查遗忘次数");
-    assert(a.weak[0].forgot>=1,"重查遗忘没进薄弱词忘了次数");
+    eq(a.weak[0].relookups,2,"薄弱词没带两次重查遗忘次数");
+    assert(a.weak[0].forgot>=2,"重查遗忘没进薄弱词忘了次数");
     state.words=words; state.events=events; state.eventsClearedAt=0;
     try{
       showPage("history");
       document.getElementById("histAnalysisTab").click();
       var box=document.getElementById("histAnalysis");
       assert(box.textContent.indexOf("重查遗忘")>=0,"重查遗忘卡没出现");
+      assert(box.textContent.indexOf("每次手动重查都记")>=0,
+             "重查口径文案没更新");
       assert(box.textContent.indexOf("距上次查/测")>=0,"重查间隔没显示");
       assert(box.textContent.indexOf("重查 ·")>=0,"最近判断没标重查");
+      assert(box.textContent.indexOf("同日再查")>=0,
+             "同日第二次重查没标同日再查");
+      assert(box.textContent.indexOf("10 分钟内重复")>=0,
+             "10 分钟内重复没标出来");
     }finally{ histView="words"; }
   }],
   ["待复习红点只在复习 tab 上",function(){
