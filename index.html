@@ -447,11 +447,13 @@
      scrolls as before (auto margin collapses to 0). */
   #page-review.on{display:flex;flex-direction:column;min-height:100%}
   #reviewBody{flex:1;display:flex;flex-direction:column}
-  /* Exam too (2026-12-15 request): question card + options/spelling
-     input + 下一题 hug the bottom like the flash card; only the
-     progress line stays at the top. */
+  /* Exam and daily training too (2026-12-15 requests): question /
+     daily card + grade buttons / options / spelling input + 下一题
+     hug the bottom like the flash card; only the progress line
+     stays at the top. The .empty done-state cards （每日练完 / 闪卡
+     完成 / 考试完成） bottom-anchor the same way, buttons included. */
   #reviewBody .card.flash,#reviewBody .card.quiz-q,
-  #reviewBody .card.quiz-empty{margin-top:auto}
+  #reviewBody .card.empty{margin-top:auto}
   /* ---------- 每日训练 (daily session, like 速记训练) ----------
      One retrieval card at a time, with only a slim progress line
      above it: the old 今日复习 date/tip header card took ~300px and
@@ -567,12 +569,27 @@
   .spell-row input.right{border-color:var(--good);background:var(--good-soft);font-weight:700}
   .spell-row input.wrong{border-color:var(--bad);background:var(--bad-soft)}
   .spell-check{
-    width:64px;flex:none;border:0;border-radius:16px;background:var(--accent);
+    width:58px;flex:none;border:0;border-radius:16px;background:var(--accent);
     color:var(--accent-ink);font-size:24px;font-weight:800;
   }
   .spell-check:disabled{opacity:.45}
+  /* Voice input for the spelling answer (2026-12-15 request): a mic
+     button in the same bottom row, thumb-reachable like ✓. Tapping it
+     never activates the text input — speak, 确认结束, then ✓ grades. */
+  .spell-mic{
+    width:54px;flex:none;border:0;border-radius:16px;background:var(--accent-soft);
+    color:var(--accent);display:flex;align-items:center;justify-content:center;
+  }
+  .spell-mic svg{width:25px;height:25px}
+  .spell-mic:active{background:var(--accent);color:var(--accent-ink)}
+  .spell-mic.listening{background:var(--bad);color:#fff}
+  .spell-mic:disabled{opacity:.45}
+  /* The shared voice panel moves into this slot during an exam
+     question (see placeVoicePanel); empty, it takes no space. */
+  #spellVoiceSlot .voice-panel{margin:10px 0 0}
+  .spell-hint{color:var(--muted);font-size:13px;text-align:center;margin-top:7px}
   .spell-giveup{
-    display:block;margin:8px auto 0;background:none;border:0;color:var(--muted);
+    display:block;margin:2px auto 0;background:none;border:0;color:var(--muted);
     font-size:14.5px;min-height:40px;padding:6px 12px;
   }
   .score-line{text-align:center;color:var(--muted);font-size:14.5px;margin-top:10px}
@@ -806,7 +823,7 @@
 
     <div class="card setting-card">
       <h3>记忆曲线复习节奏</h3>
-      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字判分），方向记入遗忘分析。基础阶梯：</p>
+      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -1337,7 +1354,11 @@ var voicePanel=document.getElementById("voicePanel"),
 var recog=null, voiceActive=false, voiceLang="zh-CN",
     voiceFinal="", voiceInterim="", voiceAltList=[],
     voiceConfirming=false, voiceCancelled=false, voiceRestarts=0,
-    voiceFinalizeTimer=null, voiceSession=0;
+    voiceFinalizeTimer=null, voiceSession=0,
+    // Where the recognized text lands: "lookup" （查词输入框） or
+    // "spell" （考试拼写框， 2026-12-15 request). One engine, one
+    // panel — the panel node itself moves to the active spot.
+    voiceTarget="lookup";
 
 function cleanVoiceText(text,lang){
   var t=String(text||"").trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g,"");
@@ -1347,7 +1368,9 @@ function cleanVoiceText(text,lang){
   var sentenceLike=(t.match(/[一-鿿]/g)||[]).length>=5 ||
                    (t.match(/[A-Za-z]+/g)||[]).length>=3;
   t=t.replace(/[。．.，,、；;：:！!？?]+$/,"").trim();
-  if(endMark && sentenceLike) t+=endMark;
+  // Exam spelling never needs the ending mark (grading ignores
+  // punctuation anyway) — keep the filled answer clean.
+  if(endMark && sentenceLike && voiceTarget!=="spell") t+=endMark;
   if(lang==="zh-CN") t=t.replace(/\s+/g,"");
   else t=t.replace(/\s+/g," ");
   return t;
@@ -1359,8 +1382,26 @@ function voiceButtons(mode){ // "listening" | "done" | "error"
   voiceCloseBtn.hidden   = mode==="listening";
   voiceConfirmBtn.disabled=false;
   voiceConfirmBtn.textContent="确认结束";
-  micZhBtn.classList.toggle("listening", mode==="listening" && voiceLang==="zh-CN");
-  micEnBtn.classList.toggle("listening", mode==="listening" && voiceLang==="en-US");
+  micZhBtn.classList.toggle("listening",
+    mode==="listening" && voiceTarget==="lookup" && voiceLang==="zh-CN");
+  micEnBtn.classList.toggle("listening",
+    mode==="listening" && voiceTarget==="lookup" && voiceLang==="en-US");
+  var spellMic=document.getElementById("spellMic");
+  if(spellMic) spellMic.classList.toggle("listening",
+    mode==="listening" && voiceTarget==="spell");
+}
+/* The one voice panel lives in the lookup dock by default; for an
+   exam spelling question it moves into the slot under the spelling
+   row (thumb-reachable, next to the mic that opened it), and moves
+   back home when hidden — so 查词 voice is untouched. */
+function placeVoicePanel(){
+  if(voiceTarget==="spell"){
+    var slot=document.getElementById("spellVoiceSlot");
+    if(slot){ slot.appendChild(voicePanel); return; }
+  }
+  var dock=document.querySelector(".dock-inner");
+  var photo=document.getElementById("photoPanel");
+  if(dock && photo) dock.insertBefore(voicePanel,photo);
 }
 function showVoicePanel(stateClass,title,text,isPlaceholder,hint){
   voicePanel.className="voice-panel show"+(stateClass?" "+stateClass:"");
@@ -1373,6 +1414,10 @@ function hideVoicePanel(){
   voicePanel.classList.remove("show");
   micZhBtn.classList.remove("listening");
   micEnBtn.classList.remove("listening");
+  var spellMic=document.getElementById("spellMic");
+  if(spellMic) spellMic.classList.remove("listening");
+  // Back to the lookup dock, ready for 查词 voice next time.
+  if(voiceTarget==="spell"){ voiceTarget="lookup"; placeVoicePanel(); }
 }
 function renderVoiceLive(){
   var live=(voiceFinal+" "+voiceInterim).trim();
@@ -1392,14 +1437,19 @@ function voiceError(msg){
     "也可以点输入框，用键盘上的麦克风按钮语音输入。");
   voiceButtons("error");
 }
-function startVoice(lang){
+function startVoice(lang,target){
+  target=target||"lookup";
   if(voiceActive){
-    if(lang===voiceLang){ confirmVoice(); return; } // tap same mic again = 确认结束
+    // Tap the same mic again = 确认结束 (same language, same box).
+    if(lang===voiceLang && target===voiceTarget){ confirmVoice(); return; }
     cancelVoice(true);
   }
-  if(typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
+  if(target==="lookup" &&
+     typeof photoBusy!=="undefined" && !photoBusy) hidePhotoPanel(false);
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   voiceLang=lang;
+  voiceTarget=target;
+  placeVoicePanel();
   if(!SR){
     voiceError("这个浏览器不支持网页语音识别。");
     return;
@@ -1410,7 +1460,9 @@ function startVoice(lang){
   voiceConfirming=false; voiceCancelled=false; voiceRestarts=0;
   voiceAlts.innerHTML="";
   showVoicePanel("", lang==="zh-CN" ? "正在听…请说中文" : "正在听…请说英文",
-    "",true,"说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。");
+    "",true,target==="spell"
+      ? "说完后点「确认结束」，识别出的英文会填到拼写框，再点 ✓ 判对错。大小写和标点不用管。"
+      : "说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。");
   voiceButtons("listening");
   renderVoiceLive();
   recog=new SR();
@@ -1504,14 +1556,22 @@ function finalizeVoice(){
     voiceError("没有识别到内容，请靠近麦克风、说清楚一点再试。");
     return;
   }
-  qEl.value=text;
-  updateDir();
-  setStatus("");
+  // Fill the box this recording was for, without activating it:
+  // exam voice must not pop the keyboard up either.
+  var spellInput=voiceTarget==="spell"
+    ? document.getElementById("spellInput") : null;
+  if(voiceTarget==="spell" && !spellInput){
+    voiceError("这道题已经过去了，识别结果没有填入。");
+    return;
+  }
+  if(spellInput) spellInput.value=text;
+  else{ qEl.value=text; updateDir(); setStatus(""); }
   var alts=voiceAltList.filter(function(a){
     return a.toLowerCase()!==text.toLowerCase();
   }).slice(0,3);
-  showVoicePanel("done","已识别",text,false,
-    "确认无误后点「翻译」；不对可以直接改输入框，或重新录音。");
+  showVoicePanel("done","已识别",text,false,spellInput
+    ? "确认无误后点 ✓ 判对错；不对可以直接改拼写框，或重新录音。"
+    : "确认无误后点「翻译」；不对可以直接改输入框，或重新录音。");
   voiceAlts.innerHTML = alts.length
     ? "<span>也可能是：</span>"+alts.map(function(a){
         return '<button type="button" data-voice-alt="'+esc(a)+'">'+esc(a)+'</button>';
@@ -1519,8 +1579,8 @@ function finalizeVoice(){
     : "";
   voiceAlts.querySelectorAll("[data-voice-alt]").forEach(function(btn){
     btn.addEventListener("click",function(){
-      qEl.value=btn.dataset.voiceAlt;
-      updateDir();
+      if(spellInput) spellInput.value=btn.dataset.voiceAlt;
+      else{ qEl.value=btn.dataset.voiceAlt; updateDir(); }
       voiceText.textContent=btn.dataset.voiceAlt;
     });
   });
@@ -1539,11 +1599,18 @@ micZhBtn.addEventListener("click",function(){ startVoice("zh-CN"); });
 micEnBtn.addEventListener("click",function(){ startVoice("en-US"); });
 voiceConfirmBtn.addEventListener("click",confirmVoice);
 voiceCancelBtn.addEventListener("click",function(){ cancelVoice(false); });
-voiceAgainBtn.addEventListener("click",function(){ startVoice(voiceLang); });
+voiceAgainBtn.addEventListener("click",function(){
+  startVoice(voiceLang,voiceTarget);
+});
 voiceCloseBtn.addEventListener("click",hideVoicePanel);
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){
-    if(b.dataset.page!=="lookup" && voiceActive) cancelVoice(false);
+    // Leaving the page a recording belongs to ends it (lookup voice
+    // lives on 查词， exam voice on 复习）.
+    var home=voiceTarget==="spell" ? "review" : "lookup";
+    if(b.dataset.page!==home && voiceActive) cancelVoice(false);
+    else if(voiceTarget==="spell" && b.dataset.page!=="review" &&
+            voicePanel.classList.contains("show")) hideVoicePanel();
   });
 });
 
@@ -3029,6 +3096,12 @@ document.getElementById("modeDaily").addEventListener("click",function(){ setMod
 document.getElementById("modeFlash").addEventListener("click",function(){ setMode("flash"); });
 document.getElementById("modeQuiz").addEventListener("click",function(){ setMode("quiz"); });
 function setMode(m){
+  // An exam voice recording/panel belongs to its question: leaving
+  // the mode ends it and sends the panel back to the lookup dock
+  // before reviewBody is re-rendered underneath it.
+  if(typeof voiceTarget!=="undefined" && voiceTarget==="spell"){
+    if(voiceActive) cancelVoice(false); else hideVoicePanel();
+  }
   reviewMode=m;
   document.getElementById("modeDaily").classList.toggle("on",m==="daily");
   document.getElementById("modeFlash").classList.toggle("on",m==="flash");
@@ -3812,6 +3885,12 @@ function startQuiz(){
   renderQuiz();
 }
 function renderQuiz(){
+  // A new question starts clean: any exam voice recording/panel from
+  // the previous question ends and the panel goes back to the dock
+  // before reviewBody is re-rendered underneath it.
+  if(typeof voiceTarget!=="undefined" && voiceTarget==="spell"){
+    if(voiceActive) cancelVoice(false); else hideVoicePanel();
+  }
   var body=document.getElementById("reviewBody");
   if(quiz.idx>=quiz.ids.length){
     if(!quiz.finishedAt) quiz.finishedAt=Date.now();
@@ -3867,8 +3946,12 @@ function renderQuiz(){
           'spellcheck="false" enterkeyhint="done" aria-label="输入英文拼写" />'+
           '<button class="clear-btn" id="spellClear" type="button" '+
           'aria-label="清空输入">✕</button></div>'+
+          '<button class="spell-mic" id="spellMic" type="button" '+
+          'aria-label="语音输入英文拼写">'+ICONS.mic+'</button>'+
           '<button class="spell-check" id="spellCheck" aria-label="判对错">✓</button>'+
         '</div>'+
+        '<div id="spellVoiceSlot"></div>'+
+        '<div class="spell-hint">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>'+
         '<button class="spell-giveup" id="spellGiveup">想不起来，看答案</button>'
       : '<div class="options">'+options.map(function(o){
           return '<button class="option'+(isSentence?" sentence-opt":"")+'" data-opt="'+esc(o)+'">'+esc(o)+'</button>';
@@ -3887,6 +3970,11 @@ function renderQuiz(){
     document.getElementById("spellGiveup").addEventListener("click",function(){
       submitSpelling(true);
     });
+    // Voice answer: speak English, 确认结束 fills the box, ✓ grades.
+    // Tapping the mic never activates the text input.
+    document.getElementById("spellMic").addEventListener("click",function(){
+      if(!quiz.answered) startVoice("en-US","spell");
+    });
     input.addEventListener("keydown",function(e){
       if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){
         e.preventDefault();
@@ -3896,7 +3984,14 @@ function renderQuiz(){
     // ✕ clears in place without stealing/activating focus: if the
     // keyboard is up it stays up for retyping, if not it stays down.
     var spellClear=document.getElementById("spellClear");
-    function clearSpelling(){ if(!quiz.answered) input.value=""; }
+    function clearSpelling(){
+      if(quiz.answered) return;
+      // Clearing mid-recording ends it, so a late recognition
+      // result cannot refill the box the user just emptied.
+      if(voiceActive && voiceTarget==="spell") cancelVoice(false);
+      else if(voiceTarget==="spell") hideVoicePanel();
+      input.value="";
+    }
     spellClear.addEventListener("pointerdown",function(e){
       e.preventDefault(); clearSpelling();
     });
@@ -3905,21 +4000,71 @@ function renderQuiz(){
     // the keyboard by itself — tapping the box activates it.
   }
 }
+/* Lenient spelling grading (2026-12-15 request): case, punctuation
+   and symbols never decide right/wrong — they can be omitted or
+   written differently. Both sides fold to bare letters/digits:
+   full-width → half-width, accents stripped (café = cafe), every
+   space/hyphen/apostrophe/quote/period dropped (well-known =
+   well known = wellknown, dont = don't). Contractions and their
+   expanded forms are the same answer (don't = do not, can't =
+   cannot, I'm = I am), which also covers voice recognition writing
+   the other form than the stored answer. The letters themselves
+   still have to be the right letters in the right order. */
 function normalizeSpelling(t){
-  return String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  var s=String(t||"").normalize("NFKC").toLowerCase()
+    .replace(/[‘’`´]/g,"'")
+    .replace(/&/g," and ")
+    .replace(/æ/g,"ae").replace(/œ/g,"oe").replace(/ß/g,"ss")
+    .replace(/ø/g,"o").replace(/đ/g,"d").replace(/ł/g,"l")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+  var expanded={
+    "do not":"dont","does not":"doesnt","did not":"didnt",
+    "is not":"isnt","are not":"arent","was not":"wasnt",
+    "were not":"werent","have not":"havent","has not":"hasnt",
+    "had not":"hadnt","will not":"wont","would not":"wouldnt",
+    "can not":"cant","cannot":"cant","could not":"couldnt",
+    "should not":"shouldnt","must not":"mustnt",
+    "i am":"im","you are":"youre","we are":"were","they are":"theyre",
+    "he is":"hes","he has":"hes","she is":"shes","she has":"shes",
+    "it is":"its","it has":"its","that is":"thats","there is":"theres",
+    "there has":"theres","here is":"heres","what is":"whats",
+    "what has":"whats","who is":"whos","who has":"whos",
+    "where is":"wheres","when is":"whens","why is":"whys",
+    "how is":"hows","let us":"lets",
+    "i have":"ive","you have":"youve","we have":"weve",
+    "they have":"theyve","i will":"ill","you will":"youll",
+    "he will":"hell","she will":"shell","we will":"well",
+    "they will":"theyll","i would":"id","you would":"youd",
+    "he would":"hed","she would":"shed","we would":"wed",
+    "they would":"theyd","i had":"id","you had":"youd",
+    "he had":"hed","she had":"shed","we had":"wed","they had":"theyd"
+  };
+  s=s.replace(/\b(?:do not|does not|did not|is not|are not|was not|were not|have not|has not|had not|will not|would not|can not|cannot|could not|should not|must not|i am|you are|we are|they are|he is|he has|she is|she has|it is|it has|that is|there is|there has|here is|what is|what has|who is|who has|where is|when is|why is|how is|let us|i have|you have|we have|they have|i will|you will|he will|she will|we will|they will|i would|you would|he would|she would|we would|they would|i had|you had|he had|she had|we had|they had)\b/g,
+    function(m){ return expanded[m]||m; });
+  return s.replace(/[^a-z0-9]/g,"");
 }
 function submitSpelling(giveUp){
   if(quiz.answered) return;
+  // ✓ while still recording first finishes the recording (fills the
+  // box); tap ✓ again to grade — same as 翻译 during lookup voice.
+  if(!giveUp && voiceActive && voiceTarget==="spell"){
+    confirmVoice(); return;
+  }
   var input=document.getElementById("spellInput");
   var picked=giveUp ? "" : input.value.trim();
   // Empty ✓ does nothing — and never activates the input either.
-  if(!giveUp && !picked) return;
+  // Symbols-only counts as empty: there is no spelling to grade.
+  if(!giveUp && !normalizeSpelling(picked)) return;
+  if(voiceActive && voiceTarget==="spell") cancelVoice(false);
+  else if(voiceTarget==="spell") hideVoicePanel();
   var right=!giveUp &&
     normalizeSpelling(picked)===normalizeSpelling(quiz.current.answer);
   input.value=picked;
   input.disabled=true;
   input.classList.add(right?"right":"wrong");
   document.getElementById("spellCheck").disabled=true;
+  var spellMic=document.getElementById("spellMic");
+  if(spellMic) spellMic.disabled=true;
   var spellClear=document.getElementById("spellClear");
   if(spellClear) spellClear.hidden=true;
   var give=document.getElementById("spellGiveup");
@@ -5871,6 +6016,122 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       assert(!quiz.answered,"空输入点了 ✓ 就判了");
       assert(document.activeElement!==input,"空 ✓ 激活了输入框");
     }finally{ save=origSave; }
+  }],
+  ["考试拼写判分忽略大小写/标点/符号，语音输入填拼写框不激活",function(){
+    // Case, punctuation and symbols can differ or be omitted…
+    eq(normalizeSpelling("He doesn't want to go home anymore."),
+       normalizeSpelling("he doesnt want to go home anymore"),
+       "大小写/撇号/句号不该判错");
+    eq(normalizeSpelling("DON'T"),normalizeSpelling("do not"),
+       "缩写和展开形式应等价");
+    eq(normalizeSpelling("can't"),normalizeSpelling("cannot"),
+       "can't 和 cannot 应等价");
+    eq(normalizeSpelling("I'm ready!"),normalizeSpelling("i am ready"),
+       "I'm 和 I am 应等价");
+    eq(normalizeSpelling("well-known"),normalizeSpelling("well known"),
+       "连字符和空格应等价");
+    eq(normalizeSpelling("well-known"),normalizeSpelling("wellknown"),
+       "省略连字符应等价");
+    eq(normalizeSpelling("café"),normalizeSpelling("CAFE"),
+       "重音符号不该判错");
+    eq(normalizeSpelling("Ｈｅｌｌｏ，"),normalizeSpelling("hello"),
+       "全角字母不该判错");
+    eq(normalizeSpelling("!!!"),"","纯符号应算没写");
+    // …but the letters themselves still have to be right.
+    assert(normalizeSpelling("he doesn't want to go home")!==
+           normalizeSpelling("He doesn't want to go home anymore"),
+           "少了单词还判对");
+    var now=Date.now();
+    state.words=[0,1,2,3].map(function(i){
+      return mkWord("sv"+i,"quizword"+i,"考义"+i,{due:addDays(now,5),stage:2});
+    });
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    var origSR=window.SpeechRecognition,
+        origWSR=window.webkitSpeechRecognition;
+    try{
+      showPage("review"); reviewMode="quiz"; startQuiz();
+      var guard=0;
+      while(!quiz.current.spelling && guard++<10){
+        var opts=[].slice.call(
+          document.querySelectorAll("#reviewBody .option"));
+        opts.filter(function(b){
+          return b.dataset.opt===quiz.current.answer; })[0].click();
+        document.getElementById("quizNext").click();
+      }
+      assert(quiz.current.spelling,"没走到拼写题");
+      var input=document.getElementById("spellInput");
+      var mic=document.getElementById("spellMic");
+      assert(mic,"拼写题没有语音输入按钮");
+      assert(document.querySelector(".spell-hint").textContent
+               .indexOf("大小写和标点不用管")>=0,"没提示判分宽容规则");
+      // Fake recognizer: speaks the answer in caps with punctuation.
+      var transcript=quiz.current.answer.toUpperCase()+"!!!";
+      function FakeSR(){}
+      FakeSR.prototype.start=function(){
+        var res=[{transcript:transcript}]; res.isFinal=true;
+        this.onresult({resultIndex:0,results:[res]});
+      };
+      FakeSR.prototype.stop=function(){ if(this.onend) this.onend(); };
+      FakeSR.prototype.abort=function(){};
+      window.SpeechRecognition=FakeSR;
+      window.webkitSpeechRecognition=FakeSR;
+      mic.click();
+      assert(voiceActive && voiceTarget==="spell","点麦克风没开始考试语音");
+      assert(document.getElementById("spellVoiceSlot").contains(voicePanel),
+             "语音面板没出现在拼写框下面");
+      assert(mic.classList.contains("listening"),"麦克风没显示录音状态");
+      assert(document.activeElement!==input,"语音输入激活了拼写框");
+      // ✓ while recording finishes the recording first, no grading yet.
+      document.getElementById("spellCheck").click();
+      assert(!quiz.answered,"录音中点 ✓ 直接判分了");
+      eq(input.value,quiz.current.answer.toUpperCase(),
+         "语音结果没填到拼写框（或句末标点没去掉）");
+      assert(document.activeElement!==input,"语音填入激活了拼写框");
+      // Second ✓ grades: caps answer counts as correct.
+      var scoreBefore=quiz.score;
+      document.getElementById("spellCheck").click();
+      assert(quiz.answered,"填好后点 ✓ 没判分");
+      eq(quiz.score,scoreBefore+1,"大写语音答案被判错了");
+      assert(mic.disabled,"判分后麦克风还能点");
+      assert(document.querySelector(".dock-inner").contains(voicePanel),
+             "判分后语音面板没回查词区");
+    }finally{
+      save=origSave;
+      if(voiceActive) cancelVoice(false); else hideVoicePanel();
+      try{
+        if(origSR===undefined) delete window.SpeechRecognition;
+        else window.SpeechRecognition=origSR;
+        if(origWSR===undefined) delete window.webkitSpeechRecognition;
+        else window.webkitSpeechRecognition=origWSR;
+      }catch(e){}
+    }
+  }],
+  ["每日训练卡和评分按钮靠底部，练完状态卡也靠底部",function(){
+    var now=Date.now();
+    state.words=[mkWord("db1","husk","外壳",{stage:2,due:now-1000})];
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      reviewMode="daily"; showPage("review");
+      var tabs=document.querySelector("nav.tabs");
+      function gapToTabs(el){
+        return tabs.getBoundingClientRect().top-
+               el.getBoundingClientRect().bottom;
+      }
+      var card=document.getElementById("dailyCard");
+      assert(card,"每日训练卡没出现");
+      assert(gapToTabs(card)<=40,"每日训练卡没靠屏幕底部");
+      card.click(); // reveal: grade buttons appear under the card
+      var grades=document.querySelector("#reviewBody .grade-row");
+      assert(grades,"评分按钮没出现");
+      assert(gapToTabs(grades)<=40,"评分按钮没靠屏幕底部");
+      document.querySelector('[data-grade="2"]').click();
+      var done=document.querySelector("#reviewBody .card.empty");
+      assert(done,"练完状态卡没出现");
+      assert(gapToTabs(done)<=40,"练完状态卡没靠屏幕底部");
+      assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮");
+    }finally{ save=origSave; }
   }]
   ];
 
@@ -5889,6 +6150,12 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     else s.el.setAttribute("style",s.style);
   }
   function snapshot(){
+    // The voice panel may be sitting in an exam question's slot;
+    // send it home first so the reviewBody snapshot cannot contain
+    // a second copy of it (duplicate ids, dead buttons on restore).
+    if(voiceTarget==="spell"){
+      if(voiceActive) cancelVoice(false); else hideVoicePanel();
+    }
     var phon={};
     PHON_KEYS.forEach(function(k){
       phon[k]={has:Object.prototype.hasOwnProperty.call(phoneticCache,k),
@@ -5931,6 +6198,9 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     });
     var wrap=document.getElementById("scrollWrap");
     wrap.style.scrollBehavior="auto"; // no smooth-scroll fighting the restore
+    if(voiceTarget==="spell"){
+      if(voiceActive) cancelVoice(false); else hideVoicePanel();
+    }
     showPage(s.page);
     s.els.forEach(restoreEl);
     qEl.value=s.q; updateDir(); qEl.blur();
