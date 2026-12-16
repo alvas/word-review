@@ -2993,30 +2993,67 @@ function translateGoogleAlt(text,dir){
     return { text:out, alternatives:[], groups:[], translit:"" };
   });
 }
+/* Union of alternative translations from every source that offered
+   one, deduped case-insensitively, minus the headline itself and any
+   term already shown in the 多种译法 groups. 太极八卦 is why: Google's
+   alternative is "Tai Chi and Bagua" while MyMemory's exact-match
+   alternative is "Primal Chaos Eight Trigrams" — taking only whichever
+   single source answered made the other one vanish on re-lookup. */
+function mergeAlternatives(input,dir,primary,groups,lists){
+  var seen={}, out=[];
+  seen[String(primary||"").trim().toLowerCase()]=1;
+  (groups||[]).forEach(function(g){
+    (g.items||[]).forEach(function(it){
+      seen[String(it.term||"").trim().toLowerCase()]=1;
+    });
+  });
+  (lists||[]).forEach(function(list){
+    (list||[]).forEach(function(t){
+      t=String(t||"").trim();
+      var k=t.toLowerCase();
+      if(!t || t.length>60 || seen[k]) return;
+      if(!plausibleTranslation(input,t,dir)) return;
+      seen[k]=1; out.push(t);
+    });
+  });
+  return out.slice(0,6);
+}
+function withTimeout(p,ms,fallback){
+  return Promise.race([p,new Promise(function(resolve){
+    setTimeout(function(){ resolve(fallback); },ms);
+  })]);
+}
 /* Translation pipeline with sanity checks at every step:
-   1. Google gtx (dictionary groups + alternatives), validated.
+   1. Google gtx (dictionary groups + alternatives), validated, with
+      its alternatives enriched by MyMemory exact matches (fetched in
+      parallel; a slow MyMemory never holds the result up — see
+      mergeAlternatives for why both sources are asked every time).
    2. Google clients5 (different host) for the headline, enriched with
       exact-match alternatives from MyMemory when available.
    3. MyMemory exact matches only.
    If none produces a believable translation this rejects, and the caller
    must not record anything into the review plan. */
 function translateChecked(text,dir){
-  return translateGoogle(text,dir).catch(function(){
+  var mmP=translateMyMemory(text,dir).then(
+    function(r){ return r; }, function(){ return null; });
+  return translateGoogle(text,dir).then(function(g){
+    // Sentences keep only their whole translation, so no enrichment
+    // wait for them (mmP still serves as the fallback below).
+    var enrich=isSentenceInput(text,dir)
+      ? Promise.resolve(null) : withTimeout(mmP,3000,null);
+    return enrich.then(function(mm){
+      g.alternatives=mergeAlternatives(text,dir,g.text,g.groups,
+        [g.alternatives, mm ? [mm.text].concat(mm.alternatives||[]) : []]);
+      return g;
+    });
+  }).catch(function(){
     var altP=translateGoogleAlt(text,dir).then(
-      function(r){ return r; }, function(){ return null; });
-    var mmP=translateMyMemory(text,dir).then(
       function(r){ return r; }, function(){ return null; });
     return Promise.all([altP,mmP]).then(function(pair){
       var alt=pair[0], mm=pair[1];
       if(alt){
-        if(mm){
-          var seen={}; seen[alt.text.toLowerCase()]=1;
-          alt.alternatives=[mm.text].concat(mm.alternatives||[]).filter(function(t){
-            var k=t.toLowerCase();
-            if(seen[k]) return false;
-            seen[k]=1; return true;
-          }).slice(0,5);
-        }
+        if(mm) alt.alternatives=mergeAlternatives(text,dir,alt.text,alt.groups,
+          [[mm.text].concat(mm.alternatives||[])]);
         return alt;
       }
       if(mm) return mm;
@@ -3070,8 +3107,27 @@ function doTranslate(source){
       // alternative fragments would be noise, and there is no MW entry
       // for a sentence. Its 重点词 chips (renderResult) are the bridge
       // back to single-word lookup instead.
+      if(kind!=="sentence"){
+        /* Alternatives seen on an earlier lookup of this same word stay
+           offered: the services do not return the same set every time
+           （太极八卦 lost "Primal Chaos Eight Trigrams" this way), and
+           a 译法 the user already saw — or had chosen with 用这个 —
+           must not silently disappear on re-lookup. */
+        var prior=null, key=text.trim().toLowerCase();
+        state.words.forEach(function(w){
+          if(w.input.trim().toLowerCase()===key) prior=w;
+        });
+        if(prior) res.alternatives=mergeAlternatives(text,dir,res.text,
+          res.groups,[res.alternatives,prior.alternatives||[],
+                      prior.translation?[prior.translation]:[],
+                      prior.meanings||[]]);
+      }
       var meanings= kind==="sentence" ? [] : flatMeanings(res);
       var word=recordLookup(text,res.text,dir,meanings,kind,source);
+      if(kind!=="sentence"){
+        word.alternatives=(res.alternatives||[]).slice();
+        save();
+      }
       lastResult={ wordId:word.id, input:text, translation:res.text, mainText:res.text,
                    dir:dir, kind:kind, relookup:lastLookupInfo,
                    alternatives: kind==="sentence" ? [] : (res.alternatives||[]),
@@ -3407,6 +3463,14 @@ function renderResult(word){
         save();
       }
       r.alternatives=r.alternatives.filter(function(a){return a!==t;});
+      if(w){
+        w.alternatives=r.alternatives.slice();
+        if(w.meanings && w.meanings.length)
+          w.meanings=[t].concat(w.meanings.filter(function(m){
+            return m.toLowerCase()!==t.toLowerCase();
+          }));
+        save();
+      }
       renderResult(w||word);
       // The dictionary card (MW 例句/近反义词) must follow the chosen
       // English word, not stay on the first translation.
@@ -6244,6 +6308,35 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     return translateMyMemory("蛀牙","zh-en").then(function(r){
       fetchJSON=orig; eq(r.text,"tooth decay","没选精确匹配");
     },function(e){ fetchJSON=orig; throw e; });
+  }],
+  ["备选译法两源合并：太极八卦的 Primal Chaos Eight Trigrams 不因谷歌通了就消失",function(){
+    var orig=fetchJSON;
+    fetchJSON=function(url){
+      if(url.indexOf("mymemory")>=0) return Promise.resolve({
+        responseData:{translatedText:"Tai Chi Bagua"},
+        matches:[{segment:"太极八卦",translation:"Tai Chi Bagua",quality:90,match:1},
+                 {segment:"太极八卦",translation:"Primal Chaos Eight Trigrams",quality:80,match:1}] });
+      return Promise.resolve([
+        [["Tai Chi Bagua","太极八卦"]],null,null,null,null,
+        [["太极八卦",null,[["Tai Chi and Bagua"]]]]]);
+    };
+    return translateChecked("太极八卦","zh-en").then(function(r){
+      fetchJSON=orig;
+      eq(r.text,"Tai Chi Bagua","主译文不对");
+      assert(r.alternatives.indexOf("Tai Chi and Bagua")>=0,
+             "谷歌的备选丢了："+JSON.stringify(r.alternatives));
+      assert(r.alternatives.indexOf("Primal Chaos Eight Trigrams")>=0,
+             "MyMemory 的备选没合并进来："+JSON.stringify(r.alternatives));
+    },function(e){ fetchJSON=orig; throw e; });
+  }],
+  ["备选译法保留旧的：重查时上次见过的译法不被新结果覆盖掉",function(){
+    var merged=mergeAlternatives("太极八卦","zh-en","Tai Chi Bagua",
+      [{pos:"noun",items:[{term:"Eight Trigrams Diagram",reverse:[]}]}],
+      [["Tai Chi and Bagua"],
+       ["Primal Chaos Eight Trigrams","tai chi bagua","Eight Trigrams Diagram"]]);
+    eq(JSON.stringify(merged),
+       JSON.stringify(["Tai Chi and Bagua","Primal Chaos Eight Trigrams"]),
+       "旧备选没保留或主译文/多种译法重复进了备选");
   }],
   ["单词/句子判定（蛀牙是词，我想去学校是句子）",function(){
     assert(!isSentenceInput("蛀牙"),"蛀牙被当句子");
