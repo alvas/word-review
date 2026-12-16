@@ -267,9 +267,11 @@
     display:flex;align-items:flex-start;gap:9px;
   }
   .result .to .to-text{min-width:0;word-break:break-word}
-  /* Only the small pencil button beside the big translation is
-     tappable — the word itself is plain text, so reading / scrolling
-     over the card can never trigger it by accident. Tapping the
+  /* A single-word big translation is plain text (only the pencil
+     beside it is tappable), so reading / scrolling over the card can
+     never trigger it by accident; a multi-word English translation
+     splits into per-word buttons (.result-word) at the user's
+     request. Tapping the
      pencil drops the translation into the lookup box at the bottom,
      focused and ready to edit, so a translation that isn't quite
      the word wanted can be tweaked and re-queried without retyping
@@ -316,6 +318,31 @@
   .meaning-row .pick{color:var(--accent);font-weight:800;font-size:14px;white-space:nowrap}
   .result .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
   .chip{background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;padding:7px 13px;font-size:15px;min-height:36px}
+  /* Multi-word English in the result card （大号译词 / 备选译法 / 多种译法 /
+     英文原词） is split word by word: each word is its own button, tap =
+     look that single word up （查询链）. Dotted underline is the only mark,
+     so the phrase still reads as one phrase. Single words stay plain
+     text (no accidental taps while scrolling). Adopting a whole phrase
+     as the reviewed translation moves to the small 用这个 pill beside
+     the split words, since the words themselves now look up. */
+  .result-word{
+    background:none;border:0;appearance:none;-webkit-appearance:none;
+    padding:3px 1px;margin:-3px -1px;border-radius:8px;
+    font:inherit;line-height:inherit;color:inherit;text-align:left;
+    text-decoration:underline dotted;
+    text-decoration-color:color-mix(in srgb,var(--accent) 55%,transparent);
+    text-underline-offset:.14em;text-decoration-thickness:.06em;
+  }
+  .result-word:active{background:var(--accent-soft);color:var(--accent)}
+  .alt-phrase{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 7px;max-width:100%;border-radius:20px;padding:8px 13px}
+  .alt-phrase .result-word{padding:5px 2px;margin:-5px -2px}
+  .alt-phrase .result-word:active{background:var(--card)}
+  .alt-use,.meaning-use{
+    flex:none;border:1px solid var(--line);background:var(--card);color:var(--accent);
+    border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;min-height:28px;
+  }
+  .alt-use:active,.meaning-use:active{background:var(--accent);color:var(--accent-ink)}
+  .meaning-row.multi{cursor:default}
   .saved-note{font-size:13px;color:var(--good);background:var(--good-soft);border-radius:999px;padding:7px 13px;font-weight:600}
   .result .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .tool-btn{
@@ -1181,6 +1208,8 @@ var I18N_EN={
   "英文的多种译法":"English translations",
   "中文的多种译法":"Chinese translations",
   "<div class=\"meanings-hint\">点任意一个，就把复习时记的意思换成它</div>":"<div class=\"meanings-hint\">Tap one to make it the meaning you review.</div>",
+  "<div class=\"meanings-hint\">点英文单词单独查它；点「用这个」把复习时记的意思换成这一条</div>":"<div class=\"meanings-hint\">Tap an English word to look it up on its own; tap \"Use this\" to review this translation.</div>",
+  "用这个":"Use this",
   "<span class=\"pick\">复习记这个</span>":"<span class=\"pick\">Reviewing this one</span>",
   "<div class=\"key-words\"><h4>这句里的重点词</h4>":"<div class=\"key-words\"><h4>Key words in this sentence</h4>",
   "<div class=\"key-words-hint\">点一个词，单独查它，也会记入复习</div>":"<div class=\"key-words-hint\">Tap a word to look it up on its own; it will also be added to review.</div>",
@@ -3165,10 +3194,38 @@ function sentenceKeyWords(english){
   return out.slice(0,8);
 }
 
+/* Split a multi-word English phrase in the result card into per-word
+   buttons (tap = look that word up on its own, via lookupFromDict /
+   查询链）: 太极八卦 → "Tai Chi Bagua" and its alternative "Primal
+   Chaos Eight Trigrams" can each be drilled into word by word
+   (Bagua / Primal / Trigrams…) instead of retyping. Display case is
+   kept as the lookup text. Single words and anything containing
+   Chinese render as plain text, unchanged. */
+function isMultiWordEnglish(text){
+  return !/[一-鿿]/.test(String(text||"")) &&
+    (String(text||"").match(/[A-Za-z]+(?:[-'][A-Za-z]+)*/g)||[]).length>=2;
+}
+function linkifyResultEnglish(text){
+  if(!isMultiWordEnglish(text)) return esc(text);
+  return String(text).split(/([A-Za-z]+(?:[-'][A-Za-z]+)*)/g)
+    .map(function(part,i){
+      if(i%2===0) return esc(part); // spaces / punctuation between words
+      return '<button type="button" class="result-word" data-result-word="'+
+        esc(part)+tr('" aria-label="查词 ')+esc(part)+'">'+esc(part)+'</button>';
+    }).join("");
+}
+
 function renderResult(word){
   var box=document.getElementById("result");
   var r=lastResult;
   var alts=r.alternatives.map(function(a){
+    /* A multi-word English alternative splits into tappable words;
+       adopting the whole phrase moves to the 用这个 pill. */
+    if(r.dir==="zh-en" && isMultiWordEnglish(a)){
+      return '<span class="chip alt-phrase">'+linkifyResultEnglish(a)+
+        '<button type="button" class="alt-use" data-alt="'+esc(a)+'">'+
+        tr("用这个")+'</button></span>';
+    }
     return '<button class="chip" data-alt="'+esc(a)+'">'+esc(a)+'</button>';
   }).join("");
   var groupsHtml="";
@@ -3177,7 +3234,9 @@ function renderResult(word){
     r.groups.forEach(function(g){ totalTerms+=g.items.length; });
     if(totalTerms>1 || r.groups.length>1){
       groupsHtml='<div class="meanings"><h4>'+(r.dir==="zh-en"?tr("英文的多种译法"):tr("中文的多种译法"))+'</h4>'+
-        tr('<div class="meanings-hint">点任意一个，就把复习时记的意思换成它</div>')+
+        (r.dir==="zh-en"
+          ? tr('<div class="meanings-hint">点英文单词单独查它；点「用这个」把复习时记的意思换成这一条</div>')
+          : tr('<div class="meanings-hint">点任意一个，就把复习时记的意思换成它</div>'))+
         r.groups.map(function(g){
           // English UI: the English part of speech alone (no Chinese gloss).
           var posZh=uiLang==="en" ? "" : (POS_ZH[g.pos.toLowerCase()]||"");
@@ -3185,12 +3244,24 @@ function renderResult(word){
           return (g.pos?'<div class="pos-label">'+label+'</div>':'')+
             g.items.map(function(it){
               var selected=it.term===r.translation;
+              var rev=it.reverse.length?'<span class="rev">'+it.reverse.map(function(x){
+                  return '<i>'+esc(x)+'</i>';
+                }).join("")+'</span>':'';
+              /* Multi-word English term: words look up individually,
+                 用这个 adopts the whole term (row itself is no longer
+                 one big button, so no nested buttons). */
+              if(r.dir==="zh-en" && isMultiWordEnglish(it.term)){
+                return '<div class="meaning-row multi'+(selected?" selected":"")+'">'+
+                  '<span class="term">'+linkifyResultEnglish(it.term)+'</span>'+
+                  (selected?tr('<span class="pick">复习记这个</span>')
+                           :'<button type="button" class="meaning-use" data-alt="'+
+                             esc(it.term)+'">'+tr("用这个")+'</button>')+
+                  rev+'</div>';
+              }
               return '<button class="meaning-row'+(selected?" selected":"")+'" data-alt="'+esc(it.term)+'">'+
                 '<span class="term">'+esc(it.term)+'</span>'+
                 (selected?tr('<span class="pick">复习记这个</span>'):'')+
-                (it.reverse.length?'<span class="rev">'+it.reverse.map(function(x){
-                  return '<i>'+esc(x)+'</i>';
-                }).join("")+'</span>':'')+
+                rev+
               '</button>';
             }).join("");
         }).join("")+'</div>';
@@ -3227,17 +3298,24 @@ function renderResult(word){
       esc(english)+'">'+ICONS.speaker+'</button>'
     : "";
   var enLineAbove=(showPhon && r.dir==="en-zh")
-    ? '<div class="en-line above"><span class="en-word">'+esc(r.input)+'</span>'+
+    ? '<div class="en-line above"><span class="en-word">'+linkifyResultEnglish(r.input)+'</span>'+
       phonSpan+enSpeak+'</div>'
     : "";
   var enLineBelow=(showPhon && r.dir==="zh-en")
     ? '<div class="en-line below">'+phonSpan+enSpeak+'</div>'
     : "";
+  /* The English side of a phrase result splits into tappable words:
+     the big translation （中→英） or the English input line above the
+     Chinese （英→中， incl. phrases too long for the 音标 line).
+     Sentences keep their 重点词 chips instead. */
+  var fromHtml='<div class="from'+(isSentence?" sentence":"")+'">'+
+    (!isSentence && r.dir==="en-zh" ? linkifyResultEnglish(r.input) : esc(r.input))+'</div>';
+  var toHtml=!isSentence && r.dir==="zh-en"
+    ? linkifyResultEnglish(r.translation) : esc(r.translation);
   box.innerHTML =
-    (enLineAbove ||
-     '<div class="from'+(isSentence?" sentence":"")+'">'+esc(r.input)+'</div>')+
+    (enLineAbove || fromHtml)+
     '<div class="to'+(isSentence?" sentence":"")+'">'+
-      '<span class="to-text">'+esc(r.translation)+'</span>'+
+      '<span class="to-text">'+toHtml+'</span>'+
       '<button type="button" class="edit-translation-btn" id="editTranslation"'+
         tr(' aria-label="编辑重查：把「')+esc(r.translation)+tr('」放入查词框" title="编辑重查">')+
         ICONS.edit+
@@ -3289,6 +3367,13 @@ function renderResult(word){
   box.querySelectorAll("[data-key-word]").forEach(function(chip){
     chip.addEventListener("click",function(){
       lookupFromDict(chip.dataset.keyWord);
+    });
+  });
+  /* Split words of a multi-word English phrase: tap = look that one
+     word up (records it + 查询链， same as a definition word). */
+  box.querySelectorAll("[data-result-word]").forEach(function(btn){
+    btn.addEventListener("click",function(){
+      lookupFromDict(btn.dataset.resultWord);
     });
   });
   document.getElementById("copyResult").addEventListener("click",function(){
@@ -6235,6 +6320,35 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(line.textContent.indexOf("husk")>=0,"英文词没显示");
     assert(line.textContent.indexOf("/hʌsk/")>=0,"音标没显示在词旁");
     eq(document.querySelector("#result .to-text").textContent,"外壳","中文译词不对");
+  }],
+  ["多词英文结果逐词可点：大号译词/备选译法/多种译法分词点查，用这个仍换译法",function(){
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"太极八卦",translation:"Tai Chi Bagua",
+                mainText:"Tai Chi Bagua",dir:"zh-en",kind:"word",
+                alternatives:["Primal Chaos Eight Trigrams"],
+                groups:[{pos:"noun",items:[
+                  {term:"Tai Chi Bagua",reverse:["太极八卦"]},
+                  {term:"Eight Trigrams Diagram",reverse:[]}]}],
+                translit:""};
+    phoneticCache["tai chi bagua"]=""; // no network fetch during the test
+    renderResult(mkWord("test-result","太极八卦","Tai Chi Bagua"));
+    var box=document.getElementById("result");
+    eq(box.querySelector(".to-text").textContent,"Tai Chi Bagua","分词后大号译词文本变了");
+    ["Tai","Chi","Bagua","Primal","Chaos","Eight","Trigrams","Diagram"].forEach(function(w){
+      assert(box.querySelector('[data-result-word="'+w+'"]'),w+" 不可点查");
+    });
+    var orig=doTranslate,calls=0;
+    doTranslate=function(){ calls++; };
+    try{
+      box.querySelector('[data-result-word="Trigrams"]').click();
+    }finally{ doTranslate=orig; }
+    eq(qEl.value,"Trigrams","点单个词没把它放入查词框");
+    eq(calls,1,"点单个词没触发查询");
+    eq(lastResult.translation,"Tai Chi Bagua","点单个词不该换掉当前译法");
+    box.querySelector('.alt-use[data-alt="Primal Chaos Eight Trigrams"]').click();
+    eq(lastResult.translation,"Primal Chaos Eight Trigrams","用这个没换成备选译法");
+    eq(box.querySelector(".to-text").textContent,"Primal Chaos Eight Trigrams",
+       "换译法后大号译词没更新");
   }],
   ["拍照面板只有 ✕ 关闭，没有多余的取消按钮",function(){
     renderPhotoChooser();
