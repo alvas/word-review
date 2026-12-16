@@ -765,6 +765,18 @@
   nav.tabs .badge.show{display:flex}
   .page{display:none}
   .page.on{display:block}
+  /* Interface-language switch （设置）: same segmented style as 记录. */
+  .lang-switch{margin-bottom:0}
+  /* English labels run longer than Chinese: widen the fixed-size
+     Translate button (so "Translating…" never squeezes the input),
+     the analysis bar labels, and let stat captions wrap; squeeze
+     the dock tool row so Chinese/Photo still fit one line. */
+  html[lang="en"] .go-btn{width:108px}
+  html[lang="en"] .bar-row{grid-template-columns:112px 1fr 74px}
+  html[lang="en"] .stat span{white-space:normal}
+  html[lang="en"] .dock-tools{gap:5px}
+  html[lang="en"] .mic-btn,html[lang="en"] .photo-btn{padding:0 8px}
+  html[lang="en"] .dir-pill{padding:0 9px;font-size:13px}
   @media (min-width:640px){
     .wrap{padding-top:calc(28px + env(safe-area-inset-top,0px))}
     .flash .front{font-size:48px}
@@ -783,7 +795,7 @@
     <div class="card dict" id="dict"></div>
 
     <div class="recent" id="recentBox" style="display:none">
-      <h2>最近查过</h2>
+      <h2 data-i18n>最近查过</h2>
       <div class="recent-list" id="recentList"></div>
     </div>
   </section>
@@ -791,9 +803,9 @@
   <!-- ============ 复习 ============ -->
   <section class="page" id="page-review">
     <div class="mode-switch">
-      <button id="modeDaily" class="on">每日训练</button>
-      <button id="modeFlash">闪卡</button>
-      <button id="modeQuiz">考试</button>
+      <button id="modeDaily" class="on" data-i18n>每日训练</button>
+      <button id="modeFlash" data-i18n>闪卡</button>
+      <button id="modeQuiz" data-i18n>考试</button>
     </div>
     <div id="reviewBody"></div>
   </section>
@@ -801,22 +813,22 @@
   <!-- ============ 记录 ============ -->
   <section class="page" id="page-history">
     <div class="stats">
-      <div class="stat"><b id="statTotal">0</b><span>词 / 句子</span></div>
-      <div class="stat"><b id="statDue">0</b><span>今天待复习</span></div>
-      <div class="stat"><b id="statMastered">0</b><span>已巩固（30天+）</span></div>
+      <div class="stat"><b id="statTotal">0</b><span data-i18n>词 / 句子</span></div>
+      <div class="stat"><b id="statDue">0</b><span data-i18n>今天待复习</span></div>
+      <div class="stat"><b id="statMastered">0</b><span data-i18n>已巩固（30天+）</span></div>
     </div>
     <div class="hist-switch">
-      <button id="histWordsTab" class="on">词表</button>
-      <button id="histAnalysisTab">记忆分析</button>
+      <button id="histWordsTab" class="on" data-i18n>词表</button>
+      <button id="histAnalysisTab" data-i18n>记忆分析</button>
     </div>
     <div id="histAnalysis" hidden></div>
     <div id="histWordsBox">
       <div class="search-row">
-        <input id="histSearch" type="search" placeholder="搜索英文或中文…" autocomplete="off" />
-        <select id="histSort" aria-label="排序">
-          <option value="recent">最近查的</option>
-          <option value="due">复习时间</option>
-          <option value="count">查得最多</option>
+        <input id="histSearch" type="search" placeholder="搜索英文或中文…" data-i18n-attr="placeholder" autocomplete="off" />
+        <select id="histSort" aria-label="排序" data-i18n-attr="aria-label">
+          <option value="recent" data-i18n>最近查的</option>
+          <option value="due" data-i18n>复习时间</option>
+          <option value="count" data-i18n>查得最多</option>
         </select>
       </div>
       <div id="histList"></div>
@@ -826,115 +838,124 @@
   <!-- ============ 设置 ============ -->
   <section class="page" id="page-settings">
     <div class="card setting-card">
-      <h3>Merriam-Webster 释义</h3>
-      <p>填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。</p>
+      <h3 data-i18n>界面语言</h3>
+      <p data-i18n>选择界面显示中文还是英文，设置会保存在这台设备上，下次打开自动恢复。</p>
+      <div class="hist-switch lang-switch" role="group" aria-label="界面语言 / Interface language">
+        <button id="langZh" class="on" aria-pressed="true">中文</button>
+        <button id="langEn" aria-pressed="false">English</button>
+      </div>
+    </div>
+
+    <div class="card setting-card">
+      <h3 data-i18n>Merriam-Webster 释义</h3>
+      <p data-i18n>填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。</p>
       <!-- Saved key is never shown: fixed dots + 编辑. The input only
            appears with no key yet, or after tapping 编辑 to paste a
            new one (type=password, so even that is masked). -->
       <div class="key-row" id="mwKeySaved" hidden>
-        <span class="key-mask" role="img" aria-label="已保存的 API key，已隐藏">••••••••••••</span>
-        <button class="ghost-btn" id="editKey">编辑</button>
+        <span class="key-mask" role="img" aria-label="已保存的 API key，已隐藏" data-i18n-attr="aria-label">••••••••••••</span>
+        <button class="ghost-btn" id="editKey" data-i18n>编辑</button>
       </div>
       <div class="key-row" id="mwKeyEdit">
-        <input id="mwKey" type="password" placeholder="粘贴 MW API key" autocomplete="off" autocapitalize="off" spellcheck="false" />
-        <button class="primary-btn" id="saveKey">保存</button>
+        <input id="mwKey" type="password" placeholder="粘贴 MW API key" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <button class="primary-btn" id="saveKey" data-i18n>保存</button>
       </div>
       <div class="btn-row key-edit-actions" id="mwKeyEditActions" hidden>
-        <button class="ghost-btn" id="cancelKeyEdit">取消</button>
-        <button class="danger-btn" id="clearKey">清除原 key</button>
+        <button class="ghost-btn" id="cancelKeyEdit" data-i18n>取消</button>
+        <button class="danger-btn" id="clearKey" data-i18n>清除原 key</button>
       </div>
       <p id="keyState" style="margin:12px 0 0"></p>
     </div>
 
     <div class="card setting-card">
-      <h3>记忆曲线复习节奏</h3>
-      <p>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
+      <h3 data-i18n>记忆曲线复习节奏</h3>
+      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
     <div class="card setting-card">
-      <h3>GitHub 同步（换手机不丢记录）</h3>
-      <p>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
+      <h3 data-i18n>GitHub 同步（换手机不丢记录）</h3>
+      <p data-i18n>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
       <div class="field">
-        <label for="ghRepo">私有仓库（用户名/仓库名）</label>
+        <label for="ghRepo" data-i18n>私有仓库（用户名/仓库名）</label>
         <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
       </div>
       <div class="field">
-        <label>GitHub 访问令牌（token）</label>
+        <label data-i18n>GitHub 访问令牌（token）</label>
         <!-- Same as the MW key: saved token shows only fixed,
              unselectable dots + 编辑; the input (empty, masked)
              appears only with no token yet or while editing. -->
         <div class="key-row" id="ghTokenSaved" hidden>
-          <span class="key-mask" role="img" aria-label="已保存的 GitHub 令牌，已隐藏">••••••••••••</span>
-          <button class="ghost-btn" id="editGhToken">编辑</button>
+          <span class="key-mask" role="img" aria-label="已保存的 GitHub 令牌，已隐藏" data-i18n-attr="aria-label">••••••••••••</span>
+          <button class="ghost-btn" id="editGhToken" data-i18n>编辑</button>
         </div>
         <div class="key-row" id="ghTokenEdit">
-          <input id="ghToken" type="password" aria-label="GitHub 访问令牌" placeholder="粘贴令牌，只存在这台手机里" autocomplete="off" autocapitalize="off" spellcheck="false" />
-          <button class="ghost-btn" id="cancelGhTokenEdit" hidden>取消</button>
+          <input id="ghToken" type="password" aria-label="GitHub 访问令牌" placeholder="粘贴令牌，只存在这台手机里" data-i18n-attr="placeholder aria-label" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <button class="ghost-btn" id="cancelGhTokenEdit" data-i18n hidden>取消</button>
         </div>
       </div>
       <div class="field">
-        <label for="ghPath">记录文件名</label>
+        <label for="ghPath" data-i18n>记录文件名</label>
         <input id="ghPath" type="text" value="records.json" placeholder="records.json" autocomplete="off" autocapitalize="off" spellcheck="false" />
       </div>
       <div class="btn-row">
-        <button class="primary-btn" id="saveGh">保存并同步</button>
-        <button class="ghost-btn" id="syncNow">立即同步</button>
-        <button class="danger-btn" id="disconnectGh">断开同步</button>
+        <button class="primary-btn" id="saveGh" data-i18n>保存并同步</button>
+        <button class="ghost-btn" id="syncNow" data-i18n>立即同步</button>
+        <button class="danger-btn" id="disconnectGh" data-i18n>断开同步</button>
       </div>
       <p class="sync-state" id="ghState"></p>
       <details>
-        <summary>第一次用？仓库和令牌这样准备（只需一次）</summary>
+        <summary data-i18n>第一次用？仓库和令牌这样准备（只需一次）</summary>
         <ol>
-          <li>仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。</li>
-          <li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
-          <li>回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
-          <li>令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。</li>
+          <li data-i18n>仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。</li>
+          <li data-i18n>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
+          <li data-i18n>回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
+          <li data-i18n>令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。</li>
         </ol>
       </details>
     </div>
 
     <div class="card setting-card">
-      <h3>一键设置链接（换浏览器不用再粘贴）</h3>
-      <p>把已保存的 key、仓库和令牌打包成专属链接存到备忘录；换设备打开即自动填好并同步记录。链接在本机生成、密钥在 # 后不发给服务器，但<strong>链接本身等于钥匙，只存自己手里，不要外发</strong>。换令牌后重新生成。</p>
+      <h3 data-i18n>一键设置链接（换浏览器不用再粘贴）</h3>
+      <p data-i18n>把已保存的 key、仓库和令牌打包成专属链接存到备忘录；换设备打开即自动填好并同步记录。链接在本机生成、密钥在 # 后不发给服务器，但<strong>链接本身等于钥匙，只存自己手里，不要外发</strong>。换令牌后重新生成。</p>
       <div class="btn-row">
-        <button class="primary-btn" id="genSetupLink">生成一键设置链接</button>
+        <button class="primary-btn" id="genSetupLink" data-i18n>生成一键设置链接</button>
       </div>
       <div class="setup-link-box" id="setupLinkBox">
-        <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接"></textarea>
+        <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接" data-i18n-attr="aria-label"></textarea>
         <div class="btn-row">
-          <button class="ghost-btn" id="copySetupLink">复制链接</button>
+          <button class="ghost-btn" id="copySetupLink" data-i18n>复制链接</button>
         </div>
       </div>
       <p class="sync-state" id="setupState"></p>
     </div>
 
     <div class="card setting-card">
-      <h3>备份与恢复</h3>
-      <p>手动导出备份（记录和记忆分析数据，不含 key/令牌）；导入会合并到现有记录。</p>
+      <h3 data-i18n>备份与恢复</h3>
+      <p data-i18n>手动导出备份（记录和记忆分析数据，不含 key/令牌）；导入会合并到现有记录。</p>
       <div class="btn-row">
-        <button class="ghost-btn" id="exportBtn">导出全部记录</button>
-        <button class="ghost-btn" id="importBtn">导入备份</button>
+        <button class="ghost-btn" id="exportBtn" data-i18n>导出全部记录</button>
+        <button class="ghost-btn" id="importBtn" data-i18n>导入备份</button>
         <input type="file" id="importFile" accept="application/json,.json" style="display:none" />
       </div>
     </div>
 
     <div class="card setting-card">
-      <h3>主屏幕快捷方式与中文输入</h3>
-      <p>本页故意用 Safari 打开（能看到地址栏）：iOS 全屏模式下拼音不显示候选词。若图标打开是全屏且无候选词，长按删掉旧图标，在 Safari 打开本页 → 分享 → 添加到主屏幕（不要打开「作为网页 App 打开」）；新图标里打开一键设置链接即可恢复设置和记录。</p>
+      <h3 data-i18n>主屏幕快捷方式与中文输入</h3>
+      <p data-i18n>本页故意用 Safari 打开（能看到地址栏）：iOS 全屏模式下拼音不显示候选词。若图标打开是全屏且无候选词，长按删掉旧图标，在 Safari 打开本页 → 分享 → 添加到主屏幕（不要打开「作为网页 App 打开」）；新图标里打开一键设置链接即可恢复设置和记录。</p>
     </div>
 
     <div class="card setting-card">
-      <h3>清空记录</h3>
-      <p>删掉全部记录、复习计划和记忆分析数据，无法恢复。单个词在「记录」里删。</p>
-      <button class="danger-btn" id="clearAll">清空全部记录</button>
+      <h3 data-i18n>清空记录</h3>
+      <p data-i18n>删掉全部记录、复习计划和记忆分析数据，无法恢复。单个词在「记录」里删。</p>
+      <button class="danger-btn" id="clearAll" data-i18n>清空全部记录</button>
     </div>
 
     <div class="card setting-card">
-      <h3>回归测试</h3>
-      <p>修过的 bug 都写成了 test，防止复发。本机运行，不联网、不改记录。</p>
+      <h3 data-i18n>回归测试</h3>
+      <p data-i18n>修过的 bug 都写成了 test，防止复发。本机运行，不联网、不改记录。</p>
       <div class="btn-row">
-        <button class="primary-btn" id="runTestsBtn">运行回归测试</button>
+        <button class="primary-btn" id="runTestsBtn" data-i18n>运行回归测试</button>
       </div>
       <p class="sync-state" id="testSummary"></p>
       <ul class="test-list" id="testList" hidden></ul>
@@ -952,27 +973,27 @@
       <div class="voice-hint" id="voiceHint"></div>
       <div class="voice-alts" id="voiceAlts"></div>
       <div class="voice-actions">
-        <button class="voice-confirm" id="voiceConfirm">确认结束</button>
-        <button class="voice-cancel" id="voiceCancel">取消</button>
-        <button class="voice-again" id="voiceAgain" hidden>重新录音</button>
-        <button class="voice-close" id="voiceClose" hidden>关闭</button>
+        <button class="voice-confirm" id="voiceConfirm" data-i18n>确认结束</button>
+        <button class="voice-cancel" id="voiceCancel" data-i18n>取消</button>
+        <button class="voice-again" id="voiceAgain" data-i18n hidden>重新录音</button>
+        <button class="voice-close" id="voiceClose" data-i18n hidden>关闭</button>
       </div>
     </div>
     <div class="photo-panel" id="photoPanel" aria-live="polite"></div>
     <div class="dock-tools">
       <span class="dir-pill" id="dirPill">英 → 中</span>
       <span class="spacer"></span>
-      <button class="icon-btn" id="speakInput" aria-label="朗读输入" hidden></button>
-      <button class="mic-btn" id="micZh" aria-label="语音输入中文"><span class="mic-ico"></span>中文</button>
-      <button class="mic-btn" id="micEn" aria-label="语音输入英文"><span class="mic-ico"></span>EN</button>
-      <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词"><span class="photo-ico"></span>拍照</button>
+      <button class="icon-btn" id="speakInput" aria-label="朗读输入" data-i18n-attr="aria-label" hidden></button>
+      <button class="mic-btn" id="micZh" aria-label="语音输入中文" data-i18n-attr="aria-label"><span class="mic-ico"></span><span id="micZhLabel">中文</span></button>
+      <button class="mic-btn" id="micEn" aria-label="语音输入英文" data-i18n-attr="aria-label"><span class="mic-ico"></span>EN</button>
+      <button class="photo-btn" id="photoBtn" aria-label="拍照或选照片查词" data-i18n-attr="aria-label"><span class="photo-ico"></span><span id="photoLabel">拍照</span></button>
     </div>
     <div class="input-row">
       <div class="input-zone">
-        <textarea id="q" rows="1" placeholder="输入单词或一句话…" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></textarea>
-        <button class="clear-btn" id="clearBtn" aria-label="清空输入和结果">✕</button>
+        <textarea id="q" rows="1" placeholder="输入单词或一句话…" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></textarea>
+        <button class="clear-btn" id="clearBtn" aria-label="清空输入和结果" data-i18n-attr="aria-label">✕</button>
       </div>
-      <button class="go-btn" id="goBtn">翻译</button>
+      <button class="go-btn" id="goBtn" data-i18n>翻译</button>
     </div>
     <div class="status" id="status"></div>
     <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden />
@@ -1040,14 +1061,624 @@ var ICONS = {
   gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></svg>',
   edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.83 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
 };
+/* ================= interface language （中文 / English) =================
+   设置 → 界面语言 switches the whole interface between Chinese (the
+   default) and English, and the choice is remembered on this device
+   (its own localStorage key, separate from the records, so clearing
+   records or restoring a setup link never resets it; each app keeps
+   its own). Every UI string is written in Chinese in the code and
+   passed through tr(), which returns the English text from I18N_EN
+   when English is selected. Static HTML carries data-i18n (innerHTML)
+   / data-i18n-attr (placeholder, aria-label) markers: the Chinese
+   original is captured once at startup and used as the dictionary
+   key, so switching back restores it exactly. Internal labels that
+   double as data keys (analysis dimensions, grade outcomes stored in
+   events, category tags) stay Chinese in the data and are translated
+   only where they are displayed — records, sync payloads and the
+   forgetting analysis are unaffected by the interface language.
+   The words/sentences being learned stay bilingual as before. */
+var LANG_KEY="cha-ci-fu-xi-lang";
+var uiLang="zh";
+try{ if(localStorage.getItem(LANG_KEY)==="en") uiLang="en"; }catch(e){}
+var I18N_EN={
+  "查词":"Lookup",
+  "复习":"Review",
+  "记录":"Records",
+  "设置":"Settings",
+  "查词复习":"Word Review",
+  "翻译":"Translate",
+  "翻译中…":"Translating…",
+  "中文":"Chinese",
+  "拍照":"Photo",
+  "中 → 英":"ZH → EN",
+  "英 → 中":"EN → ZH",
+  " · 句子":" · sentence",
+  "输入单词或一句话…":"Word or sentence…",
+  "清空输入和结果":"Clear input and result",
+  "朗读输入":"Read input aloud",
+  "语音输入中文":"Voice input in Chinese",
+  "语音输入英文":"Voice input in English",
+  "拍照或选照片查词":"Look up from a photo",
+  "最近查过":"Recently looked up",
+  "句":"sent",
+  "<i class=\"kind-tag\">句</i>":"<i class=\"kind-tag\">sent</i>",
+  "已逾期 ":"Overdue by ",
+  " 天，今天复习":"d — review today",
+  "今天复习":"Review today",
+  "明天复习":"Review tomorrow",
+  " 天后复习":"d until review",
+  "<span class=\"chain-label\">查询链 ":"<span class=\"chain-label\">Lookup chain ",
+  " aria-label=\"回到上一个词":" aria-label=\"Back to previous word",
+  "\">‹ 上一个</button>":"\">‹ Previous</button>",
+  " aria-label=\"去下一个词":" aria-label=\"Go to next word",
+  "\">下一个 ›</button>":"\">Next ›</button>",
+  "<div class=\"chain-trail\" aria-label=\"查询链的词，点一个直接跳过去\">":"<div class=\"chain-trail\" aria-label=\"Words in this lookup chain; tap one to jump to it\">",
+  "确认结束":"Done",
+  "取消":"Cancel",
+  "重新录音":"Record again",
+  "关闭":"Close",
+  "请说中文…":"Please speak Chinese…",
+  "语音输入没成功":"Voice input didn't work",
+  "也可以点输入框，用键盘上的麦克风按钮语音输入。":"You can also tap the input box and use the keyboard's microphone button.",
+  "这个浏览器不支持网页语音识别。":"This browser doesn't support web speech recognition.",
+  "正在听…请说中文":"Listening… speak Chinese",
+  "正在听…请说英文":"Listening… speak English",
+  "说完后点「确认结束」，识别出的英文会填到拼写框，再点 ✓ 判对错。大小写和标点不用管。":"When you finish, tap \"Done\": the recognized English goes into the spelling box, then tap ✓ to grade it. Case and punctuation don't matter.",
+  "说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。":"When you finish, tap \"Done\": the recognized text goes into the input box, then tap \"Translate\". Words and sentences both work.",
+  "麦克风权限被拒绝了。请在浏览器地址栏或系统设置里允许这个网站使用麦克风，再试一次。":"Microphone permission was denied. Allow this site to use the microphone in the browser address bar or system settings, then try again.",
+  "没有找到可用的麦克风。":"No usable microphone found.",
+  "语音识别需要联网，网络好像不通，请检查后再试。":"Speech recognition needs a network connection, which seems to be down. Check it and try again.",
+  "这个浏览器不支持所选语言的语音识别。":"This browser doesn't support speech recognition for the selected language.",
+  "麦克风没能打开，请再点一次试试。":"The microphone couldn't start. Tap again to retry.",
+  "识别中…":"Recognizing…",
+  "正在识别…":"Recognizing…",
+  "没有识别到内容，请靠近麦克风、说清楚一点再试。":"Nothing was recognized. Move closer to the microphone, speak clearly, and try again.",
+  "这道题已经过去了，识别结果没有填入。":"That question is already over, so the recognized text wasn't filled in.",
+  "已识别":"Recognized",
+  "确认无误后点 ✓ 判对错；不对可以直接改拼写框，或重新录音。":"If it looks right, tap ✓ to grade it; if not, edit the spelling box directly or record again.",
+  "确认无误后点「翻译」；不对可以直接改输入框，或重新录音。":"If it looks right, tap \"Translate\"; if not, edit the input box directly or record again.",
+  "<span>也可能是：</span>":"<span>Could also be:</span>",
+  "<button class=\"photo-close\" id=\"photoClose\" aria-label=\"关闭\">✕</button></div>":"<button class=\"photo-close\" id=\"photoClose\" aria-label=\"Close\">✕</button></div>",
+  "拍照查词":"Look up from a photo",
+  "<div class=\"photo-hint\">拍下或选一张有英文的照片，识别出的单词会列出来，":"<div class=\"photo-hint\">Take or pick a photo with English text; the recognized words will be listed — ",
+  "点你要查的那个就行。简单词会自动过滤，列表不会很长。":"tap the one you want to look up. Simple words are filtered out, so the list stays short. ",
+  "照片只在这台设备上识别，不会上传。</div>":"The photo is recognized on this device only and is never uploaded.</div>",
+  "拍照</button>":"Photo</button>",
+  "从相册选</button>":"Choose from album</button>",
+  "正在识别照片":"Recognizing photo",
+  "\" alt=\"你选的照片\" />":"\" alt=\"The photo you picked\" />",
+  "<div class=\"photo-actions\"><button id=\"photoOcrCancel\">取消识别</button></div>":"<div class=\"photo-actions\"><button id=\"photoOcrCancel\">Cancel recognition</button></div>",
+  "照片识别没成功":"Photo recognition didn't work",
+  "<button class=\"photo-primary\" id=\"photoRetry\">换一张照片</button>":"<button class=\"photo-primary\" id=\"photoRetry\">Try another photo</button>",
+  "<button id=\"photoErrorClose\">关闭</button></div>":"<button id=\"photoErrorClose\">Close</button></div>",
+  "这张照片里没有识别出英文单词。":"No English words were recognized in this photo. ",
+  "换一张更清楚、光线更好、把文字拍正的照片试试；":"Try a clearer, better-lit photo with the text straight-on; ",
+  "如果文字很小，靠近一点拍，或者只拍你要查的那一段。":"if the text is small, move closer or photograph only the part you want to look up.",
+  "照片里的单词":"Words in the photo",
+  "已过滤掉简单词，难一点的排在前面。点一个词就查它。":"Simple words filtered out; harder ones first. Tap a word to look it up.",
+  "照片里都是常见词，已全部列出。点一个词就查它。":"All common words, so everything is listed. Tap a word to look it up.",
+  "<button class=\"ocr-more\" id=\"photoShowMore\">显示简单词和其余 ":"<button class=\"ocr-more\" id=\"photoShowMore\">Show simple words and the other ",
+  " 个词</button>":" words</button>",
+  "<button class=\"ocr-more\" id=\"photoShowLess\">收起简单词</button>":"<button class=\"ocr-more\" id=\"photoShowLess\">Hide simple words</button>",
+  "<button id=\"photoRetake\">换一张照片</button>":"<button id=\"photoRetake\">Try another photo</button>",
+  "<button id=\"photoDone\">关闭</button></div>":"<button id=\"photoDone\">Close</button></div>",
+  "<div class=\"picked\">已选照片里的 <b>":"<div class=\"picked\">Looking up <b>",
+  "</b>，正在查。":"</b> from the photo. ",
+  "想查照片里的其他词，点右边。</div>":"Tap on the right for other words in the photo.</div>",
+  "<button id=\"photoPickMore\">选其他词</button>":"<button id=\"photoPickMore\">Other words</button>",
+  "<button id=\"photoSummaryClose\">关闭</button>":"<button id=\"photoSummaryClose\">Close</button>",
+  "第一次使用，正在下载识别引擎（需要联网，稍等一下）…":"First use: downloading the recognition engine (needs network, one moment)…",
+  "正在读取照片…":"Reading the photo…",
+  "正在识别照片里的单词…":"Recognizing words in the photo…",
+  "正在准备英文识别，第一次会久一点…":"Preparing English recognition; the first time takes a bit longer…",
+  "正在加载识别引擎…":"Loading the recognition engine…",
+  "正在整理单词，过滤简单词…":"Sorting the words and filtering out simple ones…",
+  "识别引擎没能下载下来。第一次使用需要联网下载，检查网络后换一张照片再试。":"The recognition engine couldn't download. First use needs a network connection; check it, then try another photo.",
+  "这张照片打不开。换一张 JPG 或 PNG 照片试试。":"This photo couldn't be opened. Try a JPG or PNG photo.",
+  "识别时出了问题。换一张更清楚的照片再试一次。":"Something went wrong during recognition. Try a clearer photo.",
+  "先点输入框，输入单词、中文或一句话。":"Tap the input box first and type a word, Chinese text, or a sentence.",
+  "没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。":"No reliable translation found (the translation service may be rate-limited), so this wasn't added to your review plan. Wait a moment and tap \"Translate\" again.",
+  "英文的多种译法":"English translations",
+  "中文的多种译法":"Chinese translations",
+  "<div class=\"meanings-hint\">点任意一个，就把复习时记的意思换成它</div>":"<div class=\"meanings-hint\">Tap one to make it the meaning you review.</div>",
+  "<span class=\"pick\">复习记这个</span>":"<span class=\"pick\">Reviewing this one</span>",
+  "<div class=\"key-words\"><h4>这句里的重点词</h4>":"<div class=\"key-words\"><h4>Key words in this sentence</h4>",
+  "<div class=\"key-words-hint\">点一个词，单独查它，也会记入复习</div>":"<div class=\"key-words-hint\">Tap a word to look it up on its own; it will also be added to review.</div>",
+  "删掉这句":"Delete sentence",
+  "删掉这个词":"Delete word",
+  "音标…":"IPA…",
+  "<button class=\"icon-btn en-speak\" id=\"speakEnglish\" aria-label=\"朗读英文 ":"<button class=\"icon-btn en-speak\" id=\"speakEnglish\" aria-label=\"Read English aloud: ",
+  " aria-label=\"编辑重查：把「":" aria-label=\"Edit and re-look-up: put “",
+  "」放入查词框\" title=\"编辑重查\">":"” in the lookup box\" title=\"Edit and re-look-up\">",
+  "<div class=\"meta\"><span class=\"saved-note\">已记入复习计划 · ":"<div class=\"meta\"><span class=\"saved-note\">Saved to review plan · ",
+  "（查过 ":" (looked up ×",
+  " 次":"",
+  " · 重查记为遗忘":" · re-lookup logged as forgetting",
+  " · 刚查过，不重复记":" · just looked up, not counted again",
+  "）</span>":")</span>",
+  "朗读</button>":"Read aloud</button>",
+  "慢速</button>":"Slow</button>",
+  "复制</button>":"Copy</button>",
+  "已复制":"Copied",
+  "确认删除？":"Delete for sure?",
+  "已删除，不会出现在复习里":"Deleted; it won't appear in review.",
+  "已换成这个译法，复习时按这个记":"Switched to this translation for review.",
+  "\" aria-label=\"查词 ":"\" aria-label=\"Look up ",
+  "<div class=\"examples\"><h4>例句</h4>":"<div class=\"examples\"><h4>Examples</h4>",
+  "\">中文翻译中…</div></div>":"\">Translating to Chinese…</div></div>",
+  "\" aria-label=\"朗读例句\">":"\" aria-label=\"Read example aloud\">",
+  "<div class=\"related\"><h4>近义词与反义词</h4>":"<div class=\"related\"><h4>Synonyms &amp; antonyms</h4>",
+  "<p class=\"rel-empty\">查询中…</p></div>":"<p class=\"rel-empty\">Looking up…</p></div>",
+  "<p class=\"rel-empty\">暂时没有找到这个词的近义词或反义词。</p></div>":"<p class=\"rel-empty\">No synonyms or antonyms found for this word yet.</p></div>",
+  "<h4>近义词<span>点一个反查中文，确认是不是你想表达的那个意思</span></h4>":"<h4>Synonyms<span>Tap one to check its Chinese meaning and confirm it's the sense you want</span></h4>",
+  "<h4 class=\"ant-title\">反义词</h4>":"<h4 class=\"ant-title\">Antonyms</h4>",
+  "<h3>英文释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">查询中…</p>":"<h3>English definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">Looking up…</p>",
+  "<h3>Merriam-Webster 释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">MW 词典里没有找到 “":"<h3>Merriam-Webster definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">Not in the MW dictionary: “",
+  "，你是不是想查：":", did you mean: ",
+  "。</p>":".</p>",
+  "<h3>Merriam-Webster 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>Merriam-Webster definitions</h3><div class=\"head\"><span class=\"word\">",
+  "<button class=\"icon-btn\" id=\"speakDict\" aria-label=\"朗读单词\">":"<button class=\"icon-btn\" id=\"speakDict\" aria-label=\"Read word aloud\">",
+  "<h3>英文释义</h3><div class=\"head\"><span class=\"word\">":"<h3>English definitions</h3><div class=\"head\"><span class=\"word\">",
+  "Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。":"The Merriam-Webster lookup failed (the key may be wrong or over its limit); showing free-dictionary definitions and examples for now.",
+  "在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。":"Add a free Merriam-Webster API key in Settings to switch to official MW definitions and examples.",
+  "<h3>英文释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">词典里没有找到 “":"<h3>English definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">No dictionary entry for “",
+  "” 的释义，翻译结果不受影响。</p>":"”; the translation above is unaffected.</p>",
+  "、":", ",
+  "。":".",
+  "每日训练":"Daily",
+  "闪卡":"Cards",
+  "考试":"Exam",
+  "忘了":"Forgot",
+  "模糊":"Fuzzy",
+  "记得":"Got it",
+  "很熟":"Easy",
+  "到期复习":"Due for review",
+  "今日新查":"New today",
+  "薄弱词":"Weak word",
+  "快到期":"Due soon",
+  "提前复习":"Early review",
+  " 秒":"s",
+  " 分":"m",
+  " 开始，用时 ":" started, took ",
+  "，时间和结果已记入记忆分析。":". Time and results saved to Memory analysis.",
+  "<div class=\"d-line\"><span class=\"d-done\">今日进度 <b>":"<div class=\"d-line\"><span class=\"d-done\">Today's progress <b>",
+  "<span>到期 <b>":"<span>Due <b>",
+  "</b> · 新查 <b>":"</b> · New <b>",
+  "</b> · 薄弱 <b>":"</b> · Weak <b>",
+  "这一组练完了":"Set complete",
+  "今天这一组已经练完了":"Today's set is done",
+  "这一轮 ":"This set: ",
+  " 条：很熟 ":" items — Easy ",
+  " · 记得 ":" · Got it ",
+  " · 模糊 ":" · Fuzzy ",
+  " · 忘了 ":" · Forgot ",
+  "。忘了和模糊的会很快再出现，记得牢的已经排到更远的下次。":". Forgot and fuzzy ones will come back soon; solid ones are scheduled further out.",
+  "到期和今天新查的都处理过了。":"Due items and today's new lookups are all handled.",
+  " 下一条":" Next: ",
+  "<button class=\"primary-btn\" id=\"dailyAgain\">提前再练一组</button>":"<button class=\"primary-btn\" id=\"dailyAgain\">Another set</button>",
+  "<button class=\"ghost-btn\" id=\"dailyToQuiz\">去考试</button></div></div>":"<button class=\"ghost-btn\" id=\"dailyToQuiz\">Exam</button></div></div>",
+  "本轮再现":"Again this set",
+  "只记录":"Log only",
+  "明天":"Tomorrow",
+  " 天后":"d later",
+  "<div class=\"swipe-stamp yes\" aria-hidden=\"true\">记得</div>":"<div class=\"swipe-stamp yes\" aria-hidden=\"true\">Got it</div>",
+  "<div class=\"swipe-stamp no\" aria-hidden=\"true\">忘了</div>":"<div class=\"swipe-stamp no\" aria-hidden=\"true\">Forgot</div>",
+  " · 本轮再确认":" · recheck this set",
+  "句子 · 先说出英文怎么说":"Sentence · say it in English first",
+  "英文 · 先想中文意思":"English · recall the Chinese meaning",
+  "中文 · 先想英文怎么拼":"Chinese · recall the English spelling",
+  "<button class=\"icon-btn\" id=\"speakDaily\" aria-label=\"朗读\">":"<button class=\"icon-btn\" id=\"speakDaily\" aria-label=\"Read aloud\">",
+  "<div class=\"back-meanings\">其他译法：":"<div class=\"back-meanings\">Other translations: ",
+  "<div class=\"tap-hint\">想好了点卡片看答案</div>":"<div class=\"tap-hint\">Think first, then tap the card for the answer</div>",
+  "<button class=\"g0\" data-grade=\"0\">← 还是忘了<small>明天再复习</small></button>":"<button class=\"g0\" data-grade=\"0\">← Still forgot<small>Review tomorrow</small></button>",
+  "<button class=\"g2\" data-grade=\"2\">想起来了 →<small>下次按计划</small></button></div>":"<button class=\"g2\" data-grade=\"2\">Got it →<small>Next as scheduled</small></button></div>",
+  "<div class=\"card empty\"><div class=\"big\">还没有可以复习的内容</div>":"<div class=\"card empty\"><div class=\"big\">Nothing to review yet</div>",
+  "<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，「每日训练」会按记忆曲线把到期的、新查的和容易忘的混成一组：先想再翻卡，按忘了 / 模糊 / 记得 / 很熟评分，下次间隔随之调整，直到记住。</p>":"<p>Look up a few words first, or type a sentence to translate. Everything you look up is saved automatically, and Daily mixes due, new and easily-forgotten items into one set along the memory curve: think first, then flip the card and grade Forgot / Fuzzy / Got it / Easy; the next interval adjusts until it sticks.</p>",
+  "<button class=\"primary-btn\" id=\"goLookup\">去查词</button></div>":"<button class=\"primary-btn\" id=\"goLookup\">Look up words</button></div>",
+  "<button class=\"primary-btn\" id=\"goLookup2\">去查词</button></div>":"<button class=\"primary-btn\" id=\"goLookup2\">Look up words</button></div>",
+  "<div class=\"card empty\"><div class=\"big\">复习完成</div>":"<div class=\"card empty\"><div class=\"big\">Review complete</div>",
+  "<p>这一轮 ":"<p>This round: ",
+  " 条：记得 ":" items — Got it ",
+  " 条，不记得 ":", Forgot ",
+  " 条。":". ",
+  "不记得的明天会再出现。 ":"Forgotten ones come back tomorrow. ",
+  "<button class=\"primary-btn\" id=\"flashAgain\">再来一轮</button>":"<button class=\"primary-btn\" id=\"flashAgain\">Another round</button>",
+  "<button class=\"ghost-btn\" id=\"flashToQuiz\">去考试</button></div></div>":"<button class=\"ghost-btn\" id=\"flashToQuiz\">Exam</button></div></div>",
+  "<div class=\"progress-label\"><span>闪卡 · ":"<div class=\"progress-label\"><span>Cards · ",
+  " · 到期 ":" · Due ",
+  " 条在前":" first",
+  " · 没到期也能练":" · practice anytime",
+  "</span><span>还剩 ":"</span><span>",
+  " 条</span></div>":" left</span></div>",
+  "<div class=\"swipe-stamp no\" aria-hidden=\"true\">不记得</div>":"<div class=\"swipe-stamp no\" aria-hidden=\"true\">Forgot</div>",
+  "句子 · 看中文，先在心里想英文怎么说":"Sentence · read the Chinese, say the English in your head",
+  "英文 · 先在心里想中文意思":"English · recall the Chinese meaning in your head",
+  "中文 · 先在心里想英文怎么拼":"Chinese · recall the English spelling in your head",
+  "朗读中文":"Read Chinese aloud",
+  "朗读英文":"Read English aloud",
+  "想好了点卡片，看英文怎么说":"Think first, then tap the card to see the English",
+  "想好拼写点卡片对照":"Think of the spelling, then tap the card to check",
+  "点卡片看答案":"Tap the card for the answer",
+  "<button class=\"no\" id=\"judgeNo\">← 不记得<small>明天再复习</small></button>":"<button class=\"no\" id=\"judgeNo\">← Don't know<small>Review tomorrow</small></button>",
+  "<button class=\"yes\" id=\"judgeYes\">记得 →<small>":"<button class=\"yes\" id=\"judgeYes\">Got it →<small>",
+  " 天后再复习":"d until next review",
+  "只记录，不改计划":"Log only, schedule unchanged",
+  "<div class=\"card empty quiz-empty\"><div class=\"big\">还不够出题</div>":"<div class=\"card empty quiz-empty\"><div class=\"big\">Not enough for an exam yet</div>",
+  "<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 ":"<p>The exam goes both ways: EN→ZH pick the meaning, ZH→EN type the spelling yourself. It needs at least 4 words; sentences join once you have 4 of them (until then they only appear in Cards). You have ",
+  " 条，再查 ":" items now; look up ",
+  " 个词就能开考。</p>":" more words to start.</p>",
+  "<div class=\"card empty quiz-empty\"><div class=\"big\">考试完成：":"<div class=\"card empty quiz-empty\"><div class=\"big\">Exam complete: ",
+  "<p>正确率 ":"<p>Accuracy ",
+  "%。":"%. ",
+  "全对，这些已经记得很牢了。":"All correct — these are solid now.",
+  "答错的已经回到明天的复习列表，明天会再见到它们。":"Missed ones are back on tomorrow's review list; you'll see them again tomorrow.",
+  "<button class=\"primary-btn\" id=\"quizAgain\">再考一次</button>":"<button class=\"primary-btn\" id=\"quizAgain\">Retake</button>",
+  "<button class=\"ghost-btn\" id=\"quizToFlash\">去闪卡</button></div></div>":"<button class=\"ghost-btn\" id=\"quizToFlash\">Cards</button></div></div>",
+  "<div class=\"progress-label\"><span>第 ":"<div class=\"progress-label\"><span>Question ",
+  " 题 · ":" · ",
+  "英→中":"EN→ZH",
+  "中→英":"ZH→EN",
+  "拼写":" spelling",
+  "</span><span>得分 ":"</span><span>Score ",
+  "这句话用英文怎么说？":"How do you say this sentence in English?",
+  "这个英文是什么意思？":"What does this English mean?",
+  "这个中文用英文怎么拼？":"How do you spell this in English?",
+  "<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"朗读\">":"<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"Read aloud\">",
+  "<input id=\"spellInput\" type=\"text\" placeholder=\"输入英文拼写…\" ":"<input id=\"spellInput\" type=\"text\" placeholder=\"Type the English spelling…\" ",
+  "spellcheck=\"false\" enterkeyhint=\"done\" aria-label=\"输入英文拼写\" />":"spellcheck=\"false\" enterkeyhint=\"done\" aria-label=\"Type the English spelling\" />",
+  "aria-label=\"清空输入\">✕</button></div>":"aria-label=\"Clear input\">✕</button></div>",
+  "aria-label=\"语音输入英文拼写\">":"aria-label=\"Voice input for English spelling\">",
+  "<button class=\"spell-check\" id=\"spellCheck\" aria-label=\"判对错\">✓</button>":"<button class=\"spell-check\" id=\"spellCheck\" aria-label=\"Grade answer\">✓</button>",
+  "<div class=\"spell-hint\">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>":"<div class=\"spell-hint\">Case and punctuation don't matter and symbols can be omitted; or tap the microphone and say it in English.</div>",
+  "<button class=\"spell-giveup\" id=\"spellGiveup\">想不起来，看答案</button>":"<button class=\"spell-giveup\" id=\"spellGiveup\">Can't recall — show answer</button>",
+  "答对了":"Correct",
+  "答对了 · 已记录，计划不变":"Correct · logged, schedule unchanged",
+  "答错了，正确拼写：":"Wrong — correct spelling: ",
+  "，明天会再复习":"; review again tomorrow",
+  "答错了，正确答案已标绿，明天会再复习":"Wrong — the correct answer is marked green; review again tomorrow.",
+  "看成绩":"See score",
+  "下一题":"Next question",
+  "当天":"Same day",
+  "1 天":"1 day",
+  "2–3 天":"2–3 days",
+  "4–7 天":"4–7 days",
+  "8–14 天":"8–14 days",
+  "15–30 天":"15–30 days",
+  "31 天+":"31+ days",
+  "阶段 1":"Stage 1",
+  "阶段 2":"Stage 2",
+  "阶段 3":"Stage 3",
+  "阶段 4":"Stage 4",
+  "阶段 5":"Stage 5",
+  "阶段 6":"Stage 6",
+  "阶段 7":"Stage 7",
+  "第 1 次测":"Test 1",
+  "第 2 次测":"Test 2",
+  "第 3 次测":"Test 3",
+  "第 4 次+":"Test 4+",
+  "查过 1 次":"1 lookup",
+  "查过 2 次":"2 lookups",
+  "查过 3 次":"3 lookups",
+  "查过 4 次+":"4+ lookups",
+  "看卡回忆":"Recall",
+  "选择题":"Choice",
+  "拼写输入":"Spelling",
+  "单词":"Word",
+  "句子":"Sentence",
+  "短词 ≤4 字母":"Short ≤4",
+  "中词 5–7":"Mid 5–7",
+  "长词 8+":"Long 8+",
+  "难词 ef<2.0":"Hard ef<2.0",
+  "偏难 2.0–2.4":"Tough 2.0–2.4",
+  "正常 2.5":"Normal 2.5",
+  "容易 >2.5":"Easy >2.5",
+  "上午":"Morning",
+  "下午":"Afternoon",
+  "晚上":"Evening",
+  "深夜":"Late night",
+  "：<b>":": <b>",
+  "</b>记得率最低 ":"</b> lowest recall ",
+  "（n=":" (n=",
+  "），<b>":"), <b>",
+  "</b>最高 ":"</b> highest ",
+  "），差 ":"), a gap of ",
+  " 个百分点":" percentage points",
+  "复习间隔":"Review gap",
+  "复习次数":"Review count",
+  "方向":"Direction",
+  "答题方式":"Answer mode",
+  "词长/类型":"Length / type",
+  "难度系数":"Difficulty (ef)",
+  "查过次数":"Lookup count",
+  "训练方式":"Training mode",
+  "练习时段":"Time of day",
+  "忘了的卡中位想时 <b>":"Median think time for forgotten cards <b>",
+  " 秒</b>，记得的 ":"s</b>, remembered ",
+  " 秒——想得越久越可能是没记牢，翻卡前先诚实标模糊":"s — the longer it takes, the less solid it likely is; mark Fuzzy honestly before flipping.",
+  "中→英明显弱于英→中：认得出不等于说得出。每日训练里中→英的卡先出声说出英文再翻卡，薄弱词多练这个方向。":"ZH→EN is clearly weaker than EN→ZH: recognizing isn't producing. In Daily, say the English out loud before flipping ZH→EN cards, and practice weak words in that direction.",
+  "间隔拉到 8 天以上记得率明显掉：到期当天就练，别拖成逾期；忘了的词第二天必须再出现（系统已自动排）。":"Recall drops clearly once the gap reaches 8+ days: practice on the due day instead of letting items go overdue; forgotten words must reappear the next day (the system already schedules that).",
+  "长词更容易忘：查长词时拆音节/词根读一遍，再自己造一个短句，编码比多看两遍管用。":"Long words are forgotten more easily: when you look one up, read it split into syllables/roots, then make up a short sentence — encoding beats re-reading.",
+  "句子比单词忘得快：看中文先整句复述英文，再点朗读跟读一遍，整句提取比逐词翻译记得牢。":"Sentences fade faster than words: read the Chinese, repeat the whole English sentence, then tap read-aloud and shadow it — whole-sentence retrieval sticks better than word-by-word translation.",
+  "测了 4 次以上还不稳的词，重复看没用：换编码——造句、联想画面、或和近义词对比一次，再进复习。":"Words still shaky after 4+ tests won't improve by re-reading: change the encoding — make a sentence, picture it, or contrast it with a synonym once, then review again.",
+  "选得出意思、拼不出单词：中→英拼写是短板。闪卡看到中文先在心里拼一遍再翻卡，考试的拼写题别跳过。":"You can pick the meaning but can't spell the word: ZH→EN spelling is the weak spot. In Cards, spell it in your head before flipping, and don't skip exam spelling questions.",
+  "考试（选择题）分数高于主动回忆：选项在提示你。判断记没记住以每日训练翻卡前的回忆为准。":"Exam (multiple-choice) scores run higher than active recall: the options are hinting. Judge whether you remember by recall before flipping in Daily.",
+  "<p class=\"analysis-note\">还没有数据。</p>":"<p class=\"analysis-note\">No data yet.</p>",
+  "</b><span>已记录判断</span></div>":"</b><span>Judgements logged</span></div>",
+  "</b><span>首次记得率</span></div>":"</b><span>First-try recall</span></div>",
+  "</b><span>薄弱词</span></div></div>":"</b><span>Weak words</span></div></div>",
+  "<h3>遗忘规律</h3>":"<h3>Forgetting patterns</h3>",
+  "<button class=\"ghost-btn\" id=\"trainWeak\">练薄弱词</button>":"<button class=\"ghost-btn\" id=\"trainWeak\">Train weak words</button>",
+  "<p class=\"analysis-note\">从现在起，每日训练、闪卡和考试的每一次判断都会记下来":"<p class=\"analysis-note\">From now on, every judgement in Daily, Cards and Exam is logged",
+  "（间隔多久、什么方向、词多长、想了几秒），查过的词又查一遍也会记一次遗忘，":" (the gap, direction, word length, seconds spent thinking), and re-looking-up a word you already looked up also counts as forgetting, ",
+  "并随记录一起同步。练几组之后，这里会看出":"synced with your records. After a few sets, this will show ",
+  "你容易忘的是间隔太长、词太难，还是某个方向没练够。":"whether you forget because gaps are too long, words too hard, or one direction is under-practiced.",
+  "之前的 ":"Your earlier ",
+  " 次复习只有累计次数、没有逐次记录，":" reviews only have totals, no per-judgement log; ",
+  "下面的薄弱词先按旧计数排。":"the weak words below are ranked by the old counters for now.",
+  "<p class=\"analysis-note\">还没有训练判断":"<p class=\"analysis-note\">No training judgements yet",
+  "；重查遗忘 ":"; re-lookup forgetting: ",
+  " 次已记下来（见下面「重查遗忘」）":" logged (see \"Re-lookup forgetting\" below)",
+  "；10 分钟内重复/查看已记录，不算遗忘":"; repeats/views within 10 minutes are logged but not counted as forgetting",
+  "。练几组之后，这里会看出间隔、方向、词长的规律。</p>":". After a few sets, patterns by gap, direction and word length will show here.</p>",
+  "<p class=\"analysis-note\">首次判断 ":"<p class=\"analysis-note\">First judgements: ",
+  " 次（记得 ":" (Got it ",
+  "），重试/同日重测 ":"), retries/same-day retests: ",
+  " 次不计入记得率":" not counted in recall",
+  " 次单独统计，不拉低记得率":" counted separately, not lowering recall",
+  "共 ":"Total: ",
+  " 组、":" sets, ",
+  " 天":" days",
+  "；近 7 天 ":"; last 7 days: ",
+  " 次，记得率 ":" judgements, recall ",
+  "。下面是相关性（带样本量 n），不是因果。</p>":". Below are correlations (with sample size n), not causes.</p>",
+  "<p class=\"analysis-note\">样本还少（首次判断 ":"<p class=\"analysis-note\">Small sample so far (first judgements: ",
+  " 次），暂时看不出稳定规律；":"), no stable pattern yet; ",
+  "练到 30 次以上再看间隔、方向、词长的差别会更可信。</p>":"past 30 judgements, differences by gap, direction and word length get more trustworthy.</p>",
+  "<div class=\"card analysis-card\"><h3>每次复习 / 考试记录</h3>":"<div class=\"card analysis-card\"><h3>Every review / exam session</h3>",
+  "<p class=\"analysis-note\">共 ":"<p class=\"analysis-note\">",
+  " 组，每组的时间和结果都已保存并随记录同步；同日重测单独标出，不虚涨记得率。</p>":" sessions; each session's time and results are saved and synced with your records. Same-day retests are marked separately so recall isn't inflated.</p>",
+  " 条":" items",
+  " · 用时 ":" · took ",
+  " · 英→中 ":" · EN→ZH ",
+  " / 中→英 ":" / ZH→EN ",
+  " · 重测 ":" · retests ",
+  "\">记得 ":"\">Got it ",
+  ">‹ 更新的</button>":">‹ Newer</button>",
+  ">更早的 ›</button></div>":">Older ›</button></div>",
+  "<div class=\"card analysis-card\"><h3>重查遗忘</h3>":"<div class=\"card analysis-card\"><h3>Re-lookup forgetting</h3>",
+  "<p class=\"analysis-note\">查过的词又查一遍，每次手动重查都记一次遗忘并拉回明天复习；":"<p class=\"analysis-note\">Looking up a word again counts as forgetting every time you do it manually, and pulls it back to tomorrow's review; ",
+  "10 分钟内重复提交、点开记录查看只记录，不重复计。共 ":"repeat submissions within 10 minutes and opening a record to view it are only logged, not counted again. Total: ",
+  "（10 分钟内重复 ":" (repeats within 10 minutes: ",
+  " 次）":")",
+  "（查看 ":" (views: ",
+  "<div class=\"event-row\"><span class=\"when\">间隔</span>":"<div class=\"event-row\"><span class=\"when\">Gap</span>",
+  "<span class=\"what\">距上次查/测：":"<span class=\"what\">Since last lookup/test: ",
+  "<span class=\"res bad\">英→中 ":"<span class=\"res bad\">EN→ZH ",
+  " · 中→英 ":" · ZH→EN ",
+  "间隔多久最容易忘":"Which gap forgets most",
+  "距上次测到/复习（或第一次查）的真实天数 vs 记得率。":"Real days since the last test/review (or first lookup) vs recall.",
+  "复习次数与记得率":"Review count vs recall",
+  "第几次被测到。次数越多还越低，说明这些词需要换记法。":"Which test number it was. Still low after many tests means these words need a different way to learn them.",
+  "方向：认得出 vs 拼得出":"Direction: recognize vs spell",
+  "英→中想意思，中→英想拼写；两个方向分别记，弱的那个就是对策。":"EN→ZH recall the meaning, ZH→EN recall the spelling; logged separately, and the weaker one is where to focus.",
+  "选择题有选项提示，拼写输入和看卡回忆要自己想出来。":"Choice questions give hints; spelling input and card recall make you produce it yourself.",
+  "词长与类型":"Word length & type",
+  "难度系数（ef）":"Difficulty factor (ef)",
+  "ef 由历史表现算出：越低说明这个词过去越常被忘。":"ef comes from past performance: lower means this word was forgotten more often before.",
+  "反复查同一个词，本身就是没记牢的信号。":"Looking the same word up again and again is itself a sign it hasn't stuck.",
+  "考试英→中是选择题（有提示），中→英要自己打拼写。":"In the exam, EN→ZH is multiple choice (hinted) and ZH→EN is typed spelling.",
+  "<div class=\"card analysis-card\"><h3>最没记牢的</h3>":"<div class=\"card analysis-card\"><h3>Least solid</h3>",
+  "<p class=\"analysis-note\">按忘了/模糊次数、重查次数和难度综合排序，点一个可重查。</p>":"<p class=\"analysis-note\">Ranked by forgot/fuzzy counts, re-lookups and difficulty. Tap one to look it up again.</p>",
+  "<span class=\"sub\">记录 ":"<span class=\"sub\">Logged ",
+  " 次 · 忘了 ":" · Forgot ",
+  " · 重查遗忘 ":" · Re-lookup forgetting ",
+  " · 记得率 ":" · Recall ",
+  " · 查过 ":" · Looked up ×",
+  " 次 · ":" · ",
+  "<span>薄弱分</span></span></button>":"<span>Weak score</span></span></button>",
+  "重查":"Re-lookup",
+  "<div class=\"card analysis-card\"><h3>最近的判断</h3>":"<div class=\"card analysis-card\"><h3>Recent judgements</h3>",
+  " · 中→英":" · ZH→EN",
+  " · 英→中":" · EN→ZH",
+  " · 查看":" · viewed",
+  " · 10 分钟内重复":" · repeat within 10 min",
+  " · 重试":" · retry",
+  " · 同日再查":" · same-day re-lookup",
+  " · 同日重测":" · same-day retest",
+  " · 间隔 ":" · gap ",
+  "还没有薄弱词":"No weak words yet",
+  "<div class=\"card empty\"><div class=\"big\">还没有记录</div>":"<div class=\"card empty\"><div class=\"big\">No records yet</div>",
+  "<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>":"<p>Every word and sentence you look up is saved here, with lookup counts and next review times. Delete anything you looked up by mistake.</p>",
+  "<button class=\"primary-btn\" id=\"histGoLookup\">去查第一个词</button></div>":"<button class=\"primary-btn\" id=\"histGoLookup\">Look up your first word</button></div>",
+  "<div class=\"card empty\"><p>没有找到包含 “":"<div class=\"card empty\"><p>Nothing containing “",
+  "” 的内容。</p></div>":"”.</p></div>",
+  "查过 ":"Looked up ×",
+  " 次 · <span class=\"due-tag":" · <span class=\"due-tag",
+  "<span class=\"dots\" title=\"记忆阶段\">":"<span class=\"dots\" title=\"Memory stage\">",
+  "\" aria-label=\"删除这条\">":"\" aria-label=\"Delete this entry\">",
+  "\" class=\"yes-del\">确认删除</button>":"\" class=\"yes-del\">Confirm delete</button>",
+  "<button data-del-no>取消</button></div>":"<button data-del-no>Cancel</button></div>",
+  "已删除":"Deleted",
+  "<span>第 ":"<span>Review ",
+  " 天后</span>":"d later</span>",
+  "粘贴新 API key":"Paste new API key",
+  "粘贴 MW API key":"Paste MW API key",
+  "已保存 key，查词时会显示 Merriam-Webster 释义。":"Key saved; lookups will show Merriam-Webster definitions.",
+  "原 key 不会显示。粘贴新 key 保存后同样隐藏；不改点取消。":"The saved key is never shown. Paste a new key and it stays hidden after saving; tap Cancel to keep it.",
+  "还没有 key，查词时显示免费词典释义。":"No key yet; lookups show free-dictionary definitions.",
+  "清除原 key":"Clear saved key",
+  "确认清除原 key？":"Clear the saved key?",
+  "key 已清除":"Key cleared",
+  "还没粘贴新 key，原 key 还在":"No new key pasted yet; the saved key is still there.",
+  "先粘贴 key 再保存":"Paste a key first, then save.",
+  "key 已保存，已隐藏":"Key saved and hidden",
+  "查词复习备份-":"word-review-backup-",
+  "备份已导出":"Backup exported",
+  "导入完成，新增 ":"Import done, added ",
+  "这个文件不是有效的备份":"This file isn't a valid backup.",
+  "确认清空全部 ":"Clear all ",
+  " 条？":" records?",
+  "清空全部记录":"Clear all records",
+  "已清空全部记录":"All records cleared",
+  "已连接 ":"Connected to ",
+  "，查词和复习后会自动同步。":"; syncs automatically after lookups and review.",
+  "还没有连接。仓库已默认填好 ":"Not connected yet. The repository is pre-filled as ",
+  "，粘贴令牌后点「保存并同步」就行。":"; paste your token and tap \"Save & sync\".",
+  "粘贴新令牌":"Paste new token",
+  "粘贴令牌，只存在这台手机里":"Paste token — stays on this phone only",
+  "正在和 GitHub 同步…":"Syncing with GitHub…",
+  "令牌无效或权限不够，检查令牌是否只授权了这个仓库、Contents 是否为 Read and write":"Token invalid or under-permissioned. Check that the token only covers this repository and Contents is Read and write.",
+  "GitHub 返回 ":"GitHub returned ",
+  "同步查词记录 ":"Sync word-review records ",
+  "找不到仓库 ":"Can't find repository ",
+  "，检查仓库名对不对，或令牌有没有授权这个仓库":"; check the repository name, or whether the token covers this repository.",
+  "令牌没有写入权限，Contents 需要设为 Read and write":"The token has no write permission; Contents must be Read and write.",
+  "已同步到 ":"Synced to ",
+  "（":" (",
+  "）· ":") · ",
+  "已从 GitHub 恢复 ":"Restored ",
+  " 条记录":" records from GitHub",
+  "同步完成，记录已存到 GitHub 私有仓库":"Sync complete; records saved to your private GitHub repository.",
+  "同步失败：":"Sync failed: ",
+  "网络问题":"network problem",
+  "。记录还完整保存在这台手机里，联网后会自动再试。":". Your records are still complete on this phone and will retry automatically when back online.",
+  "同步失败，看看设置里的提示":"Sync failed — see the note in Settings.",
+  "仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。":"Repository format is wrong; use owner/repo, e.g. alvas/word-review-data.",
+  "还没粘贴新令牌，原令牌还在。不改令牌点「取消」，再点「保存并同步」。":"No new token pasted yet; the saved token is still there. To keep it, tap \"Cancel\", then \"Save & sync\".",
+  "还没粘贴令牌。按下面「第一次用」的步骤生成一个，粘贴进来。":"No token pasted yet. Follow the \"First time?\" steps below to generate one and paste it here.",
+  "先粘贴令牌，点「保存并同步」":"Paste your token first, then tap \"Save & sync\".",
+  "确认断开？令牌会从本机清除":"Disconnect? The token will be cleared from this device.",
+  "断开同步":"Disconnect",
+  "已断开，GitHub 仓库里的记录还在":"Disconnected; records in the GitHub repository are still there.",
+  "仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。":"Repository format is wrong; use owner/repo, e.g. alvas/word-review-data. Fix it and generate again.",
+  "还没有可打包的设置。先在上面粘贴 MW key 或 GitHub 令牌并保存，再生成链接。":"No settings to package yet. Paste and save an MW key or GitHub token above, then generate the link.",
+  "GitHub 仓库和令牌":"GitHub repository and token",
+  "已生成，包含 ":"Generated, including ",
+  "。复制后存到你自己的备忘录里，当密码保管，别分享。":". Copy it into your own notes and guard it like a password; do not share it.",
+  "注意：GitHub 令牌是空的，这条链接不带同步设置。":"Note: the GitHub token is empty, so this link carries no sync settings.",
+  "链接已复制，存到自己的备忘录里":"Link copied — store it in your own notes.",
+  "复制没成功，长按链接手动复制":"Copy failed; long-press the link to copy it manually.",
+  "长按链接手动复制":"Long-press the link to copy it manually.",
+  "GitHub 同步（":"GitHub sync (",
+  "）":")",
+  "已通过一键链接完成设置：":"Setup link applied: ",
+  " 已保存到这个浏览器，不用再手动粘贴。":" saved in this browser; no manual pasting needed.",
+  "设置已自动填好":"Settings filled in automatically",
+  "这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。":"This setup link is invalid or incomplete, so settings were not changed. Generate a new one on the original device and open that.",
+  "一键设置链接无效":"Invalid setup link",
+  "运行中…":"Running…",
+  "全部通过：":"All passed: ",
+  "失败 ":"Failed ",
+  " 条（通过 ":" (passed ",
+  "），看下面标红的":"), see the red ones below",
+  "界面语言":"Interface language",
+  "选择界面显示中文还是英文，设置会保存在这台设备上，下次打开自动恢复。":"Choose Chinese or English for the interface. Your choice is saved on this device and restored next time you open the app.",
+  "词 / 句子":"Words / sentences",
+  "今天待复习":"Due today",
+  "已巩固（30天+）":"Solid (30d+)",
+  "词表":"Words",
+  "记忆分析":"Memory analysis",
+  "搜索英文或中文…":"Search EN / ZH…",
+  "排序":"Sort",
+  "最近查的":"Recently looked up",
+  "复习时间":"Review due date",
+  "查得最多":"Most looked up",
+  "Merriam-Webster 释义":"Merriam-Webster definitions",
+  "填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。":"Add a free MW Learner's Dictionary API key and lookups will show MW definitions, examples and synonyms/antonyms (tap a word to look it back up). The free dictionary works without a key. The key stays on this device. Get one at: <a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a> (create a Learner's key under My Keys).",
+  "已保存的 API key，已隐藏":"Saved API key, hidden",
+  "编辑":"Edit",
+  "保存":"Save",
+  "记忆曲线复习节奏":"Memory-curve review rhythm",
+  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards and Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
+  "GitHub 同步（换手机不丢记录）":"GitHub sync (keep records on a new phone)",
+  "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to the private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, just paste the token to restore them. The key and token stay on this device and are never uploaded; once saved they are masked and cannot be copied — tap \"Edit\" to change them.",
+  "私有仓库（用户名/仓库名）":"Private repository (owner/repo)",
+  "GitHub 访问令牌（token）":"GitHub access token",
+  "GitHub 访问令牌":"GitHub access token",
+  "已保存的 GitHub 令牌，已隐藏":"Saved GitHub token, hidden",
+  "记录文件名":"Records file name",
+  "保存并同步":"Save & sync",
+  "立即同步":"Sync now",
+  "第一次用？仓库和令牌这样准备（只需一次）":"First time? Set up the repo and token (once)",
+  "仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。":"The repository <code>alvas/word-review-data</code> already exists and is filled in above; no need to create or retype it.",
+  "打开 <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。":"Open <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">Generate a token</a> (fine-grained token): under Repository access choose <strong>Only select repositories</strong> and tick only <code>alvas/word-review-data</code>; under Permissions set <strong>Contents</strong> to <strong>Read and write</strong>; pick a long expiry (e.g. 1 year), click Generate token and copy it.",
+  "回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。":"Come back here, paste the token, and tap \"Save & sync\". Once you see \"Synced\", lookups and review sync automatically from then on.",
+  "令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。":"When the token expires, sync will report an error. Generate a new one on GitHub, tap \"Edit\" next to the token, paste the new token, then tap \"Save & sync\" — your records won't be lost.",
+  "一键设置链接（换浏览器不用再粘贴）":"One-click setup link (no re-pasting in a new browser)",
+  "把已保存的 key、仓库和令牌打包成专属链接存到备忘录；换设备打开即自动填好并同步记录。链接在本机生成、密钥在 # 后不发给服务器，但<strong>链接本身等于钥匙，只存自己手里，不要外发</strong>。换令牌后重新生成。":"Package your saved key, repository and token into a personal link to store in your notes; opening it on a new device fills everything in and syncs your records. The link is generated on this device and the secrets sit after the # so they are never sent to a server, but <strong>the link itself is the key — keep it to yourself and do not share it</strong>. Regenerate it after changing the token.",
+  "生成一键设置链接":"Generate setup link",
+  "一键设置链接":"One-click setup link",
+  "复制链接":"Copy link",
+  "备份与恢复":"Backup & restore",
+  "手动导出备份（记录和记忆分析数据，不含 key/令牌）；导入会合并到现有记录。":"Manual backup export (records and memory-analysis data, no key/token); importing merges into your existing records.",
+  "导出全部记录":"Export all records",
+  "导入备份":"Import backup",
+  "主屏幕快捷方式与中文输入":"Home-screen shortcut & Chinese input",
+  "本页故意用 Safari 打开（能看到地址栏）：iOS 全屏模式下拼音不显示候选词。若图标打开是全屏且无候选词，长按删掉旧图标，在 Safari 打开本页 → 分享 → 添加到主屏幕（不要打开「作为网页 App 打开」）；新图标里打开一键设置链接即可恢复设置和记录。":"This page deliberately opens in Safari (you can see the address bar): in iOS fullscreen mode the pinyin candidate strip goes blank. If the icon opens fullscreen with no candidates, long-press to delete the old icon, open this page in Safari → Share → Add to Home Screen (without turning on \"Open as Web App\"); then open your setup link in the new icon to restore settings and records.",
+  "清空记录":"Clear records",
+  "删掉全部记录、复习计划和记忆分析数据，无法恢复。单个词在「记录」里删。":"Delete all records, the review schedule and memory-analysis data. This cannot be undone. Delete single words under Records.",
+  "回归测试":"Regression tests",
+  "修过的 bug 都写成了 test，防止复发。本机运行，不联网、不改记录。":"Every fixed bug has a test here so it cannot come back. Runs on this device; no network, records untouched.",
+  "运行回归测试":"Run regression tests"
+};
+function tr(zh){ return uiLang==="en" ? (I18N_EN[zh]||zh) : zh; }
+var staticI18n=null; // [{el,html}] captured Chinese innerHTML
+var staticI18nAttr=null; // [{el,attr,value}]
+function captureStaticI18n(){
+  if(staticI18n) return;
+  staticI18n=[]; staticI18nAttr=[];
+  document.querySelectorAll("[data-i18n]").forEach(function(el){
+    staticI18n.push({ el:el, html:el.innerHTML });
+  });
+  document.querySelectorAll("[data-i18n-attr]").forEach(function(el){
+    el.getAttribute("data-i18n-attr").split(/\s+/).forEach(function(attr){
+      staticI18nAttr.push({ el:el, attr:attr, value:el.getAttribute(attr)||"" });
+    });
+  });
+}
+function applyStaticLang(){
+  captureStaticI18n();
+  document.documentElement.lang = uiLang==="en" ? "en" : "zh-CN";
+  document.title = tr("查词复习");
+  var meta=document.querySelector('meta[name="apple-mobile-web-app-title"]');
+  if(meta) meta.setAttribute("content", tr("查词复习"));
+  staticI18n.forEach(function(it){
+    // A button mid-confirmation （确认清空…?) keeps its prompt; its
+    // timeout reset re-labels it in the new language.
+    if(it.el.classList.contains("confirming")) return;
+    it.el.innerHTML = uiLang==="en" ? (I18N_EN[it.html]||it.html) : it.html;
+  });
+  staticI18nAttr.forEach(function(it){
+    it.el.setAttribute(it.attr,
+      uiLang==="en" ? (I18N_EN[it.value]||it.value) : it.value);
+  });
+  [["tab-lookup","查词"],["tab-review","复习"],
+   ["tab-history","记录"],["tab-settings","设置"]].forEach(function(t){
+    var s=document.querySelector("#"+t[0]+" .tab-label");
+    if(s) s.textContent=tr(t[1]);
+  });
+  var mz=document.getElementById("micZhLabel");
+  if(mz) mz.textContent=tr("中文");
+  var pl=document.getElementById("photoLabel");
+  if(pl) pl.textContent=tr("拍照");
+  var lz=document.getElementById("langZh"),
+      le=document.getElementById("langEn");
+  if(lz && le){
+    lz.classList.toggle("on", uiLang!=="en");
+    le.classList.toggle("on", uiLang==="en");
+    lz.setAttribute("aria-pressed", uiLang!=="en" ? "true" : "false");
+    le.setAttribute("aria-pressed", uiLang==="en" ? "true" : "false");
+  }
+}
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
 document.querySelector(".photo-ico").innerHTML = ICONS.camera;
 [["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
-  b.insertAdjacentHTML("afterbegin", ICONS[t[1]]+"<span>"+t[2]+"</span>");
+  b.insertAdjacentHTML("afterbegin", ICONS[t[1]]+'<span class="tab-label">'+tr(t[2])+"</span>");
 });
+applyStaticLang();
 
 /* ================= storage ================= */
 var LS_KEY = "cha-ci-fu-xi-v1";
@@ -1117,10 +1748,10 @@ function dueWords(){
 function dueLabel(w){
   var today = startOfDay(Date.now());
   var d = Math.round((startOfDay(w.due)-today)/86400000);
-  if(d<0) return "已逾期 "+(-d)+" 天，今天复习";
-  if(d===0) return "今天复习";
-  if(d===1) return "明天复习";
-  return d+" 天后复习";
+  if(d<0) return tr("已逾期 ")+(-d)+tr(" 天，今天复习");
+  if(d===0) return tr("今天复习");
+  if(d===1) return tr("明天复习");
+  return d+tr(" 天后复习");
 }
 function toast(msg){
   var t=document.getElementById("toast");
@@ -1235,15 +1866,15 @@ function renderChainBar(){
   }).join("");
   bar.innerHTML=
     '<div class="chain-row">'+
-      '<span class="chain-label">查询链 '+(chainIndex+1)+' / '+lookupChain.length+'</span>'+
+      tr('<span class="chain-label">查询链 ')+(chainIndex+1)+' / '+lookupChain.length+'</span>'+
       '<div class="chain-nav">'+
         '<button type="button" class="chain-btn" data-chain-nav="-1"'+(prev?"":" disabled")+
-          ' aria-label="回到上一个词'+(prev?" "+esc(lookupChain[chainIndex-1].input):"")+'">‹ 上一个</button>'+
+          tr(' aria-label="回到上一个词')+(prev?" "+esc(lookupChain[chainIndex-1].input):"")+tr('">‹ 上一个</button>')+
         '<button type="button" class="chain-btn" data-chain-nav="1"'+(next?"":" disabled")+
-          ' aria-label="去下一个词'+(next?" "+esc(lookupChain[chainIndex+1].input):"")+'">下一个 ›</button>'+
+          tr(' aria-label="去下一个词')+(next?" "+esc(lookupChain[chainIndex+1].input):"")+tr('">下一个 ›</button>')+
       '</div>'+
     '</div>'+
-    '<div class="chain-trail" aria-label="查询链的词，点一个直接跳过去">'+trail+'</div>';
+    tr('<div class="chain-trail" aria-label="查询链的词，点一个直接跳过去">')+trail+'</div>';
   bar.hidden=false;
   bar.querySelectorAll("[data-chain-nav]").forEach(function(btn){
     btn.addEventListener("click",function(){
@@ -1261,7 +1892,7 @@ function goChain(i){
   chainIndex=i;
   var entry=lookupChain[i];
   translateReqId++; // cancel any in-flight translation: this jump wins
-  goBtn.disabled=false; goBtn.textContent="翻译";
+  goBtn.disabled=false; goBtn.textContent=tr("翻译");
   setStatus("");
   if(typeof hideVoicePanel==="function") hideVoicePanel();
   lastResult=cloneResult(entry.result);
@@ -1324,8 +1955,8 @@ function updateDir(){
   // (display:none via [hidden], so it takes no space) until text exists.
   speakInputBtn.hidden = t.length===0;
   var dir=detectDir(t);
-  dirPill.textContent = (dir==="zh-en" ? "中 → 英" : "英 → 中")+
-    (isSentenceInput(t,dir) ? " · 句子" : "");
+  dirPill.textContent = (dir==="zh-en" ? tr("中 → 英") : tr("英 → 中"))+
+    (isSentenceInput(t,dir) ? tr(" · 句子") : "");
   // Long input (a sentence) gets a smaller font and the dock box grows
   // (capped, then scrolls inside) so the sentence stays visible typing.
   qEl.classList.toggle("long-input", t.length>24);
@@ -1354,7 +1985,7 @@ function clearLookup(){
   qEl.value=""; updateDir();
   lastResult=null; // retyping the same word after 清空 counts as a fresh lookup
   translateReqId++; // a translation still in flight must not re-show after 清空
-  goBtn.disabled=false; goBtn.textContent="翻译";
+  goBtn.disabled=false; goBtn.textContent=tr("翻译");
   resetChain(); // 清空 ends the 查询链： the next lookup starts a fresh one
   document.getElementById("result").classList.remove("show");
   document.getElementById("dict").classList.remove("show");
@@ -1416,7 +2047,7 @@ function voiceButtons(mode){ // "listening" | "done" | "error"
   voiceAgainBtn.hidden   = mode==="listening";
   voiceCloseBtn.hidden   = mode==="listening";
   voiceConfirmBtn.disabled=false;
-  voiceConfirmBtn.textContent="确认结束";
+  voiceConfirmBtn.textContent=tr("确认结束");
   micZhBtn.classList.toggle("listening",
     mode==="listening" && voiceTarget==="lookup" && voiceLang==="zh-CN");
   micEnBtn.classList.toggle("listening",
@@ -1460,7 +2091,7 @@ function renderVoiceLive(){
     voiceText.textContent=live;
     voiceText.classList.remove("placeholder");
   }else{
-    voiceText.textContent = voiceLang==="zh-CN" ? "请说中文…" : "Please speak English…";
+    voiceText.textContent = voiceLang==="zh-CN" ? tr("请说中文…") : "Please speak English…";
     voiceText.classList.add("placeholder");
   }
 }
@@ -1468,8 +2099,8 @@ function voiceError(msg){
   voiceActive=false; voiceConfirming=false;
   clearTimeout(voiceFinalizeTimer);
   voiceAlts.innerHTML="";
-  showVoicePanel("error","语音输入没成功",msg,false,
-    "也可以点输入框，用键盘上的麦克风按钮语音输入。");
+  showVoicePanel("error",tr("语音输入没成功"),msg,false,
+    tr("也可以点输入框，用键盘上的麦克风按钮语音输入。"));
   voiceButtons("error");
 }
 function startVoice(lang,target){
@@ -1486,7 +2117,7 @@ function startVoice(lang,target){
   voiceTarget=target;
   placeVoicePanel();
   if(!SR){
-    voiceError("这个浏览器不支持网页语音识别。");
+    voiceError(tr("这个浏览器不支持网页语音识别。"));
     return;
   }
   var session=++voiceSession; // stale handlers from a previous recording check this
@@ -1494,10 +2125,10 @@ function startVoice(lang,target){
   voiceFinal=""; voiceInterim=""; voiceAltList=[];
   voiceConfirming=false; voiceCancelled=false; voiceRestarts=0;
   voiceAlts.innerHTML="";
-  showVoicePanel("", lang==="zh-CN" ? "正在听…请说中文" : "正在听…请说英文",
+  showVoicePanel("", lang==="zh-CN" ? tr("正在听…请说中文") : tr("正在听…请说英文"),
     "",true,target==="spell"
-      ? "说完后点「确认结束」，识别出的英文会填到拼写框，再点 ✓ 判对错。大小写和标点不用管。"
-      : "说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。");
+      ? tr("说完后点「确认结束」，识别出的英文会填到拼写框，再点 ✓ 判对错。大小写和标点不用管。")
+      : tr("说完后点「确认结束」，识别出的内容会填到输入框，再点「翻译」。词和句子都可以说。"));
   voiceButtons("listening");
   renderVoiceLive();
   recog=new SR();
@@ -1530,16 +2161,16 @@ function startVoice(lang,target){
     if(err==="aborted" || err==="no-speech") return; // onend decides restart/finish
     if(err==="not-allowed" || err==="service-not-allowed"){
       voiceCancelled=true;
-      voiceError("麦克风权限被拒绝了。请在浏览器地址栏或系统设置里允许这个网站使用麦克风，再试一次。");
+      voiceError(tr("麦克风权限被拒绝了。请在浏览器地址栏或系统设置里允许这个网站使用麦克风，再试一次。"));
     }else if(err==="audio-capture"){
       voiceCancelled=true;
-      voiceError("没有找到可用的麦克风。");
+      voiceError(tr("没有找到可用的麦克风。"));
     }else if(err==="network"){
       voiceCancelled=true;
-      voiceError("语音识别需要联网，网络好像不通，请检查后再试。");
+      voiceError(tr("语音识别需要联网，网络好像不通，请检查后再试。"));
     }else if(err==="language-not-supported"){
       voiceCancelled=true;
-      voiceError("这个浏览器不支持所选语言的语音识别。");
+      voiceError(tr("这个浏览器不支持所选语言的语音识别。"));
     }
     // other errors: let onend restart or finish with what we have
   };
@@ -1565,15 +2196,15 @@ function startVoice(lang,target){
   try{ recog.start(); }
   catch(e){
     voiceActive=false;
-    voiceError("麦克风没能打开，请再点一次试试。");
+    voiceError(tr("麦克风没能打开，请再点一次试试。"));
   }
 }
 function confirmVoice(){
   if(!voiceActive || voiceConfirming) return;
   voiceConfirming=true;
   voiceConfirmBtn.disabled=true;
-  voiceConfirmBtn.textContent="识别中…";
-  voiceTitle.textContent="正在识别…";
+  voiceConfirmBtn.textContent=tr("识别中…");
+  voiceTitle.textContent=tr("正在识别…");
   // If onend never fires (some browsers), finalize with what we have.
   voiceFinalizeTimer=setTimeout(finalizeVoice,1500);
   try{ if(recog) recog.stop(); else finalizeVoice(); }
@@ -1588,7 +2219,7 @@ function finalizeVoice(){
     combined=(combined+" "+voiceInterim).trim();
   var text=cleanVoiceText(combined,voiceLang);
   if(!text){
-    voiceError("没有识别到内容，请靠近麦克风、说清楚一点再试。");
+    voiceError(tr("没有识别到内容，请靠近麦克风、说清楚一点再试。"));
     return;
   }
   // Fill the box this recording was for, without activating it:
@@ -1596,7 +2227,7 @@ function finalizeVoice(){
   var spellInput=voiceTarget==="spell"
     ? document.getElementById("spellInput") : null;
   if(voiceTarget==="spell" && !spellInput){
-    voiceError("这道题已经过去了，识别结果没有填入。");
+    voiceError(tr("这道题已经过去了，识别结果没有填入。"));
     return;
   }
   if(spellInput) spellInput.value=text;
@@ -1604,11 +2235,11 @@ function finalizeVoice(){
   var alts=voiceAltList.filter(function(a){
     return a.toLowerCase()!==text.toLowerCase();
   }).slice(0,3);
-  showVoicePanel("done","已识别",text,false,spellInput
-    ? "确认无误后点 ✓ 判对错；不对可以直接改拼写框，或重新录音。"
-    : "确认无误后点「翻译」；不对可以直接改输入框，或重新录音。");
+  showVoicePanel("done",tr("已识别"),text,false,spellInput
+    ? tr("确认无误后点 ✓ 判对错；不对可以直接改拼写框，或重新录音。")
+    : tr("确认无误后点「翻译」；不对可以直接改输入框，或重新录音。"));
   voiceAlts.innerHTML = alts.length
-    ? "<span>也可能是：</span>"+alts.map(function(a){
+    ? tr("<span>也可能是：</span>")+alts.map(function(a){
         return '<button type="button" data-voice-alt="'+esc(a)+'">'+esc(a)+'</button>';
       }).join("")
     : "";
@@ -1835,7 +2466,7 @@ function hidePhotoPanel(clearResults){
 }
 function photoHead(title){
   return '<div class="photo-head"><span>'+esc(title)+'</span>'+
-    '<button class="photo-close" id="photoClose" aria-label="关闭">✕</button></div>';
+    tr('<button class="photo-close" id="photoClose" aria-label="关闭">✕</button></div>');
 }
 function attachPhotoClose(){
   var b=document.getElementById("photoClose");
@@ -1846,13 +2477,13 @@ function attachPhotoClose(){
 }
 function renderPhotoChooser(){
   showPhotoPanel(
-    photoHead("拍照查词")+
-    '<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，'+
-    '点你要查的那个就行。简单词会自动过滤，列表不会很长。'+
-    '照片只在这台设备上识别，不会上传。</div>'+
+    photoHead(tr("拍照查词"))+
+    tr('<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，')+
+    tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
+    tr('照片只在这台设备上识别，不会上传。</div>')+
     '<div class="photo-choices">'+
-      '<button class="photo-choice" id="photoCamera">'+ICONS.camera+'拍照</button>'+
-      '<button class="photo-choice" id="photoAlbum">'+ICONS.image+'从相册选</button>'+
+      '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
+      '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
     '</div>');
   attachPhotoClose();
   document.getElementById("photoCamera").addEventListener("click",function(){
@@ -1865,13 +2496,13 @@ function renderPhotoChooser(){
 }
 function renderPhotoProgress(statusText){
   showPhotoPanel(
-    photoHead("正在识别照片")+
+    photoHead(tr("正在识别照片"))+
     (photoPreviewUrl
-      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+tr('" alt="你选的照片" />') : '')+
     '<div class="photo-progress indeterminate" id="photoProgressWrap">'+
       '<i id="photoProgressBar"></i></div>'+
     '<div class="photo-status" id="photoStatusText">'+esc(statusText)+'</div>'+
-    '<div class="photo-actions"><button id="photoOcrCancel">取消识别</button></div>');
+    tr('<div class="photo-actions"><button id="photoOcrCancel">取消识别</button></div>'));
   attachPhotoClose();
   document.getElementById("photoOcrCancel").addEventListener("click",function(){
     cancelPhotoOcr();
@@ -1895,13 +2526,13 @@ function setPhotoProgress(statusText,pct){
 }
 function renderPhotoError(msg){
   showPhotoPanel(
-    photoHead("照片识别没成功")+
+    photoHead(tr("照片识别没成功"))+
     (photoPreviewUrl
-      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+tr('" alt="你选的照片" />') : '')+
     '<div class="photo-status">'+esc(msg)+'</div>'+
     '<div class="photo-actions">'+
-      '<button class="photo-primary" id="photoRetry">换一张照片</button>'+
-      '<button id="photoErrorClose">关闭</button></div>',true);
+      tr('<button class="photo-primary" id="photoRetry">换一张照片</button>')+
+      tr('<button id="photoErrorClose">关闭</button></div>'),true);
   attachPhotoClose();
   document.getElementById("photoRetry").addEventListener("click",renderPhotoChooser);
   document.getElementById("photoErrorClose").addEventListener("click",function(){
@@ -1918,35 +2549,35 @@ function ocrChipsHtml(list,isSimple){
 function renderPhotoResults(){
   var total=photoPrimary.length+photoSecondary.length;
   if(!total){
-    renderPhotoError("这张照片里没有识别出英文单词。"+
-      "换一张更清楚、光线更好、把文字拍正的照片试试；"+
-      "如果文字很小，靠近一点拍，或者只拍你要查的那一段。");
+    renderPhotoError(tr("这张照片里没有识别出英文单词。")+
+      tr("换一张更清楚、光线更好、把文字拍正的照片试试；")+
+      tr("如果文字很小，靠近一点拍，或者只拍你要查的那一段。"));
     return;
   }
   var showAll=photoPrimary.length===0 || photoShowSecondary;
   showPhotoPanel(
-    photoHead("照片里的单词")+
+    photoHead(tr("照片里的单词"))+
     (photoPreviewUrl
-      ? '<img class="photo-preview" src="'+photoPreviewUrl+'" alt="你选的照片" />' : '')+
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+tr('" alt="你选的照片" />') : '')+
     '<div class="photo-hint">'+
       (photoPrimary.length
-        ? '已过滤掉简单词，难一点的排在前面。点一个词就查它。'
-        : '照片里都是常见词，已全部列出。点一个词就查它。')+
+        ? tr('已过滤掉简单词，难一点的排在前面。点一个词就查它。')
+        : tr('照片里都是常见词，已全部列出。点一个词就查它。'))+
     '</div>'+
     (photoPrimary.length
       ? '<div class="ocr-chips">'+ocrChipsHtml(photoPrimary,false)+'</div>' : '')+
     (photoSecondary.length && !showAll
-      ? '<button class="ocr-more" id="photoShowMore">显示简单词和其余 '+
-        photoSecondary.length+' 个词</button>'
+      ? tr('<button class="ocr-more" id="photoShowMore">显示简单词和其余 ')+
+        photoSecondary.length+tr(' 个词</button>')
       : '')+
     (photoSecondary.length && showAll
       ? '<div class="ocr-chips">'+ocrChipsHtml(photoSecondary,true)+'</div>'+
         (photoPrimary.length
-          ? '<button class="ocr-more" id="photoShowLess">收起简单词</button>' : '')
+          ? tr('<button class="ocr-more" id="photoShowLess">收起简单词</button>') : '')
       : '')+
     '<div class="photo-actions">'+
-      '<button id="photoRetake">换一张照片</button>'+
-      '<button id="photoDone">关闭</button></div>');
+      tr('<button id="photoRetake">换一张照片</button>')+
+      tr('<button id="photoDone">关闭</button></div>'));
   attachPhotoClose();
   photoPanel.querySelectorAll("[data-ocr-word]").forEach(function(chip){
     chip.addEventListener("click",function(){
@@ -1970,10 +2601,10 @@ function renderPhotoResults(){
 function renderPhotoSummary(){
   showPhotoPanel(
     '<div class="photo-summary">'+
-      '<div class="picked">已选照片里的 <b>'+esc(photoSelected)+'</b>，正在查。'+
-      '想查照片里的其他词，点右边。</div>'+
-      '<button id="photoPickMore">选其他词</button>'+
-      '<button id="photoSummaryClose">关闭</button>'+
+      tr('<div class="picked">已选照片里的 <b>')+esc(photoSelected)+tr('</b>，正在查。')+
+      tr('想查照片里的其他词，点右边。</div>')+
+      tr('<button id="photoPickMore">选其他词</button>')+
+      tr('<button id="photoSummaryClose">关闭</button>')+
     '</div>');
   document.getElementById("photoPickMore").addEventListener("click",renderPhotoResults);
   document.getElementById("photoSummaryClose").addEventListener("click",function(){
@@ -2097,30 +2728,30 @@ function handlePhotoFile(file){
   photoPreviewUrl=URL.createObjectURL(file);
   var firstUse=!window.Tesseract && !ocrWorker;
   renderPhotoProgress(firstUse
-    ? "第一次使用，正在下载识别引擎（需要联网，稍等一下）…"
-    : "正在读取照片…");
+    ? tr("第一次使用，正在下载识别引擎（需要联网，稍等一下）…")
+    : tr("正在读取照片…"));
   ocrProgressHandler=function(m){
     if(gen!==photoGen || !m) return;
     if(m.status==="recognizing text"){
-      setPhotoProgress("正在识别照片里的单词…",(m.progress||0)*100);
+      setPhotoProgress(tr("正在识别照片里的单词…"),(m.progress||0)*100);
     }else if(m.status==="loading language traineddata" ||
              m.status==="initializing api" ||
              m.status==="initializing tesseract"){
-      setPhotoProgress("正在准备英文识别，第一次会久一点…",null);
+      setPhotoProgress(tr("正在准备英文识别，第一次会久一点…"),null);
     }else if(m.status==="loading tesseract core"){
-      setPhotoProgress("正在加载识别引擎…",null);
+      setPhotoProgress(tr("正在加载识别引擎…"),null);
     }
   };
   prepareOcrCanvas(file).then(function(canvas){
     if(gen!==photoGen) return null;
     return getOcrWorker().then(function(worker){
       if(gen!==photoGen) return null;
-      setPhotoProgress("正在识别照片里的单词…",0);
+      setPhotoProgress(tr("正在识别照片里的单词…"),0);
       return worker.recognize(canvas);
     });
   }).then(function(result){
     if(gen!==photoGen || !result) return null;
-    setPhotoProgress("正在整理单词，过滤简单词…",null);
+    setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
     var words=(result.data && result.data.words) || [];
     if(!words.length && result.data && result.data.text){
       words=result.data.text.split(/\s+/).filter(Boolean)
@@ -2139,10 +2770,10 @@ function handlePhotoFile(file){
     photoBusy=false;
     ocrProgressHandler=null;
     var msg=(err && err.message==="engine")
-      ? "识别引擎没能下载下来。第一次使用需要联网下载，检查网络后换一张照片再试。"
+      ? tr("识别引擎没能下载下来。第一次使用需要联网下载，检查网络后换一张照片再试。")
       : (err && err.message==="decode")
-        ? "这张照片打不开。换一张 JPG 或 PNG 照片试试。"
-        : "识别时出了问题。换一张更清楚的照片再试一次。";
+        ? tr("这张照片打不开。换一张 JPG 或 PNG 照片试试。")
+        : tr("识别时出了问题。换一张更清楚的照片再试一次。");
     renderPhotoError(msg);
   });
 }
@@ -2394,11 +3025,11 @@ function doTranslate(source){
   var text=qEl.value.trim();
   // Empty: do not auto-activate the input — the user taps the box
   // themselves when they want to type.
-  if(!text){ setStatus("先点输入框，输入单词、中文或一句话。"); return; }
+  if(!text){ setStatus(tr("先点输入框，输入单词、中文或一句话。")); return; }
   qEl.blur(); // dismiss the keyboard so the result is fully visible
   var dir=detectDir(text);
   var kind=isSentenceInput(text,dir) ? "sentence" : "word";
-  goBtn.disabled=true; goBtn.textContent="翻译中…"; setStatus("");
+  goBtn.disabled=true; goBtn.textContent=tr("翻译中…"); setStatus("");
   var reqId=++translateReqId;
   // Validated pipeline (see translateChecked): Google dictionary results
   // first, then a second Google host, then exact-match-only MyMemory.
@@ -2437,11 +3068,11 @@ function doTranslate(source){
     })
     .catch(function(){
       if(reqId!==translateReqId) return;
-      setStatus("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。",true);
+      setStatus(tr("没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。"),true);
     })
     .then(function(){
       if(reqId!==translateReqId) return; // the superseding action already reset the button
-      goBtn.disabled=false; goBtn.textContent="翻译";
+      goBtn.disabled=false; goBtn.textContent=tr("翻译");
     });
 }
 
@@ -2545,17 +3176,18 @@ function renderResult(word){
     var totalTerms=0;
     r.groups.forEach(function(g){ totalTerms+=g.items.length; });
     if(totalTerms>1 || r.groups.length>1){
-      groupsHtml='<div class="meanings"><h4>'+(r.dir==="zh-en"?"英文的多种译法":"中文的多种译法")+'</h4>'+
-        '<div class="meanings-hint">点任意一个，就把复习时记的意思换成它</div>'+
+      groupsHtml='<div class="meanings"><h4>'+(r.dir==="zh-en"?tr("英文的多种译法"):tr("中文的多种译法"))+'</h4>'+
+        tr('<div class="meanings-hint">点任意一个，就把复习时记的意思换成它</div>')+
         r.groups.map(function(g){
-          var posZh=POS_ZH[g.pos.toLowerCase()]||"";
+          // English UI: the English part of speech alone (no Chinese gloss).
+          var posZh=uiLang==="en" ? "" : (POS_ZH[g.pos.toLowerCase()]||"");
           var label=posZh ? esc(posZh)+'<span>'+esc(g.pos)+'</span>' : esc(g.pos);
           return (g.pos?'<div class="pos-label">'+label+'</div>':'')+
             g.items.map(function(it){
               var selected=it.term===r.translation;
               return '<button class="meaning-row'+(selected?" selected":"")+'" data-alt="'+esc(it.term)+'">'+
                 '<span class="term">'+esc(it.term)+'</span>'+
-                (selected?'<span class="pick">复习记这个</span>':'')+
+                (selected?tr('<span class="pick">复习记这个</span>'):'')+
                 (it.reverse.length?'<span class="rev">'+it.reverse.map(function(x){
                   return '<i>'+esc(x)+'</i>';
                 }).join("")+'</span>':'')+
@@ -2568,13 +3200,13 @@ function renderResult(word){
   var keyWords=isSentence
     ? sentenceKeyWords(r.dir==="zh-en" ? r.translation : r.input) : [];
   var keyHtml=keyWords.length
-    ? '<div class="key-words"><h4>这句里的重点词</h4>'+
-      '<div class="key-words-hint">点一个词，单独查它，也会记入复习</div>'+
+    ? tr('<div class="key-words"><h4>这句里的重点词</h4>')+
+      tr('<div class="key-words-hint">点一个词，单独查它，也会记入复习</div>')+
       '<div class="key-word-chips">'+keyWords.map(function(w){
         return '<button class="chip" data-key-word="'+esc(w)+'">'+esc(w)+'</button>';
       }).join("")+'</div></div>'
     : "";
-  var delLabel=isSentence ? "删掉这句" : "删掉这个词";
+  var delLabel=isSentence ? tr("删掉这句") : tr("删掉这个词");
   /* 音标 for the English side of a word/short-phrase lookup (sentences
      keep 朗读/慢速 instead). 英→中： word + IPA + speaker above the
      Chinese; 中→英： IPA + speaker under the big English. The IPA
@@ -2588,10 +3220,10 @@ function renderResult(word){
   var phonSpan=showPhon
     ? '<span class="phonetic'+(cachedPhon===undefined?" loading":"")+
       '" id="resultPhon" data-en="'+esc(phonKey)+'">'+
-      esc(cachedPhon===undefined ? "音标…" : cachedPhon)+'</span>'
+      esc(cachedPhon===undefined ? tr("音标…") : cachedPhon)+'</span>'
     : "";
   var enSpeak=showPhon
-    ? '<button class="icon-btn en-speak" id="speakEnglish" aria-label="朗读英文 '+
+    ? tr('<button class="icon-btn en-speak" id="speakEnglish" aria-label="朗读英文 ')+
       esc(english)+'">'+ICONS.speaker+'</button>'
     : "";
   var enLineAbove=(showPhon && r.dir==="en-zh")
@@ -2607,21 +3239,21 @@ function renderResult(word){
     '<div class="to'+(isSentence?" sentence":"")+'">'+
       '<span class="to-text">'+esc(r.translation)+'</span>'+
       '<button type="button" class="edit-translation-btn" id="editTranslation"'+
-        ' aria-label="编辑重查：把「'+esc(r.translation)+'」放入查词框" title="编辑重查">'+
+        tr(' aria-label="编辑重查：把「')+esc(r.translation)+tr('」放入查词框" title="编辑重查">')+
         ICONS.edit+
       '</button>'+
     '</div>'+
     enLineBelow+
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
-    '<div class="meta"><span class="saved-note">已记入复习计划 · '+esc(dueLabel(word))+'（查过 '+word.count+' 次'+
-      (r.relookup&&r.relookup.counted?' · 重查记为遗忘':
-       r.relookup&&r.relookup.relookup&&!r.relookup.view?' · 刚查过，不重复记':'')+
-      '）</span>'+alts+'</div>'+
+    tr('<div class="meta"><span class="saved-note">已记入复习计划 · ')+esc(dueLabel(word))+tr('（查过 ')+word.count+tr(' 次')+
+      (r.relookup&&r.relookup.counted?tr(' · 重查记为遗忘'):
+       r.relookup&&r.relookup.relookup&&!r.relookup.view?tr(' · 刚查过，不重复记'):'')+
+      tr('）</span>')+alts+'</div>'+
     groupsHtml+keyHtml+
     '<div class="tools">'+
-      '<button class="tool-btn" id="speakResult">'+ICONS.speaker+'朗读</button>'+
-      (isSentence ? '<button class="tool-btn" id="speakSlowResult">'+ICONS.speaker+'慢速</button>' : '')+
-      '<button class="tool-btn" id="copyResult">'+ICONS.copy+'复制</button>'+
+      '<button class="tool-btn" id="speakResult">'+ICONS.speaker+tr('朗读</button>')+
+      (isSentence ? '<button class="tool-btn" id="speakSlowResult">'+ICONS.speaker+tr('慢速</button>') : '')+
+      '<button class="tool-btn" id="copyResult">'+ICONS.copy+tr('复制</button>')+
       '<button class="tool-btn danger" id="delResult">'+ICONS.trash+delLabel+'</button>'+
     '</div>';
   box.classList.add("show");
@@ -2660,12 +3292,12 @@ function renderResult(word){
     });
   });
   document.getElementById("copyResult").addEventListener("click",function(){
-    if(navigator.clipboard) navigator.clipboard.writeText(r.translation).then(function(){toast("已复制");});
+    if(navigator.clipboard) navigator.clipboard.writeText(r.translation).then(function(){toast(tr("已复制"));});
   });
   var del=document.getElementById("delResult");
   del.addEventListener("click",function(){
     if(!del.classList.contains("confirming")){
-      del.classList.add("confirming"); del.textContent="确认删除？";
+      del.classList.add("confirming"); del.textContent=tr("确认删除？");
       setTimeout(function(){ if(del.isConnected){del.classList.remove("confirming"); del.innerHTML=ICONS.trash+delLabel;} },3000);
       return;
     }
@@ -2674,7 +3306,7 @@ function renderResult(word){
     resetChain(); // the word on screen is gone; its chain goes with it
     box.classList.remove("show");
     document.getElementById("dict").classList.remove("show");
-    toast("已删除，不会出现在复习里");
+    toast(tr("已删除，不会出现在复习里"));
     renderRecent(); refreshBadge();
   });
   box.querySelectorAll("[data-alt]").forEach(function(chip){
@@ -2701,7 +3333,7 @@ function renderResult(word){
         entry.result=cloneResult(r);
         entry.dictWord=r.dir==="zh-en" ? t : r.input;
       }
-      toast("已换成这个译法，复习时按这个记");
+      toast(tr("已换成这个译法，复习时按这个记"));
     });
   });
 }
@@ -2823,7 +3455,7 @@ function linkifyDefText(text,headword){
       else lookup=lookup.replace(/n't$/,"");
       return '<button type="button" class="def-word'+
         (isCommonDefWord(lower)?"":" uncommon")+
-        '" data-def-word="'+esc(lookup)+'" aria-label="查词 '+esc(lookup)+'">'+
+        '" data-def-word="'+esc(lookup)+tr('" aria-label="查词 ')+esc(lookup)+'">'+
         esc(part)+'</button>';
     }).join("");
 }
@@ -2841,12 +3473,12 @@ function attachDefWords(box){
 }
 function examplesHtml(examples,headword){
   if(!examples.length) return "";
-  return '<div class="examples"><h4>例句</h4>'+
+  return tr('<div class="examples"><h4>例句</h4>')+
     examples.map(function(ex,i){
       return '<div class="example"><div class="ex-body">'+
         '<div class="ex-en">'+linkifyDefText(ex,headword)+'</div>'+
-        '<div class="ex-zh" data-ex-zh="'+i+'">中文翻译中…</div></div>'+
-        '<button class="icon-btn" data-ex-speak="'+i+'" aria-label="朗读例句">'+ICONS.speaker+'</button></div>';
+        '<div class="ex-zh" data-ex-zh="'+i+tr('">中文翻译中…</div></div>')+
+        '<button class="icon-btn" data-ex-speak="'+i+tr('" aria-label="朗读例句">')+ICONS.speaker+'</button></div>';
     }).join("")+'</div>';
 }
 function attachExamples(examples,reqId){
@@ -2927,7 +3559,7 @@ function fillPhoneticEls(key,phon){
   document.querySelectorAll(".js-dict-phon").forEach(function(s){
     if(s.dataset.en!==key) return;
     if(phon) s.textContent=phon;
-    else if(s.textContent==="音标…") s.textContent=""; // keep MW's \…\ if shown
+    else if(s.textContent===tr("音标…")) s.textContent=""; // keep MW's \…\ if shown
   });
   var dp=document.getElementById("dailyPhon");
   if(dp && dp.dataset.en===key) dp.textContent=phon;
@@ -2997,8 +3629,8 @@ function fetchRelated(word){
 function attachRelated(reqId,extraSyn){
   var el=document.getElementById("relatedBox");
   if(!el || !dictRelatedPromise) return;
-  el.innerHTML='<div class="related"><h4>近义词与反义词</h4>'+
-    '<p class="rel-empty">查询中…</p></div>';
+  el.innerHTML=tr('<div class="related"><h4>近义词与反义词</h4>')+
+    tr('<p class="rel-empty">查询中…</p></div>');
   dictRelatedPromise.then(function(rel){
     if(reqId!==dictReqId) return;
     var box=document.getElementById("relatedBox");
@@ -3007,8 +3639,8 @@ function attachRelated(reqId,extraSyn){
       return a.map(function(x){return x.toLowerCase();}).indexOf(t.toLowerCase())===i;
     }).slice(0,10);
     if(!syn.length && !rel.ant.length){
-      box.innerHTML='<div class="related"><h4>近义词与反义词</h4>'+
-        '<p class="rel-empty">暂时没有找到这个词的近义词或反义词。</p></div>';
+      box.innerHTML=tr('<div class="related"><h4>近义词与反义词</h4>')+
+        tr('<p class="rel-empty">暂时没有找到这个词的近义词或反义词。</p></div>');
       return;
     }
     function chips(list,isAnt){
@@ -3019,10 +3651,10 @@ function attachRelated(reqId,extraSyn){
     }
     box.innerHTML='<div class="related">'+
       (syn.length
-        ? '<h4>近义词<span>点一个反查中文，确认是不是你想表达的那个意思</span></h4>'+chips(syn,false)
+        ? tr('<h4>近义词<span>点一个反查中文，确认是不是你想表达的那个意思</span></h4>')+chips(syn,false)
         : '')+
       (rel.ant.length
-        ? '<h4 class="ant-title">反义词</h4>'+chips(rel.ant,true)
+        ? tr('<h4 class="ant-title">反义词</h4>')+chips(rel.ant,true)
         : '')+
       '</div>';
     box.querySelectorAll("[data-rel]").forEach(function(chip){
@@ -3040,7 +3672,7 @@ function loadDict(english){
   if(!word || word.split(/\s+/).length>2){ box.classList.remove("show"); return; }
   var reqId=++dictReqId;
   dictRelatedPromise=fetchRelated(word);
-  box.innerHTML='<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">查询中…</p>';
+  box.innerHTML=tr('<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">查询中…</p>');
   box.classList.add("show");
   var key=(state.settings.mwKey||"").trim();
   if(key){
@@ -3058,8 +3690,8 @@ function loadMW(word,key,reqId){
     if(reqId!==dictReqId) return;
     var box=document.getElementById("dict");
     if(!Array.isArray(data) || !data.length || typeof data[0]==="string"){
-      box.innerHTML='<h3>Merriam-Webster 释义</h3><p style="color:var(--muted);margin:10px 0 0">MW 词典里没有找到 “'+esc(word)+'”'+
-        (Array.isArray(data)&&data.length ? '，你是不是想查：'+linkifyDefText(data.slice(0,5).join("、"),word) : '')+'。</p>'+
+      box.innerHTML=tr('<h3>Merriam-Webster 释义</h3><p style="color:var(--muted);margin:10px 0 0">MW 词典里没有找到 “')+esc(word)+'”'+
+        (Array.isArray(data)&&data.length ? tr('，你是不是想查：')+linkifyDefText(data.slice(0,5).join(tr("、")),word) : '')+tr('。</p>')+
         '<div id="relatedBox"></div>';
       attachDefWords(box);
       attachRelated(reqId,[]);
@@ -3079,13 +3711,13 @@ function loadMW(word,key,reqId){
     });
     var ipa=phoneticCache[word];
     var phonText=(ipa!==undefined && ipa) ? ipa
-      : (pr ? "\\ "+pr+" \\" : (ipa===undefined ? "音标…" : ""));
+      : (pr ? "\\ "+pr+" \\" : (ipa===undefined ? tr("音标…") : ""));
     var extras={ examples:[], also:[] };
     entries.forEach(function(e){ collectMWExtras(e,extras); });
     var examples=extras.examples.slice(0,3);
-    var html='<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">'+esc(hw)+'</span>'+
+    var html=tr('<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">')+esc(hw)+'</span>'+
       '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phonText)+'</span>'+
-      '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
+      tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
         e.shortdef.map(function(d){
@@ -3121,9 +3753,9 @@ function loadFreeDict(word,mwFailed,reqId){
         });
       });
       examples=examples.slice(0,3);
-      var html='<h3>英文释义</h3><div class="head"><span class="word">'+esc(entry.word||word)+'</span>'+
+      var html=tr('<h3>英文释义</h3><div class="head"><span class="word">')+esc(entry.word||word)+'</span>'+
         '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phon)+'</span>'+
-        '<button class="icon-btn" id="speakDict" aria-label="朗读单词">'+ICONS.speaker+'</button></div>';
+        tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
           (m.definitions||[]).slice(0,3).map(function(d){
@@ -3132,8 +3764,8 @@ function loadFreeDict(word,mwFailed,reqId){
       });
       html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
         '<div class="src">'+(mwFailed
-          ? 'Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。'
-          : '在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。')+'</div>';
+          ? tr('Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。')
+          : tr('在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。'))+'</div>';
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
       if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
@@ -3143,7 +3775,7 @@ function loadFreeDict(word,mwFailed,reqId){
     })
     .catch(function(){
       if(reqId!==dictReqId) return;
-      box.innerHTML='<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">词典里没有找到 “'+esc(word)+'” 的释义，翻译结果不受影响。</p>'+
+      box.innerHTML=tr('<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">词典里没有找到 “')+esc(word)+tr('” 的释义，翻译结果不受影响。</p>')+
         '<div id="relatedBox"></div>';
       attachRelated(reqId,[]);
     });
@@ -3160,7 +3792,7 @@ function renderRecent(){
   box.style.display="block";
   document.getElementById("recentList").innerHTML=recent.map(function(w){
     return '<button class="recent-chip" data-relookup="'+esc(w.input)+'" title="'+esc(w.en)+' · '+esc(w.zh)+'">'+
-      (recordKind(w)==="sentence" ? '<i class="kind-tag">句</i>' : '')+
+      (recordKind(w)==="sentence" ? tr('<i class="kind-tag">句</i>') : '')+
       esc(w.en)+'<span>'+esc(w.zh)+'</span></button>';
   }).join("");
   box.querySelectorAll("[data-relookup]").forEach(function(chip){
@@ -3200,7 +3832,7 @@ function setMode(m){
 /* ---------- memory-curve scheduling ----------
    Base ladder INTERVALS (1/3/7/14/30/60/90 days), adjusted per word:
    - four honest grades instead of remembered/forgotten, because
-     "模糊" is real information a binary button throws away;
+     tr("模糊") is real information a binary button throws away;
    - a per-word ease factor (ef, SM-2 style): words that keep being
      forgotten grow their interval slower, easy words faster;
    - reviewing EARLY (spare-time practice before the due date) still
@@ -3284,15 +3916,15 @@ function fmtClock(ts){
 }
 function fmtDuration(ms){
   var sec=Math.max(0,Math.round(ms/1000));
-  if(sec<60) return sec+" 秒";
+  if(sec<60) return sec+tr(" 秒");
   var min=Math.floor(sec/60);
-  return min+" 分"+(sec%60?(" "+(sec%60)+" 秒"):"");
+  return min+tr(" 分")+(sec%60?(" "+(sec%60)+tr(" 秒")):"");
 }
 function sessionTimeNote(startedAt,finishedAt){
   if(!startedAt) return "";
-  return fmtClock(startedAt)+" 开始，用时 "+
+  return fmtClock(startedAt)+tr(" 开始，用时 ")+
     fmtDuration((finishedAt||Date.now())-startedAt)+
-    "，时间和结果已记入记忆分析。";
+    tr("，时间和结果已记入记忆分析。");
 }
 
 /* ---------- memory-event log （遗忘分析的数据） ----------
@@ -3538,9 +4170,9 @@ function dailyProgHtml(counts,done,total){
   var pct=total?Math.round(done/total*100):0;
   return '<div class="daily-prog">'+
     (total?'<div class="progress"><i style="width:'+pct+'%"></i></div>':'')+
-    '<div class="d-line"><span class="d-done">今日进度 <b>'+done+' / '+total+'</b></span>'+
-    '<span>到期 <b>'+counts.due+'</b> · 新查 <b>'+counts.fresh+
-      '</b> · 薄弱 <b>'+counts.weak+'</b></span></div></div>';
+    tr('<div class="d-line"><span class="d-done">今日进度 <b>')+done+' / '+total+'</b></span>'+
+    tr('<span>到期 <b>')+counts.due+tr('</b> · 新查 <b>')+counts.fresh+
+      tr('</b> · 薄弱 <b>')+counts.weak+'</b></span></div></div>';
 }
 function startDaily(force){
   var pool=dailyPool(state.words,Date.now(),DAILY_LIMIT,!!force);
@@ -3645,17 +4277,17 @@ function renderDaily(){
         s?s.counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false).counts,
         s?s.done:0, s?s.total:0)+
       '<div class="card empty"><div class="big">'+
-      (finished?"这一组练完了":"今天这一组已经练完了")+'</div>'+
+      (finished?tr("这一组练完了"):tr("今天这一组已经练完了"))+'</div>'+
       '<p>'+(finished
-        ? '这一轮 '+s.total+' 条：很熟 '+s.tally[3]+' · 记得 '+s.tally[2]+
-          ' · 模糊 '+s.tally[1]+' · 忘了 '+s.tally[0]+
-          '。忘了和模糊的会很快再出现，记得牢的已经排到更远的下次。'
-        : '到期和今天新查的都处理过了。')+
-      (next?' 下一条'+esc(dueLabel(next))+'。':'')+
+        ? tr('这一轮 ')+s.total+tr(' 条：很熟 ')+s.tally[3]+tr(' · 记得 ')+s.tally[2]+
+          tr(' · 模糊 ')+s.tally[1]+tr(' · 忘了 ')+s.tally[0]+
+          tr('。忘了和模糊的会很快再出现，记得牢的已经排到更远的下次。')
+        : tr('到期和今天新查的都处理过了。'))+
+      (next?tr(' 下一条')+esc(dueLabel(next))+tr('。'):'')+
       (finished?' '+esc(sessionTimeNote(s.startedAt,s.finishedAt)):'')+'</p>'+
       '<div class="daily-done-btns">'+
-      '<button class="primary-btn" id="dailyAgain">提前再练一组</button>'+
-      '<button class="ghost-btn" id="dailyToQuiz">去考试</button></div></div>';
+      tr('<button class="primary-btn" id="dailyAgain">提前再练一组</button>')+
+      tr('<button class="ghost-btn" id="dailyToQuiz">去考试</button></div></div>');
     document.getElementById("dailyAgain").addEventListener("click",function(){ startDaily(true); });
     document.getElementById("dailyToQuiz").addEventListener("click",function(){ setMode("quiz"); });
     refreshBadge();
@@ -3682,34 +4314,34 @@ function renderDaily(){
     var moves=shouldMoveSchedule(w,g,Date.now(),!s.force);
     return '<button class="g'+g+'" data-grade="'+g+'">'+
       (g===0?"← ":"")+label+(g===2?" →":"")+'<small>'+
-      (g===0?"本轮再现":(!moves?"只记录":(d===1?"明天":d+" 天后")))+
+      (g===0?tr("本轮再现"):(!moves?tr("只记录"):(d===1?tr("明天"):d+tr(" 天后"))))+
       '</small></button>';
   }
   body.innerHTML=dailyProgHtml(s.counts,s.done,s.total)+
     '<div class="card flash daily-flash'+(isSentence?" sentence":"")+(s.revealed?" revealed":"")+'" id="dailyCard">'+
-      '<div class="swipe-stamp yes" aria-hidden="true">记得</div>'+
-      '<div class="swipe-stamp no" aria-hidden="true">忘了</div>'+
-      '<div class="daily-top"><span class="cat-tag '+cat+'">'+CAT_LABEL[cat]+(isRetry?" · 本轮再确认":"")+'</span>'+
+      tr('<div class="swipe-stamp yes" aria-hidden="true">记得</div>')+
+      tr('<div class="swipe-stamp no" aria-hidden="true">忘了</div>')+
+      '<div class="daily-top"><span class="cat-tag '+cat+'">'+tr(CAT_LABEL[cat])+(isRetry?tr(" · 本轮再确认"):"")+'</span>'+
       '<span class="side-label">'+(isSentence
-        ? '句子 · 先说出英文怎么说'
-        : dir==="en-zh" ? '英文 · 先想中文意思' : '中文 · 先想英文怎么拼')+'</span>'+
-      '<button class="icon-btn" id="speakDaily" aria-label="朗读">'+ICONS.speaker+'</button></div>'+
+        ? tr('句子 · 先说出英文怎么说')
+        : dir==="en-zh" ? tr('英文 · 先想中文意思') : tr('中文 · 先想英文怎么拼'))+'</span>'+
+      tr('<button class="icon-btn" id="speakDaily" aria-label="朗读">')+ICONS.speaker+'</button></div>'+
       '<div class="front">'+esc(frontText)+'</div>'+
       '<div class="back">'+esc(backText)+
         (isSentence?'':'<div class="back-phon" id="dailyPhon" data-en="'+
           esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>')+
         (otherMeanings.length
-          ? '<div class="back-meanings">其他译法：'+esc(otherMeanings.join("、"))+'</div>' : '')+
+          ? tr('<div class="back-meanings">其他译法：')+esc(otherMeanings.join(tr("、")))+'</div>' : '')+
       '</div>'+
-      '<div class="tap-hint">想好了点卡片看答案</div>'+
+      tr('<div class="tap-hint">想好了点卡片看答案</div>')+
     '</div>'+
     (s.revealed
       ? (isRetry
         ? '<div class="grade-row two show">'+
-            '<button class="g0" data-grade="0">← 还是忘了<small>明天再复习</small></button>'+
-            '<button class="g2" data-grade="2">想起来了 →<small>下次按计划</small></button></div>'
-        : '<div class="grade-row show">'+gradeBtn(0,"忘了")+gradeBtn(1,"模糊")+
-            gradeBtn(2,"记得")+gradeBtn(3,"很熟")+'</div>')
+            tr('<button class="g0" data-grade="0">← 还是忘了<small>明天再复习</small></button>')+
+            tr('<button class="g2" data-grade="2">想起来了 →<small>下次按计划</small></button></div>')
+        : '<div class="grade-row show">'+gradeBtn(0,tr("忘了"))+gradeBtn(1,tr("模糊"))+
+            gradeBtn(2,tr("记得"))+gradeBtn(3,tr("很熟"))+'</div>')
       : '');
   if(!isSentence) loadPhonetic(w.en);
   document.getElementById("dailyCard").addEventListener("click",function(e){
@@ -3776,9 +4408,9 @@ function wordById(id){ return state.words.filter(function(w){return w.id===id;})
 function renderReviewHome(){
   var body=document.getElementById("reviewBody");
   if(state.words.length===0){
-    body.innerHTML='<div class="card empty"><div class="big">还没有可以复习的内容</div>'+
-      '<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，「每日训练」会按记忆曲线把到期的、新查的和容易忘的混成一组：先想再翻卡，按忘了 / 模糊 / 记得 / 很熟评分，下次间隔随之调整，直到记住。</p>'+
-      '<button class="primary-btn" id="goLookup">去查词</button></div>';
+    body.innerHTML=tr('<div class="card empty"><div class="big">还没有可以复习的内容</div>')+
+      tr('<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，「每日训练」会按记忆曲线把到期的、新查的和容易忘的混成一组：先想再翻卡，按忘了 / 模糊 / 记得 / 很熟评分，下次间隔随之调整，直到记住。</p>')+
+      tr('<button class="primary-btn" id="goLookup">去查词</button></div>');
     document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
@@ -3814,13 +4446,13 @@ function renderFlash(){
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
     if(!session.finishedAt) session.finishedAt=Date.now();
-    body.innerHTML='<div class="card empty"><div class="big">复习完成</div>'+
-      '<p>这一轮 '+session.total+' 条：记得 '+session.remembered+' 条，不记得 '+session.forgot+' 条。'+
-      '不记得的明天会再出现。 '+
+    body.innerHTML=tr('<div class="card empty"><div class="big">复习完成</div>')+
+      tr('<p>这一轮 ')+session.total+tr(' 条：记得 ')+session.remembered+tr(' 条，不记得 ')+session.forgot+tr(' 条。')+
+      tr('不记得的明天会再出现。 ')+
       esc(sessionTimeNote(session.startedAt,session.finishedAt))+'</p>'+
       '<div class="daily-done-btns">'+
-      '<button class="primary-btn" id="flashAgain">再来一轮</button>'+
-      '<button class="ghost-btn" id="flashToQuiz">去考试</button></div></div>';
+      tr('<button class="primary-btn" id="flashAgain">再来一轮</button>')+
+      tr('<button class="ghost-btn" id="flashToQuiz">去考试</button></div></div>');
     document.getElementById("flashAgain").addEventListener("click",function(){ startFlash(); });
     document.getElementById("flashToQuiz").addEventListener("click",function(){ setMode("quiz"); });
     refreshBadge();
@@ -3845,33 +4477,33 @@ function renderFlash(){
   var phon=(!isSentence && phoneticCache[String(w.en).trim().toLowerCase()])||"";
   body.innerHTML=
     '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
-    '<div class="progress-label"><span>闪卡 · '+session.done+' / '+session.total+
-    (session.dueCount?' · 到期 '+session.dueCount+' 条在前':' · 没到期也能练')+
-    '</span><span>还剩 '+session.queue.length+' 条</span></div>'+
+    tr('<div class="progress-label"><span>闪卡 · ')+session.done+' / '+session.total+
+    (session.dueCount?tr(' · 到期 ')+session.dueCount+tr(' 条在前'):tr(' · 没到期也能练'))+
+    tr('</span><span>还剩 ')+session.queue.length+tr(' 条</span></div>')+
     '<div class="card flash'+(isSentence?" sentence":"")+(session.revealed?" revealed":"")+'" id="flashCard">'+
-      '<div class="swipe-stamp yes" aria-hidden="true">记得</div>'+
-      '<div class="swipe-stamp no" aria-hidden="true">不记得</div>'+
+      tr('<div class="swipe-stamp yes" aria-hidden="true">记得</div>')+
+      tr('<div class="swipe-stamp no" aria-hidden="true">不记得</div>')+
       '<div class="flash-top"><div class="side-label">'+(isSentence
-        ? '句子 · 看中文，先在心里想英文怎么说'
-        : dir==="en-zh" ? '英文 · 先在心里想中文意思'
-                        : '中文 · 先在心里想英文怎么拼')+'</div>'+
+        ? tr('句子 · 看中文，先在心里想英文怎么说')
+        : dir==="en-zh" ? tr('英文 · 先在心里想中文意思')
+                        : tr('中文 · 先在心里想英文怎么拼'))+'</div>'+
       '<button class="icon-btn" id="speakFlash" aria-label="'+
-        (!session.revealed && dir!=="en-zh" ? '朗读中文' : '朗读英文')+'">'+ICONS.speaker+'</button></div>'+
+        (!session.revealed && dir!=="en-zh" ? tr('朗读中文') : tr('朗读英文'))+'">'+ICONS.speaker+'</button></div>'+
       '<div class="front">'+esc(frontText)+'</div>'+
       '<div class="back">'+esc(backText)+
         (isSentence?'':'<div class="back-phon" id="flashPhon" data-en="'+
           esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>')+
         ((!isSentence && dir==="en-zh" && w.meanings && w.meanings.length>1)
-          ? '<div class="back-meanings">其他译法：'+esc(w.meanings.filter(function(m){return m!==w.zh;}).slice(0,5).join("、"))+'</div>'
+          ? tr('<div class="back-meanings">其他译法：')+esc(w.meanings.filter(function(m){return m!==w.zh;}).slice(0,5).join(tr("、")))+'</div>'
           : '')+
       '</div>'+
-      '<div class="tap-hint">'+(isSentence ? '想好了点卡片，看英文怎么说'
-        : dir==="zh-en" ? '想好拼写点卡片对照' : '点卡片看答案')+'</div>'+
+      '<div class="tap-hint">'+(isSentence ? tr('想好了点卡片，看英文怎么说')
+        : dir==="zh-en" ? tr('想好拼写点卡片对照') : tr('点卡片看答案'))+'</div>'+
     '</div>'+
     '<div class="judge'+(session.revealed?" show":"")+'" id="judgeRow">'+
-      '<button class="no" id="judgeNo">← 不记得<small>明天再复习</small></button>'+
-      '<button class="yes" id="judgeYes">记得 →<small>'+
-      (yesMoves?nextInterval+' 天后再复习':'只记录，不改计划')+
+      tr('<button class="no" id="judgeNo">← 不记得<small>明天再复习</small></button>')+
+      tr('<button class="yes" id="judgeYes">记得 →<small>')+
+      (yesMoves?nextInterval+tr(' 天后再复习'):tr('只记录，不改计划'))+
       '</small></button>'+
     '</div>';
   document.getElementById("flashCard").addEventListener("click",function(e){
@@ -3956,9 +4588,9 @@ function startQuiz(){
     return recordKind(w)==="word" || sentenceCount>=4;
   });
   if(quizPool.length<4){
-    body.innerHTML='<div class="card empty quiz-empty"><div class="big">还不够出题</div>'+
-      '<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 '+quizPool.length+' 条，再查 '+(4-quizPool.length)+' 个词就能开考。</p>'+
-      '<button class="primary-btn" id="goLookup2">去查词</button></div>';
+    body.innerHTML=tr('<div class="card empty quiz-empty"><div class="big">还不够出题</div>')+
+      tr('<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 ')+quizPool.length+tr(' 条，再查 ')+(4-quizPool.length)+tr(' 个词就能开考。</p>')+
+      tr('<button class="primary-btn" id="goLookup2">去查词</button></div>');
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
@@ -3989,14 +4621,14 @@ function renderQuiz(){
   if(quiz.idx>=quiz.ids.length){
     if(!quiz.finishedAt) quiz.finishedAt=Date.now();
     var pct=Math.round(quiz.score/quiz.ids.length*100);
-    body.innerHTML='<div class="card empty quiz-empty"><div class="big">考试完成：'+quiz.score+' / '+quiz.ids.length+'</div>'+
-      '<p>正确率 '+pct+'%。'+(quiz.score===quiz.ids.length
-        ? '全对，这些已经记得很牢了。'
-        : '答错的已经回到明天的复习列表，明天会再见到它们。')+' '+
+    body.innerHTML=tr('<div class="card empty quiz-empty"><div class="big">考试完成：')+quiz.score+' / '+quiz.ids.length+'</div>'+
+      tr('<p>正确率 ')+pct+tr('%。')+(quiz.score===quiz.ids.length
+        ? tr('全对，这些已经记得很牢了。')
+        : tr('答错的已经回到明天的复习列表，明天会再见到它们。'))+' '+
       esc(sessionTimeNote(quiz.startedAt,quiz.finishedAt))+'</p>'+
       '<div class="daily-done-btns">'+
-      '<button class="primary-btn" id="quizAgain">再考一次</button>'+
-      '<button class="ghost-btn" id="quizToFlash">去闪卡</button></div></div>';
+      tr('<button class="primary-btn" id="quizAgain">再考一次</button>')+
+      tr('<button class="ghost-btn" id="quizToFlash">去闪卡</button></div></div>');
     document.getElementById("quizAgain").addEventListener("click",startQuiz);
     document.getElementById("quizToFlash").addEventListener("click",function(){ setMode("flash"); });
     refreshBadge();
@@ -4025,28 +4657,28 @@ function renderQuiz(){
   quiz.shownAt=Date.now();
   body.innerHTML=
     '<div class="progress"><i style="width:'+Math.round(quiz.idx/quiz.ids.length*100)+'%"></i></div>'+
-    '<div class="progress-label"><span>第 '+(quiz.idx+1)+' / '+quiz.ids.length+' 题 · '+
-    (askEn?"英→中":"中→英"+(spelling?"拼写":""))+'</span><span>得分 '+quiz.score+'</span></div>'+
+    tr('<div class="progress-label"><span>第 ')+(quiz.idx+1)+' / '+quiz.ids.length+tr(' 题 · ')+
+    (askEn?tr("英→中"):tr("中→英")+(spelling?tr("拼写"):""))+tr('</span><span>得分 ')+quiz.score+'</span></div>'+
     '<div class="card quiz-q"><div class="flash-top"><div class="side-label" style="margin:0;padding:0 44px">'+(isSentence
-      ? "这句话用英文怎么说？"
-      : (askEn?"这个英文是什么意思？":"这个中文用英文怎么拼？"))+'</div>'+
-    (askEn?'<button class="icon-btn" id="speakQuiz" aria-label="朗读">'+ICONS.speaker+'</button>':"")+'</div>'+
+      ? tr("这句话用英文怎么说？")
+      : (askEn?tr("这个英文是什么意思？"):tr("这个中文用英文怎么拼？")))+'</div>'+
+    (askEn?tr('<button class="icon-btn" id="speakQuiz" aria-label="朗读">')+ICONS.speaker+'</button>':"")+'</div>'+
     '<div class="front'+(isSentence?" sentence":"")+'" style="margin-top:10px">'+esc(front)+'</div>'+
     '</div>'+
     (spelling
       ? '<div class="spell-row"><div class="spell-zone">'+
-          '<input id="spellInput" type="text" placeholder="输入英文拼写…" '+
+          tr('<input id="spellInput" type="text" placeholder="输入英文拼写…" ')+
           'autocomplete="off" autocapitalize="off" autocorrect="off" '+
-          'spellcheck="false" enterkeyhint="done" aria-label="输入英文拼写" />'+
+          tr('spellcheck="false" enterkeyhint="done" aria-label="输入英文拼写" />')+
           '<button class="clear-btn" id="spellClear" type="button" '+
-          'aria-label="清空输入">✕</button></div>'+
+          tr('aria-label="清空输入">✕</button></div>')+
           '<button class="spell-mic" id="spellMic" type="button" '+
-          'aria-label="语音输入英文拼写">'+ICONS.mic+'</button>'+
-          '<button class="spell-check" id="spellCheck" aria-label="判对错">✓</button>'+
+          tr('aria-label="语音输入英文拼写">')+ICONS.mic+'</button>'+
+          tr('<button class="spell-check" id="spellCheck" aria-label="判对错">✓</button>')+
         '</div>'+
         '<div id="spellVoiceSlot"></div>'+
-        '<div class="spell-hint">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>'+
-        '<button class="spell-giveup" id="spellGiveup">想不起来，看答案</button>'
+        tr('<div class="spell-hint">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>')+
+        tr('<button class="spell-giveup" id="spellGiveup">想不起来，看答案</button>')
       : '<div class="options">'+options.map(function(o){
           return '<button class="option'+(isSentence?" sentence-opt":"")+'" data-opt="'+esc(o)+'">'+esc(o)+'</button>';
         }).join("")+'</div>')+
@@ -4200,11 +4832,11 @@ function finishQuizAnswer(picked,right){
   }
   var foot=document.getElementById("quizFoot");
   foot.innerHTML='<div class="score-line">'+(right
-    ? (move?"答对了":"答对了 · 已记录，计划不变")
+    ? (move?tr("答对了"):tr("答对了 · 已记录，计划不变"))
     : quiz.current.spelling
-      ? "答错了，正确拼写："+esc(quiz.current.answer)+"，明天会再复习"
-      : "答错了，正确答案已标绿，明天会再复习")+'</div>'+
-    '<button class="primary-btn quiz-next" id="quizNext">'+(quiz.idx+1>=quiz.ids.length?"看成绩":"下一题")+'</button>';
+      ? tr("答错了，正确拼写：")+esc(quiz.current.answer)+tr("，明天会再复习")
+      : tr("答错了，正确答案已标绿，明天会再复习"))+'</div>'+
+    '<button class="primary-btn quiz-next" id="quizNext">'+(quiz.idx+1>=quiz.ids.length?tr("看成绩"):tr("下一题"))+'</button>';
   document.getElementById("quizNext").addEventListener("click",function(){
     quiz.idx+=1; renderQuiz();
   });
@@ -4408,20 +5040,20 @@ function analyzeMemory(events,words,now){
       if(b.rate<lo.rate) lo=b;
     });
     if(hi.rate-lo.rate<0.18) return;
-    findings.push(subject+"：<b>"+esc(lo.label)+"</b>记得率最低 "+pctText(lo.rate)+
-      "（n="+lo.n+"），<b>"+esc(hi.label)+"</b>最高 "+pctText(hi.rate)+
-      "（n="+hi.n+"），差 "+Math.round((hi.rate-lo.rate)*100)+" 个百分点");
+    findings.push(subject+tr("：<b>")+esc(tr(lo.label))+tr("</b>记得率最低 ")+pctText(lo.rate)+
+      tr("（n=")+lo.n+tr("），<b>")+esc(tr(hi.label))+tr("</b>最高 ")+pctText(hi.rate)+
+      tr("（n=")+hi.n+tr("），差 ")+Math.round((hi.rate-lo.rate)*100)+tr(" 个百分点"));
   }
   if(first.length>=8){
-    compare(dims.gap,"复习间隔");
-    compare(dims.reviews,"复习次数");
-    compare(dims.direction,"方向");
-    compare(dims.answerMode,"答题方式");
-    compare(dims.length,"词长/类型");
-    compare(dims.ef,"难度系数");
-    compare(dims.lookup,"查过次数");
-    compare(dims.mode,"训练方式");
-    compare(dims.time,"练习时段");
+    compare(dims.gap,tr("复习间隔"));
+    compare(dims.reviews,tr("复习次数"));
+    compare(dims.direction,tr("方向"));
+    compare(dims.answerMode,tr("答题方式"));
+    compare(dims.length,tr("词长/类型"));
+    compare(dims.ef,tr("难度系数"));
+    compare(dims.lookup,tr("查过次数"));
+    compare(dims.mode,tr("训练方式"));
+    compare(dims.time,tr("练习时段"));
   }
   function respMedian(list){
     return medianOf(list.map(function(ev){ return ev.responseMs; })
@@ -4431,8 +5063,8 @@ function analyzeMemory(events,words,now){
   var respRemembered=respMedian(first.filter(function(ev){return ev.grade>=2;}));
   if(respForgot&&respRemembered&&forgot>=4&&remembered>=4&&
      respForgot>respRemembered*1.5){
-    findings.push("忘了的卡中位想时 <b>"+Math.round(respForgot/1000)+" 秒</b>，记得的 "+
-      Math.round(respRemembered/1000)+" 秒——想得越久越可能是没记牢，翻卡前先诚实标模糊");
+    findings.push(tr("忘了的卡中位想时 <b>")+Math.round(respForgot/1000)+tr(" 秒</b>，记得的 ")+
+      Math.round(respRemembered/1000)+tr(" 秒——想得越久越可能是没记牢，翻卡前先诚实标模糊"));
   }
   // Countermeasures tied to the patterns actually present.
   function rateOf(stats,label){
@@ -4442,7 +5074,7 @@ function analyzeMemory(events,words,now){
   var recs=[];
   var enZh=rateOf(dims.direction,"英→中"), zhEn=rateOf(dims.direction,"中→英");
   if(enZh!=null&&zhEn!=null&&enZh-zhEn>=0.12)
-    recs.push("中→英明显弱于英→中：认得出不等于说得出。每日训练里中→英的卡先出声说出英文再翻卡，薄弱词多练这个方向。");
+    recs.push(tr("中→英明显弱于英→中：认得出不等于说得出。每日训练里中→英的卡先出声说出英文再翻卡，薄弱词多练这个方向。"));
   var shortGap=dims.gap.filter(function(b){
         return ["当天","1 天","2–3 天"].indexOf(b.label)>=0; });
   var longGap=dims.gap.filter(function(b){
@@ -4454,24 +5086,24 @@ function analyzeMemory(events,words,now){
   }
   var sg=pooled(shortGap), lg=pooled(longGap);
   if(sg!=null&&lg!=null&&sg-lg>=0.15)
-    recs.push("间隔拉到 8 天以上记得率明显掉：到期当天就练，别拖成逾期；忘了的词第二天必须再出现（系统已自动排）。");
+    recs.push(tr("间隔拉到 8 天以上记得率明显掉：到期当天就练，别拖成逾期；忘了的词第二天必须再出现（系统已自动排）。"));
   var longWord=rateOf(dims.length,"长词 8+"), shortWord=rateOf(dims.length,"短词 ≤4 字母");
   if(longWord!=null&&shortWord!=null&&shortWord-longWord>=0.15)
-    recs.push("长词更容易忘：查长词时拆音节/词根读一遍，再自己造一个短句，编码比多看两遍管用。");
+    recs.push(tr("长词更容易忘：查长词时拆音节/词根读一遍，再自己造一个短句，编码比多看两遍管用。"));
   var sent=rateOf(dims.kind,"句子"), wordRate=rateOf(dims.kind,"单词");
   if(sent!=null&&wordRate!=null&&wordRate-sent>=0.15)
-    recs.push("句子比单词忘得快：看中文先整句复述英文，再点朗读跟读一遍，整句提取比逐词翻译记得牢。");
+    recs.push(tr("句子比单词忘得快：看中文先整句复述英文，再点朗读跟读一遍，整句提取比逐词翻译记得牢。"));
   var manyReviews=rateOf(dims.reviews,"第 4 次+");
   if(manyReviews!=null&&manyReviews<0.7)
-    recs.push("测了 4 次以上还不稳的词，重复看没用：换编码——造句、联想画面、或和近义词对比一次，再进复习。");
+    recs.push(tr("测了 4 次以上还不稳的词，重复看没用：换编码——造句、联想画面、或和近义词对比一次，再进复习。"));
   var choiceRate=rateOf(dims.answerMode,"选择题");
   var spellRate=rateOf(dims.answerMode,"拼写输入");
   if(choiceRate!=null&&spellRate!=null&&choiceRate-spellRate>=0.12)
-    recs.push("选得出意思、拼不出单词：中→英拼写是短板。闪卡看到中文先在心里拼一遍再翻卡，考试的拼写题别跳过。");
+    recs.push(tr("选得出意思、拼不出单词：中→英拼写是短板。闪卡看到中文先在心里拼一遍再翻卡，考试的拼写题别跳过。"));
   var quizRate=rateOf(dims.mode,"考试");
   var recallRate=pooled(dims.mode.filter(function(b){return b.label!=="考试";}));
   if(quizRate!=null&&recallRate!=null&&quizRate-recallRate>=0.15)
-    recs.push("考试（选择题）分数高于主动回忆：选项在提示你。判断记没记住以每日训练翻卡前的回忆为准。");
+    recs.push(tr("考试（选择题）分数高于主动回忆：选项在提示你。判断记没记住以每日训练翻卡前的回忆为准。"));
   var legacyReviews=(words||[]).reduce(function(sum,w){return sum+(w.reviews||0);},0);
   // 重查遗忘 breakdown: how long after the previous exposure (lookup
   // or test, whichever was most recent) the word had to be looked up
@@ -4507,10 +5139,10 @@ function analyzeMemory(events,words,now){
   };
 }
 function barRowsHtml(stats){
-  if(!stats.length) return '<p class="analysis-note">还没有数据。</p>';
+  if(!stats.length) return tr('<p class="analysis-note">还没有数据。</p>');
   return stats.map(function(b){
     var cls=b.rate<0.5?"low":b.rate<0.75?"mid":"";
-    return '<div class="bar-row"><span class="bar-label">'+esc(b.label)+'</span>'+
+    return '<div class="bar-row"><span class="bar-label">'+esc(tr(b.label))+'</span>'+
       '<span class="bar-track"><i class="'+cls+'" style="width:'+
       Math.round(b.rate*100)+'%"></i></span>'+
       '<span class="bar-val">'+pctText(b.rate)+' <span>n='+b.n+'</span></span></div>';
@@ -4527,39 +5159,39 @@ function renderMemoryAnalysis(){
   var a=analyzeMemory(state.events||[],state.words,Date.now());
   var html="";
   html+='<div class="stats">'+
-    '<div class="stat"><b>'+a.total+'</b><span>已记录判断</span></div>'+
-    '<div class="stat"><b>'+(a.rate==null?"—":pctText(a.rate))+'</b><span>首次记得率</span></div>'+
-    '<div class="stat"><b>'+a.weak.length+'</b><span>薄弱词</span></div></div>';
+    '<div class="stat"><b>'+a.total+tr('</b><span>已记录判断</span></div>')+
+    '<div class="stat"><b>'+(a.rate==null?"—":pctText(a.rate))+tr('</b><span>首次记得率</span></div>')+
+    '<div class="stat"><b>'+a.weak.length+tr('</b><span>薄弱词</span></div></div>');
   html+='<div class="card analysis-card"><div class="analysis-head">'+
-    '<h3>遗忘规律</h3>'+
-    (a.weak.length?'<button class="ghost-btn" id="trainWeak">练薄弱词</button>':'')+
+    tr('<h3>遗忘规律</h3>')+
+    (a.weak.length?tr('<button class="ghost-btn" id="trainWeak">练薄弱词</button>'):'')+
     '</div>';
   if(!a.total){
-    html+='<p class="analysis-note">从现在起，每日训练、闪卡和考试的每一次判断都会记下来'+
-      '（间隔多久、什么方向、词多长、想了几秒），查过的词又查一遍也会记一次遗忘，'+
-      '并随记录一起同步。练几组之后，这里会看出'+
-      '你容易忘的是间隔太长、词太难，还是某个方向没练够。'+
-      (a.legacyReviews?'之前的 '+a.legacyReviews+' 次复习只有累计次数、没有逐次记录，'+
-        '下面的薄弱词先按旧计数排。':'')+'</p>';
+    html+=tr('<p class="analysis-note">从现在起，每日训练、闪卡和考试的每一次判断都会记下来')+
+      tr('（间隔多久、什么方向、词多长、想了几秒），查过的词又查一遍也会记一次遗忘，')+
+      tr('并随记录一起同步。练几组之后，这里会看出')+
+      tr('你容易忘的是间隔太长、词太难，还是某个方向没练够。')+
+      (a.legacyReviews?tr('之前的 ')+a.legacyReviews+tr(' 次复习只有累计次数、没有逐次记录，')+
+        tr('下面的薄弱词先按旧计数排。'):'')+'</p>';
   }else if(!a.first){
-    html+='<p class="analysis-note">还没有训练判断'+
-      (a.relookups?'；重查遗忘 '+a.relookups+' 次已记下来（见下面「重查遗忘」）'
-                  :'；10 分钟内重复/查看已记录，不算遗忘')+
-      '。练几组之后，这里会看出间隔、方向、词长的规律。</p>';
+    html+=tr('<p class="analysis-note">还没有训练判断')+
+      (a.relookups?tr('；重查遗忘 ')+a.relookups+tr(' 次已记下来（见下面「重查遗忘」）')
+                  :tr('；10 分钟内重复/查看已记录，不算遗忘'))+
+      tr('。练几组之后，这里会看出间隔、方向、词长的规律。</p>');
   }else{
-    html+='<p class="analysis-note">首次判断 '+a.first+' 次（记得 '+a.remembered+
-      ' · 模糊 '+a.fuzzy+' · 忘了 '+a.forgot+'），重试/同日重测 '+a.retries+' 次不计入记得率'+
-      (a.relookups?'；重查遗忘 '+a.relookups+' 次单独统计，不拉低记得率':'')+'。'+
-      '共 '+a.sessions+' 组、'+a.activeDays+' 天'+
-      (a.last7n?'；近 7 天 '+a.last7n+' 次，记得率 '+pctText(a.last7rate):'')+
-      '。下面是相关性（带样本量 n），不是因果。</p>';
+    html+=tr('<p class="analysis-note">首次判断 ')+a.first+tr(' 次（记得 ')+a.remembered+
+      tr(' · 模糊 ')+a.fuzzy+tr(' · 忘了 ')+a.forgot+tr('），重试/同日重测 ')+a.retries+tr(' 次不计入记得率')+
+      (a.relookups?tr('；重查遗忘 ')+a.relookups+tr(' 次单独统计，不拉低记得率'):'')+tr('。')+
+      tr('共 ')+a.sessions+tr(' 组、')+a.activeDays+tr(' 天')+
+      (a.last7n?tr('；近 7 天 ')+a.last7n+tr(' 次，记得率 ')+pctText(a.last7rate):'')+
+      tr('。下面是相关性（带样本量 n），不是因果。</p>');
     if(a.findings.length){
       html+='<ul class="finding-list">'+a.findings.map(function(f){
         return "<li>"+f+"</li>";
       }).join("")+"</ul>";
     }else{
-      html+='<p class="analysis-note">样本还少（首次判断 '+a.first+' 次），暂时看不出稳定规律；'+
-        '练到 30 次以上再看间隔、方向、词长的差别会更可信。</p>';
+      html+=tr('<p class="analysis-note">样本还少（首次判断 ')+a.first+tr(' 次），暂时看不出稳定规律；')+
+        tr('练到 30 次以上再看间隔、方向、词长的差别会更可信。</p>');
     }
     if(a.recs.length){
       html+='<ul class="finding-list">'+a.recs.map(function(r){
@@ -4569,38 +5201,38 @@ function renderMemoryAnalysis(){
   }
   html+="</div>";
   if(a.total && a.sessionList.length){
-    var modeLabelS={daily:"每日训练",flash:"闪卡",quiz:"考试"};
+    var modeLabelS={daily:tr("每日训练"),flash:tr("闪卡"),quiz:tr("考试")};
     var perPage=7, pages=Math.max(1,Math.ceil(a.sessionList.length/perPage));
     if(analysisSessionPage>=pages) analysisSessionPage=pages-1;
     if(analysisSessionPage<0) analysisSessionPage=0;
     var pageSessions=a.sessionList.slice(
       analysisSessionPage*perPage,(analysisSessionPage+1)*perPage);
-    html+='<div class="card analysis-card"><h3>每次复习 / 考试记录</h3>'+
-      '<p class="analysis-note">共 '+a.sessionList.length+
-      ' 组，每组的时间和结果都已保存并随记录同步；同日重测单独标出，不虚涨记得率。</p>'+
+    html+=tr('<div class="card analysis-card"><h3>每次复习 / 考试记录</h3>')+
+      tr('<p class="analysis-note">共 ')+a.sessionList.length+
+      tr(' 组，每组的时间和结果都已保存并随记录同步；同日重测单独标出，不虚涨记得率。</p>')+
       pageSessions.map(function(ss){
         var d=new Date(ss.startedAt);
         var when=(d.getMonth()+1)+"/"+d.getDate()+" "+fmtClock(ss.startedAt);
         var cls=ss.n&&ss.forgot===0?"good":(ss.forgot>ss.remembered?"bad":"mid");
         return '<div class="event-row"><span class="when">'+when+'</span>'+
-          '<span class="what">'+esc(modeLabelS[ss.mode]||ss.mode||"复习")+
-          ' · '+ss.n+(ss.planned&&ss.planned>ss.n?"/"+ss.planned:"")+' 条'+
+          '<span class="what">'+esc(modeLabelS[ss.mode]||ss.mode||tr("复习"))+
+          ' · '+ss.n+(ss.planned&&ss.planned>ss.n?"/"+ss.planned:"")+tr(' 条')+
           (ss.endedAt>ss.startedAt
-            ? ' · 用时 '+fmtDuration(ss.endedAt-ss.startedAt) : '')+
+            ? tr(' · 用时 ')+fmtDuration(ss.endedAt-ss.startedAt) : '')+
           (ss.enZh||ss.zhEn
-            ? ' · 英→中 '+ss.enZh+' / 中→英 '+ss.zhEn : '')+
-          (ss.repeats?' · 重测 '+ss.repeats:'')+'</span>'+
-          '<span class="res '+cls+'">记得 '+ss.remembered+
-          (ss.fuzzy?' · 模糊 '+ss.fuzzy:'')+' · 忘了 '+ss.forgot+
+            ? tr(' · 英→中 ')+ss.enZh+tr(' / 中→英 ')+ss.zhEn : '')+
+          (ss.repeats?tr(' · 重测 ')+ss.repeats:'')+'</span>'+
+          '<span class="res '+cls+tr('">记得 ')+ss.remembered+
+          (ss.fuzzy?tr(' · 模糊 ')+ss.fuzzy:'')+tr(' · 忘了 ')+ss.forgot+
           '</span></div>';
       }).join("")+
       (pages>1
         ? '<div class="session-pager">'+
           '<button class="ghost-btn" id="sessPrev"'+
-            (analysisSessionPage<=0?" disabled":"")+'>‹ 更新的</button>'+
+            (analysisSessionPage<=0?" disabled":"")+tr('>‹ 更新的</button>')+
           '<span>'+(analysisSessionPage+1)+" / "+pages+'</span>'+
           '<button class="ghost-btn" id="sessNext"'+
-            (analysisSessionPage>=pages-1?" disabled":"")+'>更早的 ›</button></div>'
+            (analysisSessionPage>=pages-1?" disabled":"")+tr('>更早的 ›</button></div>')
         : '')+
       "</div>";
   }
@@ -4609,55 +5241,55 @@ function renderMemoryAnalysis(){
     var gapText=gapOrder.filter(function(label){
       return a.relookupGap[label];
     }).map(function(label){
-      return label+" "+a.relookupGap[label];
+      return tr(label)+" "+a.relookupGap[label];
     }).join(" · ");
-    html+='<div class="card analysis-card"><h3>重查遗忘</h3>'+
-      '<p class="analysis-note">查过的词又查一遍，每次手动重查都记一次遗忘并拉回明天复习；'+
-      '10 分钟内重复提交、点开记录查看只记录，不重复计。共 '+a.relookups+' 次'+
-      (a.relookupRepeats?'（10 分钟内重复 '+a.relookupRepeats+' 次）':'')+
-      (a.relookupViews?'（查看 '+a.relookupViews+' 次）':'')+'。</p>'+
-      (gapText?'<div class="event-row"><span class="when">间隔</span>'+
-        '<span class="what">距上次查/测：'+esc(gapText)+'</span>'+
-        '<span class="res bad">英→中 '+a.relookupDir.enZh+
-        ' · 中→英 '+a.relookupDir.zhEn+'</span></div>':'')+
+    html+=tr('<div class="card analysis-card"><h3>重查遗忘</h3>')+
+      tr('<p class="analysis-note">查过的词又查一遍，每次手动重查都记一次遗忘并拉回明天复习；')+
+      tr('10 分钟内重复提交、点开记录查看只记录，不重复计。共 ')+a.relookups+tr(' 次')+
+      (a.relookupRepeats?tr('（10 分钟内重复 ')+a.relookupRepeats+tr(' 次）'):'')+
+      (a.relookupViews?tr('（查看 ')+a.relookupViews+tr(' 次）'):'')+tr('。</p>')+
+      (gapText?tr('<div class="event-row"><span class="when">间隔</span>')+
+        tr('<span class="what">距上次查/测：')+esc(gapText)+'</span>'+
+        tr('<span class="res bad">英→中 ')+a.relookupDir.enZh+
+        tr(' · 中→英 ')+a.relookupDir.zhEn+'</span></div>':'')+
       "</div>";
   }
   if(a.first){
-    html+=analysisSection("间隔多久最容易忘",a.dims.gap,
-      "距上次测到/复习（或第一次查）的真实天数 vs 记得率。");
-    html+=analysisSection("复习次数与记得率",a.dims.reviews,
-      "第几次被测到。次数越多还越低，说明这些词需要换记法。");
-    html+=analysisSection("方向：认得出 vs 拼得出",a.dims.direction,
-      "英→中想意思，中→英想拼写；两个方向分别记，弱的那个就是对策。");
-    html+=analysisSection("答题方式",a.dims.answerMode,
-      "选择题有选项提示，拼写输入和看卡回忆要自己想出来。");
-    html+=analysisSection("词长与类型",a.dims.length,"");
-    html+=analysisSection("难度系数（ef）",a.dims.ef,
-      "ef 由历史表现算出：越低说明这个词过去越常被忘。");
-    html+=analysisSection("查过次数",a.dims.lookup,
-      "反复查同一个词，本身就是没记牢的信号。");
-    html+=analysisSection("训练方式",a.dims.mode,
-      "考试英→中是选择题（有提示），中→英要自己打拼写。");
-    html+=analysisSection("练习时段",a.dims.time,"");
+    html+=analysisSection(tr("间隔多久最容易忘"),a.dims.gap,
+      tr("距上次测到/复习（或第一次查）的真实天数 vs 记得率。"));
+    html+=analysisSection(tr("复习次数与记得率"),a.dims.reviews,
+      tr("第几次被测到。次数越多还越低，说明这些词需要换记法。"));
+    html+=analysisSection(tr("方向：认得出 vs 拼得出"),a.dims.direction,
+      tr("英→中想意思，中→英想拼写；两个方向分别记，弱的那个就是对策。"));
+    html+=analysisSection(tr("答题方式"),a.dims.answerMode,
+      tr("选择题有选项提示，拼写输入和看卡回忆要自己想出来。"));
+    html+=analysisSection(tr("词长与类型"),a.dims.length,"");
+    html+=analysisSection(tr("难度系数（ef）"),a.dims.ef,
+      tr("ef 由历史表现算出：越低说明这个词过去越常被忘。"));
+    html+=analysisSection(tr("查过次数"),a.dims.lookup,
+      tr("反复查同一个词，本身就是没记牢的信号。"));
+    html+=analysisSection(tr("训练方式"),a.dims.mode,
+      tr("考试英→中是选择题（有提示），中→英要自己打拼写。"));
+    html+=analysisSection(tr("练习时段"),a.dims.time,"");
   }
   if(a.weak.length){
-    html+='<div class="card analysis-card"><h3>最没记牢的</h3>'+
-      '<p class="analysis-note">按忘了/模糊次数、重查次数和难度综合排序，点一个可重查。</p>'+
+    html+=tr('<div class="card analysis-card"><h3>最没记牢的</h3>')+
+      tr('<p class="analysis-note">按忘了/模糊次数、重查次数和难度综合排序，点一个可重查。</p>')+
       a.weak.slice(0,10).map(function(x){
         var w=x.w;
         return '<button class="weak-row" data-weak-lookup="'+esc(w.input)+'">'+
           '<span class="weak-main"><span class="pair">'+esc(w.en)+
           ' <span class="zh">· '+esc(w.zh)+'</span></span>'+
-          '<span class="sub">记录 '+x.n+' 次 · 忘了 '+x.forgot+' · 模糊 '+x.fuzzy+
-          (x.relookups?' · 重查遗忘 '+x.relookups:'')+
-          (x.rate==null?"":" · 记得率 "+pctText(x.rate))+
-          ' · 查过 '+(w.count||1)+' 次 · '+esc(dueLabel(w))+'</span></span>'+
-          '<span class="weak-score">'+x.score+'<span>薄弱分</span></span></button>';
+          tr('<span class="sub">记录 ')+x.n+tr(' 次 · 忘了 ')+x.forgot+tr(' · 模糊 ')+x.fuzzy+
+          (x.relookups?tr(' · 重查遗忘 ')+x.relookups:'')+
+          (x.rate==null?"":tr(" · 记得率 ")+pctText(x.rate))+
+          tr(' · 查过 ')+(w.count||1)+tr(' 次 · ')+esc(dueLabel(w))+'</span></span>'+
+          '<span class="weak-score">'+x.score+tr('<span>薄弱分</span></span></button>');
       }).join("")+"</div>";
   }
   if(a.recent.length){
-    var modeLabel={daily:"每日训练",flash:"闪卡",quiz:"考试",relookup:"重查"};
-    html+='<div class="card analysis-card"><h3>最近的判断</h3>'+
+    var modeLabel={daily:tr("每日训练"),flash:tr("闪卡"),quiz:tr("考试"),relookup:tr("重查")};
+    html+=tr('<div class="card analysis-card"><h3>最近的判断</h3>')+
       a.recent.map(function(ev){
         var d=new Date(ev.ts);
         var when=(d.getMonth()+1)+"/"+d.getDate()+" "+
@@ -4667,16 +5299,16 @@ function renderMemoryAnalysis(){
         return '<div class="event-row"><span class="when">'+when+'</span>'+
           '<span class="what">'+esc(ev.en||ev.input||"")+' · '+
           esc(modeLabel[ev.mode]||ev.mode||"")+
-          (ev.direction==="zh-en"?" · 中→英":
-            ev.direction==="en-zh"?" · 英→中":"")+
-          (ev.answerMode==="spelling"?"拼写":"")+
+          (ev.direction==="zh-en"?tr(" · 中→英"):
+            ev.direction==="en-zh"?tr(" · 英→中"):"")+
+          (ev.answerMode==="spelling"?tr("拼写"):"")+
           (ev.attempt==="retry"
             ? (ev.mode==="relookup"
-               ? (ev.source==="view"?" · 查看":" · 10 分钟内重复") : " · 重试")
+               ? (ev.source==="view"?tr(" · 查看"):tr(" · 10 分钟内重复")) : tr(" · 重试"))
             : ev.dayAttempt==="repeat"
-              ? (ev.mode==="relookup"?" · 同日再查":" · 同日重测") : "")+
-          (ev.gapDays!=null?" · 间隔 "+ev.gapDays+" 天":"")+'</span>'+
-          '<span class="res '+cls+'">'+esc(ev.outcome||GRADE_LABEL[ev.grade]||"")+
+              ? (ev.mode==="relookup"?tr(" · 同日再查"):tr(" · 同日重测")) : "")+
+          (ev.gapDays!=null?tr(" · 间隔 ")+ev.gapDays+tr(" 天"):"")+'</span>'+
+          '<span class="res '+cls+'">'+esc(tr(ev.outcome||GRADE_LABEL[ev.grade]||""))+
           '</span></div>';
       }).join("")+"</div>";
   }
@@ -4704,7 +5336,7 @@ function renderMemoryAnalysis(){
 function startWeakTraining(){
   var a=analyzeMemory(state.events||[],state.words,Date.now());
   var ids=a.weak.slice(0,20).map(function(x){ return x.w.id; });
-  if(!ids.length){ toast("还没有薄弱词"); return; }
+  if(!ids.length){ toast(tr("还没有薄弱词")); return; }
   showPage("review");
   reviewMode="daily";
   document.getElementById("modeDaily").classList.add("on");
@@ -4759,14 +5391,14 @@ function renderHistory(){
     return b.lastAt-a.lastAt;
   });
   if(!state.words.length){
-    list.innerHTML='<div class="card empty"><div class="big">还没有记录</div>'+
-      '<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>'+
-      '<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>';
+    list.innerHTML=tr('<div class="card empty"><div class="big">还没有记录</div>')+
+      tr('<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>')+
+      tr('<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>');
     document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
   if(!words.length){
-    list.innerHTML='<div class="card empty"><p>没有找到包含 “'+esc(q)+'” 的内容。</p></div>';
+    list.innerHTML=tr('<div class="card empty"><p>没有找到包含 “')+esc(q)+tr('” 的内容。</p></div>');
     return;
   }
   var todayEnd=startOfDay(Date.now())+86400000;
@@ -4779,12 +5411,12 @@ function renderHistory(){
     return '<div class="word-row" data-id="'+w.id+'">'+
       '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
         '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
-        '<div class="sub">'+(isSentence?'<i class="kind-tag">句</i>':'')+'查过 '+w.count+' 次 · <span class="due-tag'+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
-        '<span class="dots" title="记忆阶段">'+dots+'</span></div>'+
+        '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
+        tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
       '</button>'+
-      '<button class="del-btn" data-del="'+w.id+'" aria-label="删除这条">'+ICONS.trash+'</button>'+
-      '<div class="del-confirm"><button data-del-yes="'+w.id+'" class="yes-del">确认删除</button>'+
-      '<button data-del-no>取消</button></div>'+
+      '<button class="del-btn" data-del="'+w.id+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
+      '<div class="del-confirm"><button data-del-yes="'+w.id+tr('" class="yes-del">确认删除</button>')+
+      tr('<button data-del-no>取消</button></div>')+
     '</div>';
   }).join("");
   list.querySelectorAll("[data-relookup]").forEach(function(el){
@@ -4806,15 +5438,18 @@ function renderHistory(){
   list.querySelectorAll("[data-del-yes]").forEach(function(btn){
     btn.addEventListener("click",function(){
       deleteWord(btn.dataset.delYes);
-      toast("已删除");
+      toast(tr("已删除"));
       renderHistory(); refreshBadge();
     });
   });
 }
 
 /* ================= settings ================= */
-document.getElementById("curveBox").innerHTML=
-  INTERVALS.map(function(d,i){ return "<span>第 "+(i+1)+" 次 · "+d+" 天后</span>"; }).join("");
+function renderCurve(){
+  document.getElementById("curveBox").innerHTML=
+    INTERVALS.map(function(d,i){ return tr("<span>第 ")+(i+1)+tr(" 次 · ")+d+tr(" 天后</span>"); }).join("");
+}
+renderCurve();
 var mwKeyEl=document.getElementById("mwKey");
 /* Saved MW key / GitHub token are never shown again (2026-12-15):
    the settings page shows fixed unselectable dots + 编辑, and the
@@ -4830,17 +5465,17 @@ function renderKeyState(){
   document.getElementById("mwKeyEdit").hidden=showSaved;
   document.getElementById("mwKeyEditActions").hidden=!(hasKey && mwKeyEditing);
   if(showSaved) mwKeyEl.value="";
-  mwKeyEl.placeholder=hasKey ? "粘贴新 API key" : "粘贴 MW API key";
+  mwKeyEl.placeholder=hasKey ? tr("粘贴新 API key") : tr("粘贴 MW API key");
   document.getElementById("keyState").textContent = showSaved
-    ? "已保存 key，查词时会显示 Merriam-Webster 释义。"
-    : (hasKey ? "原 key 不会显示。粘贴新 key 保存后同样隐藏；不改点取消。"
-              : "还没有 key，查词时显示免费词典释义。");
+    ? tr("已保存 key，查词时会显示 Merriam-Webster 释义。")
+    : (hasKey ? tr("原 key 不会显示。粘贴新 key 保存后同样隐藏；不改点取消。")
+              : tr("还没有 key，查词时显示免费词典释义。"));
 }
 var clearKeyBtn=document.getElementById("clearKey"), clearKeyTimer=null;
 function resetClearKeyBtn(){
   clearTimeout(clearKeyTimer);
   clearKeyBtn.classList.remove("confirming");
-  clearKeyBtn.textContent="清除原 key";
+  clearKeyBtn.textContent=tr("清除原 key");
 }
 document.getElementById("editKey").addEventListener("click",function(){
   mwKeyEditing=true; mwKeyEl.value=""; resetClearKeyBtn(); renderKeyState();
@@ -4852,25 +5487,25 @@ document.getElementById("cancelKeyEdit").addEventListener("click",function(){
 clearKeyBtn.addEventListener("click",function(){
   if(!clearKeyBtn.classList.contains("confirming")){
     clearKeyBtn.classList.add("confirming");
-    clearKeyBtn.textContent="确认清除原 key？";
+    clearKeyBtn.textContent=tr("确认清除原 key？");
     clearKeyTimer=setTimeout(resetClearKeyBtn,3500);
     return;
   }
   state.settings.mwKey="";
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
   save(); renderKeyState();
-  toast("key 已清除");
+  toast(tr("key 已清除"));
 });
 document.getElementById("saveKey").addEventListener("click",function(){
   var val=mwKeyEl.value.trim();
   if(!val){
-    toast(state.settings.mwKey ? "还没粘贴新 key，原 key 还在" : "先粘贴 key 再保存");
+    toast(state.settings.mwKey ? tr("还没粘贴新 key，原 key 还在") : tr("先粘贴 key 再保存"));
     return;
   }
   state.settings.mwKey=val;
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
   save(); renderKeyState();
-  toast("key 已保存，已隐藏");
+  toast(tr("key 已保存，已隐藏"));
 });
 document.getElementById("exportBtn").addEventListener("click",function(){
   // Records only — never the MW key or GitHub token.
@@ -4882,10 +5517,10 @@ document.getElementById("exportBtn").addEventListener("click",function(){
   var a=document.createElement("a");
   a.href=URL.createObjectURL(blob);
   var d=new Date();
-  a.download="查词复习备份-"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+".json";
+  a.download=tr("查词复习备份-")+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()+".json";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
-  toast("备份已导出");
+  toast(tr("备份已导出"));
 });
 var importFile=document.getElementById("importFile");
 document.getElementById("importBtn").addEventListener("click",function(){ importFile.click(); });
@@ -4910,8 +5545,8 @@ importFile.addEventListener("change",function(){
       });
       mergeMemoryEvents(data.events||[],data.eventsClearedAt||0);
       save(); refreshBadge(); renderRecent();
-      toast("导入完成，新增 "+added+" 条");
-    }catch(e){ toast("这个文件不是有效的备份"); }
+      toast(tr("导入完成，新增 ")+added+tr(" 条"));
+    }catch(e){ toast(tr("这个文件不是有效的备份")); }
     importFile.value="";
   };
   reader.readAsText(f);
@@ -4920,10 +5555,10 @@ var clearAllBtn=document.getElementById("clearAll");
 clearAllBtn.addEventListener("click",function(){
   if(!clearAllBtn.classList.contains("confirming")){
     clearAllBtn.classList.add("confirming");
-    clearAllBtn.textContent="确认清空全部 "+state.words.length+" 条？";
+    clearAllBtn.textContent=tr("确认清空全部 ")+state.words.length+tr(" 条？");
     setTimeout(function(){
       clearAllBtn.classList.remove("confirming");
-      clearAllBtn.textContent="清空全部记录";
+      clearAllBtn.textContent=tr("清空全部记录");
     },3500);
     return;
   }
@@ -4936,9 +5571,9 @@ clearAllBtn.addEventListener("click",function(){
   state.events=[]; state.eventsClearedAt=clearedAt;
   save();
   clearAllBtn.classList.remove("confirming");
-  clearAllBtn.textContent="清空全部记录";
+  clearAllBtn.textContent=tr("清空全部记录");
   refreshBadge(); renderRecent();
-  toast("已清空全部记录");
+  toast(tr("已清空全部记录"));
 });
 
 /* ================= GitHub sync =================
@@ -4966,10 +5601,13 @@ function ghConfigured(){
 function renderGhState(msg,isErr,isOk){
   var el=document.getElementById("ghState");
   if(!el) return;
+  // Mark the default connected/not-connected note so a language
+  // switch re-renders it; one-off sync reports keep their wording.
+  el.dataset.defaultMsg = msg ? "" : "1";
   if(!msg){
     msg = ghConfigured()
-      ? "已连接 "+ghConfig().repo+"，查词和复习后会自动同步。"
-      : "还没有连接。仓库已默认填好 "+ghConfig().repo+"，粘贴令牌后点「保存并同步」就行。";
+      ? tr("已连接 ")+ghConfig().repo+tr("，查词和复习后会自动同步。")
+      : tr("还没有连接。仓库已默认填好 ")+ghConfig().repo+tr("，粘贴令牌后点「保存并同步」就行。");
   }
   el.textContent=msg;
   el.className="sync-state"+(isErr?" err":(isOk?" ok":""));
@@ -4983,7 +5621,7 @@ function renderGhTokenState(){
   document.getElementById("cancelGhTokenEdit").hidden=!(hasToken && ghTokenEditing);
   var input=document.getElementById("ghToken");
   if(showSaved) input.value=""; // saved token never sits in the page
-  input.placeholder=hasToken ? "粘贴新令牌" : "粘贴令牌，只存在这台手机里";
+  input.placeholder=hasToken ? tr("粘贴新令牌") : tr("粘贴令牌，只存在这台手机里");
 }
 function renderGhForm(){
   var c=ghConfig();
@@ -5059,7 +5697,7 @@ function syncCore(){
 function ghSync(manual,retried){
   if(!ghConfigured() || ghSyncing) return Promise.resolve();
   ghSyncing=true;
-  renderGhState("正在和 GitHub 同步…");
+  renderGhState(tr("正在和 GitHub 同步…"));
   var c=ghConfig();
   var api="https://api.github.com/repos/"+c.repo+"/contents/"+
           c.path.split("/").map(encodeURIComponent).join("/");
@@ -5075,8 +5713,8 @@ function ghSync(manual,retried){
     .then(function(r){
       if(r.status===404) return null; // file (or repo) not there yet; PUT decides
       if(r.status===401 || r.status===403)
-        throw new Error("令牌无效或权限不够，检查令牌是否只授权了这个仓库、Contents 是否为 Read and write");
-      if(!r.ok) throw new Error("GitHub 返回 "+r.status);
+        throw new Error(tr("令牌无效或权限不够，检查令牌是否只授权了这个仓库、Contents 是否为 Read and write"));
+      if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
       return r.json();
     })
     .then(function(data){
@@ -5100,7 +5738,7 @@ function ghSync(manual,retried){
                     words:state.words, deleted:state.deleted||{},
                     events:state.events||[],
                     eventsClearedAt:state.eventsClearedAt||0 };
-      var body={ message:"同步查词记录 "+new Date().toLocaleString("zh-CN"),
+      var body={ message:tr("同步查词记录 ")+new Date().toLocaleString("zh-CN"),
                  content:b64encodeUtf8(JSON.stringify(payload,null,2)) };
       if(sha) body.sha=sha;
       return fetch(api,{ method:"PUT",
@@ -5108,27 +5746,27 @@ function ghSync(manual,retried){
                          body:JSON.stringify(body) })
         .then(function(r){
           if(r.status===404)
-            throw new Error("找不到仓库 "+c.repo+"，检查仓库名对不对，或令牌有没有授权这个仓库");
+            throw new Error(tr("找不到仓库 ")+c.repo+tr("，检查仓库名对不对，或令牌有没有授权这个仓库"));
           if(r.status===401 || r.status===403)
-            throw new Error("令牌没有写入权限，Contents 需要设为 Read and write");
+            throw new Error(tr("令牌没有写入权限，Contents 需要设为 Read and write"));
           if(r.status===409 || r.status===422) throw new Error("conflict");
-          if(!r.ok) throw new Error("GitHub 返回 "+r.status);
+          if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
         });
     })
     .then(function(){
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
-      renderGhState("已同步到 "+c.repo+"（"+c.path+"）· "+t,false,true);
-      if(restored>0) toast("已从 GitHub 恢复 "+restored+" 条记录");
-      else if(manual) toast("同步完成，记录已存到 GitHub 私有仓库");
+      renderGhState(tr("已同步到 ")+c.repo+tr("（")+c.path+tr("）· ")+t,false,true);
+      if(restored>0) toast(tr("已从 GitHub 恢复 ")+restored+tr(" 条记录"));
+      else if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
     })
     .catch(function(err){
       if(err && err.message==="conflict" && !retried){
         ghSyncing=false;
         return ghSync(manual,true); // someone else pushed; re-pull, merge, retry once
       }
-      renderGhState("同步失败："+(err && err.message ? err.message : "网络问题")+
-                    "。记录还完整保存在这台手机里，联网后会自动再试。",true);
-      if(manual) toast("同步失败，看看设置里的提示");
+      renderGhState(tr("同步失败：")+(err && err.message ? err.message : tr("网络问题"))+
+                    tr("。记录还完整保存在这台手机里，联网后会自动再试。"),true);
+      if(manual) toast(tr("同步失败，看看设置里的提示"));
     })
     .then(function(){ ghSyncing=false; });
 }
@@ -5142,18 +5780,18 @@ document.getElementById("saveGh").addEventListener("click",function(){
   var typedToken=document.getElementById("ghToken").value.trim();
   var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    renderGhState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。",true);
+    renderGhState(tr("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。"),true);
     return;
   }
   if(ghTokenEditing && !typedToken){
-    renderGhState("还没粘贴新令牌，原令牌还在。不改令牌点「取消」，再点「保存并同步」。",true);
+    renderGhState(tr("还没粘贴新令牌，原令牌还在。不改令牌点「取消」，再点「保存并同步」。"),true);
     return;
   }
   // Saved token is not in the input any more: an untouched token
   // field means "keep the saved one" (e.g. only repo/path changed).
   var token=typedToken || ghConfig().token;
   if(!token){
-    renderGhState("还没粘贴令牌。按下面「第一次用」的步骤生成一个，粘贴进来。",true);
+    renderGhState(tr("还没粘贴令牌。按下面「第一次用」的步骤生成一个，粘贴进来。"),true);
     return;
   }
   state.settings.github={ repo:repo, path:path, token:token };
@@ -5163,17 +5801,17 @@ document.getElementById("saveGh").addEventListener("click",function(){
   ghSync(true);
 });
 document.getElementById("syncNow").addEventListener("click",function(){
-  if(!ghConfigured()){ toast("先粘贴令牌，点「保存并同步」"); return; }
+  if(!ghConfigured()){ toast(tr("先粘贴令牌，点「保存并同步」")); return; }
   ghSync(true);
 });
 var disconnectBtn=document.getElementById("disconnectGh");
 disconnectBtn.addEventListener("click",function(){
   if(!disconnectBtn.classList.contains("confirming")){
     disconnectBtn.classList.add("confirming");
-    disconnectBtn.textContent="确认断开？令牌会从本机清除";
+    disconnectBtn.textContent=tr("确认断开？令牌会从本机清除");
     setTimeout(function(){
       disconnectBtn.classList.remove("confirming");
-      disconnectBtn.textContent="断开同步";
+      disconnectBtn.textContent=tr("断开同步");
     },3500);
     return;
   }
@@ -5182,8 +5820,8 @@ disconnectBtn.addEventListener("click",function(){
   document.getElementById("ghToken").value="";
   saveLocal(); renderGhForm();
   disconnectBtn.classList.remove("confirming");
-  disconnectBtn.textContent="断开同步";
-  toast("已断开，GitHub 仓库里的记录还在");
+  disconnectBtn.textContent=tr("断开同步");
+  toast(tr("已断开，GitHub 仓库里的记录还在"));
 });
 window.addEventListener("online",function(){ ghSync(false); });
 document.addEventListener("visibilitychange",function(){
@@ -5228,11 +5866,11 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   var token=document.getElementById("ghToken").value.trim() || ghConfig().token;
   var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    renderSetupState("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。",true);
+    renderSetupState(tr("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。"),true);
     return;
   }
   if(!mwKey && !token){
-    renderSetupState("还没有可打包的设置。先在上面粘贴 MW key 或 GitHub 令牌并保存，再生成链接。",true);
+    renderSetupState(tr("还没有可打包的设置。先在上面粘贴 MW key 或 GitHub 令牌并保存，再生成链接。"),true);
     return;
   }
   state.settings.mwKey=mwKey;
@@ -5249,22 +5887,22 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   box.classList.add("show");
   var included=[];
   if(mwKey) included.push("MW key");
-  if(repo && token) included.push("GitHub 仓库和令牌");
-  renderSetupState("已生成，包含 "+included.join("、")+"。复制后存到你自己的备忘录里，当密码保管，别分享。"+
-    (repo && !token ? "注意：GitHub 令牌是空的，这条链接不带同步设置。" : ""),false,true);
+  if(repo && token) included.push(tr("GitHub 仓库和令牌"));
+  renderSetupState(tr("已生成，包含 ")+included.join(tr("、"))+tr("。复制后存到你自己的备忘录里，当密码保管，别分享。")+
+    (repo && !token ? tr("注意：GitHub 令牌是空的，这条链接不带同步设置。") : ""),false,true);
 });
 document.getElementById("copySetupLink").addEventListener("click",function(){
   var ta=document.getElementById("setupLinkText");
   if(!ta.value) return;
-  function done(){ toast("链接已复制，存到自己的备忘录里"); }
+  function done(){ toast(tr("链接已复制，存到自己的备忘录里")); }
   if(navigator.clipboard && navigator.clipboard.writeText){
     navigator.clipboard.writeText(ta.value).then(done,function(){
-      ta.select(); toast("复制没成功，长按链接手动复制");
+      ta.select(); toast(tr("复制没成功，长按链接手动复制"));
     });
   }else{
     ta.select();
     try{ document.execCommand("copy"); done(); }
-    catch(e){ toast("长按链接手动复制"); }
+    catch(e){ toast(tr("长按链接手动复制")); }
   }
 });
 // Returns a confirmation message if a setup link was applied, "" if the
@@ -5291,12 +5929,65 @@ function applySetupLink(){
     var path=(typeof g.path==="string" && /^[\w./-]+$/.test(g.path.trim()) &&
               g.path.indexOf("..")<0) ? g.path.trim().replace(/^\/+/, "") : "records.json";
     state.settings.github={ repo:g.repo.trim(), path:path, token:g.token.trim() };
-    applied.push("GitHub 同步（"+g.repo.trim()+"）");
+    applied.push(tr("GitHub 同步（")+g.repo.trim()+tr("）"));
   }
   if(!applied.length) return null;
   saveLocal();
-  return "已通过一键链接完成设置："+applied.join("、")+" 已保存到这个浏览器，不用再手动粘贴。";
+  return tr("已通过一键链接完成设置：")+applied.join(tr("、"))+tr(" 已保存到这个浏览器，不用再手动粘贴。");
 }
+
+/* Switch the interface language and re-render everything already on
+   screen in it, without losing place: an in-progress daily/flash
+   session re-renders its current card (revealed state kept), an
+   unanswered exam question re-renders (an answered one keeps its
+   feedback until the next question), and the lookup result + chain
+   re-render from the chain snapshot. Records and schedules are not
+   touched. */
+function applyLanguage(lang,persist){
+  uiLang = lang==="en" ? "en" : "zh";
+  if(persist){
+    try{ localStorage.setItem(LANG_KEY,uiLang); }catch(e){}
+  }
+  applyStaticLang();
+  updateDir();
+  goBtn.textContent = tr(goBtn.disabled ? "翻译中…" : "翻译");
+  voiceConfirmBtn.textContent = tr("确认结束");
+  renderCurve();
+  renderKeyState();
+  renderGhTokenState();
+  var ghStateEl=document.getElementById("ghState");
+  if(ghStateEl && ghStateEl.dataset.defaultMsg) renderGhState();
+  renderRecent();
+  renderHistory();
+  if(reviewMode==="daily" && dailySession) renderDaily();
+  else if(reviewMode==="flash" && session) renderFlash();
+  else if(reviewMode==="quiz" && quiz &&
+          (!quiz.answered || quiz.idx>=quiz.ids.length)) renderQuiz();
+  var entry=lookupChain[chainIndex];
+  if(entry && lastResult){
+    var word=state.words.filter(function(w){
+      return w.id===entry.result.wordId;
+    })[0] || entry.wordSnapshot;
+    renderResult(word);
+    renderChainBar();
+    if(entry.dictWord) loadDict(entry.dictWord);
+  }
+  var summary=document.getElementById("testSummary");
+  var m=/^(\d+)\/(\d+)$/.exec(document.body.dataset.regressionTests||"");
+  if(summary && m && summary.textContent){
+    var passed=+m[1], total=+m[2];
+    summary.textContent = passed===total
+      ? tr("全部通过：")+passed+" / "+total+tr(" 条")
+      : tr("失败 ")+(total-passed)+tr(" 条（通过 ")+passed+" / "+total+
+        tr("），看下面标红的");
+  }
+}
+document.getElementById("langZh").addEventListener("click",function(){
+  applyLanguage("zh",true);
+});
+document.getElementById("langEn").addEventListener("click",function(){
+  applyLanguage("en",true);
+});
 
 /* ================= init ================= */
 if(repairKnownBadTranslations()) saveLocal();
@@ -5309,11 +6000,11 @@ refreshBadge();
 if(setupApplied){
   showPage("settings");
   renderSetupState(setupApplied,false,true);
-  toast("设置已自动填好");
+  toast(tr("设置已自动填好"));
 }else if(setupApplied===null){
   showPage("settings");
-  renderSetupState("这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。",true);
-  toast("一键设置链接无效");
+  renderSetupState(tr("这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。"),true);
+  toast(tr("一键设置链接无效"));
 }
 if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restores itself
 </script>
@@ -6638,7 +7329,73 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       assert(gapToTabs(done)<=40,"练完状态卡没靠屏幕底部");
       assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮");
     }finally{ save=origSave; }
-  }]
+  }],
+  ["界面语言：静态文案都有英文翻译（data-i18n 不漏译）",function(){
+    captureStaticI18n();
+    assert(staticI18n.length>40,"data-i18n 静态文案太少："+staticI18n.length);
+    staticI18n.forEach(function(it){
+      assert(I18N_EN[it.html],
+             "静态文案没有英文翻译："+it.html.slice(0,40));
+    });
+    staticI18nAttr.forEach(function(it){
+      assert(I18N_EN[it.value],
+             "属性文案没有英文翻译："+it.attr+"="+it.value);
+    });
+  }],
+  ["界面语言：设置里切英文全界面变英文、记住选择，切回中文恢复",function(){
+    var stored=null;
+    try{ stored=localStorage.getItem(LANG_KEY); }catch(e){}
+    try{
+      eq(uiLang,"zh","测试应在中文界面下开始");
+      resetChain(); lastResult=null; // no dict reload during the test
+      document.getElementById("langEn").click();
+      eq(uiLang,"en","点 English 后 uiLang 不是 en");
+      eq(localStorage.getItem(LANG_KEY),"en","语言选择没记住");
+      eq(document.documentElement.lang,"en","html lang 没切到 en");
+      eq(document.querySelector("#tab-lookup .tab-label").textContent,
+         "Lookup","查词 tab 没变英文");
+      eq(document.querySelector("#tab-settings .tab-label").textContent,
+         "Settings","设置 tab 没变英文");
+      eq(document.getElementById("modeDaily").textContent.trim(),
+         "Daily","每日训练没变英文");
+      eq(document.getElementById("modeFlash").textContent.trim(),
+         "Cards","闪卡没变英文");
+      eq(document.getElementById("goBtn").textContent.trim(),
+         "Translate","翻译按钮没变英文");
+      eq(qEl.getAttribute("placeholder"),
+         "Word or sentence…","输入框 placeholder 没变英文");
+      assert(document.getElementById("langEn").classList.contains("on"),
+             "English 按钮没高亮");
+      var ghState=document.getElementById("ghState");
+      assert(!ghState.dataset.defaultMsg ||
+             /^(Not connected|Connected)/.test(ghState.textContent),
+             "GitHub 同步默认提示没变英文："+ghState.textContent);
+      // Dynamic renders follow the language too.
+      state.words.push(mkWord("lang-test","husk","外壳"));
+      showPage("review");
+      assert(document.getElementById("reviewBody").textContent
+               .indexOf("Today's progress")>=0,"复习页动态文案没变英文");
+      showPage("settings");
+      document.getElementById("langZh").click();
+      eq(uiLang,"zh","点中文后 uiLang 不是 zh");
+      eq(localStorage.getItem(LANG_KEY),"zh","切回中文没记住");
+      eq(document.documentElement.lang,"zh-CN","html lang 没切回 zh-CN");
+      eq(document.querySelector("#tab-lookup .tab-label").textContent,
+         "查词","查词 tab 没恢复中文");
+      eq(document.getElementById("modeDaily").textContent.trim(),
+         "每日训练","每日训练没恢复中文");
+      eq(document.getElementById("goBtn").textContent.trim(),
+         "翻译","翻译按钮没恢复中文");
+    }finally{
+      // Leave the stored preference exactly as the user had it; the
+      // runner restores the visible language after the suite.
+      try{
+        if(stored==null) localStorage.removeItem(LANG_KEY);
+        else localStorage.setItem(LANG_KEY,stored);
+      }catch(e){}
+      if(uiLang!=="zh") applyLanguage("zh",false);
+    }
+  }],
   ];
 
   /* ---- snapshot / restore: running tests must not touch user data ---- */
@@ -6731,7 +7488,13 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     var btn=document.getElementById("runTestsBtn"),
         summary=document.getElementById("testSummary"),
         list=document.getElementById("testList");
-    btn.disabled=true; summary.className="sync-state"; summary.textContent="运行中…";
+    btn.disabled=true; summary.className="sync-state";
+    summary.textContent=tr("运行中…");
+    // Tests assert on the Chinese interface text, so they always run
+    // in Chinese; the user's language is restored afterwards (the
+    // stored preference is not touched).
+    var prevLang=uiLang;
+    if(prevLang!=="zh") applyLanguage("zh",false);
     var snap=snapshot(), results=[], chain=Promise.resolve();
     TESTS.forEach(function(t){
       chain=chain.then(function(){
@@ -6744,6 +7507,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     });
     running=chain.then(function(){
       restore(snap);
+      if(prevLang!=="zh") applyLanguage(prevLang,false);
       var passed=results.filter(function(r){return r.ok;}).length;
       list.innerHTML=results.map(function(r){
         return '<li class="'+(r.ok?"pass":"fail")+'">'+(r.ok?"✓ ":"✕ ")+
@@ -6752,9 +7516,9 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       list.hidden=false;
       summary.className="sync-state "+(passed===results.length?"ok":"err");
       summary.textContent=passed===results.length
-        ? "全部通过："+passed+" / "+results.length+" 条"
-        : "失败 "+(results.length-passed)+" 条（通过 "+passed+" / "+
-          results.length+"），看下面标红的";
+        ? tr("全部通过：")+passed+" / "+results.length+tr(" 条")
+        : tr("失败 ")+(results.length-passed)+tr(" 条（通过 ")+passed+
+          " / "+results.length+tr("），看下面标红的");
       document.body.dataset.regressionTests=passed+"/"+results.length;
       window.__regressionTestResults=results;
       btn.disabled=false; running=null;
