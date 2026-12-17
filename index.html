@@ -477,7 +477,7 @@
   .word-main.sentence .pair .zh{display:block;margin-top:2px;font-size:15px}
 
   /* ---------- review / exam ---------- */
-  .mode-switch{display:flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:10px}
+  .mode-switch{display:flex;flex:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:4px;margin-bottom:10px}
   .mode-switch button{
     flex:1;border:0;background:transparent;border-radius:999px;min-height:42px;font-size:15.5px;font-weight:600;color:var(--muted);padding:0 2px;white-space:nowrap;
   }
@@ -504,9 +504,18 @@
      2026-12-14 at the user's request — do not bring it back).
      Grades are saved the moment they are tapped, so a session can
      be stopped after any card. */
-  .daily-prog{margin-bottom:10px}
+  /* Fixed-height header slot (2026-12-17 request: switching to 考试
+     made the top row suddenly disappear and the page jumped/shook —
+     same bug as 速记训练's date row). Every mode and every state
+     （每日/闪卡/考试， active, done and empty) renders this exact
+     34px progress header, so nothing above the card ever appears,
+     disappears or changes height when switching modes. Do not
+     render a review state without it. */
+  .daily-prog{margin-bottom:10px;height:34px;flex:none}
   .daily-prog .progress{margin-bottom:6px}
-  .daily-prog .d-line{color:var(--muted);font-size:13.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .daily-prog .d-line{color:var(--muted);font-size:13.5px;line-height:20px;display:flex;justify-content:space-between;gap:10px;flex-wrap:nowrap;white-space:nowrap}
+  .daily-prog .d-line>span,.daily-prog .progress-label>span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  .daily-prog .progress-label{margin-bottom:0;line-height:20px;gap:10px;white-space:nowrap}
   .daily-prog .d-line b{color:var(--ink)}
   .daily-prog .d-line .d-done b{color:var(--good)}
   .flash.daily-flash{min-height:0;padding:16px 18px 14px}
@@ -1385,6 +1394,7 @@ var I18N_EN={
   "答错的已经回到明天的复习列表，明天会再见到它们。":"Missed ones are back on tomorrow's review list; you'll see them again tomorrow.",
   "<button class=\"primary-btn\" id=\"quizAgain\">再考一次</button>":"<button class=\"primary-btn\" id=\"quizAgain\">Retake</button>",
   "<button class=\"ghost-btn\" id=\"quizToFlash\">去闪卡</button></div></div>":"<button class=\"ghost-btn\" id=\"quizToFlash\">Cards</button></div></div>",
+  "<div class=\"progress-label\"><span>考试 · 还不够出题</span><span>得分 ":"<div class=\"progress-label\"><span>Exam · not enough yet</span><span>Score ",
   "<div class=\"progress-label\"><span>第 ":"<div class=\"progress-label\"><span>Question ",
   " 题 · ":" · ",
   "英→中":"EN→ZH",
@@ -4161,6 +4171,13 @@ function setMode(m){
   document.getElementById("modeDaily").classList.toggle("on",m==="daily");
   document.getElementById("modeFlash").classList.toggle("on",m==="flash");
   document.getElementById("modeQuiz").classList.toggle("on",m==="quiz");
+  // Instantly back to the top on a mode switch: the wrap's smooth
+  // scrolling would otherwise animate against the new layout and
+  // read as the page shaking (2026-12-17 request).
+  var wrap=document.getElementById("scrollWrap");
+  wrap.style.scrollBehavior="auto";
+  wrap.scrollTop=0;
+  wrap.style.scrollBehavior="";
   renderReviewHome();
 }
 
@@ -4503,11 +4520,22 @@ function assignDirections(words){
    card + 四档评分 fit one screen. */
 function dailyProgHtml(counts,done,total){
   var pct=total?Math.round(done/total*100):0;
-  return '<div class="daily-prog">'+
-    (total?'<div class="progress"><i style="width:'+pct+'%"></i></div>':'')+
+  // The bar renders even at 0/0: omitting it shortened the header
+  // and made the page jump (2026-12-17, see .daily-prog CSS).
+  return '<div class="daily-prog review-prog">'+
+    '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
     tr('<div class="d-line"><span class="d-done">今日进度 <b>')+done+' / '+total+'</b></span>'+
     tr('<span>到期 <b>')+counts.due+tr('</b> · 新查 <b>')+counts.fresh+
       tr('</b> · 薄弱 <b>')+counts.weak+'</b></span></div></div>';
+}
+/* Same fixed-height header for 闪卡 / 考试 (active, done and empty
+   states alike), so switching modes never removes the top row or
+   shifts the card — the 2026-12-17 "考试顶部按钮消失、页面抖动"
+   bug. labelHtml is a .progress-label div. */
+function reviewProgHtml(pct,labelHtml){
+  return '<div class="daily-prog review-prog">'+
+    '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
+    labelHtml+'</div>';
 }
 function startDaily(force){
   var pool=dailyPool(state.words,Date.now(),DAILY_LIMIT,!!force);
@@ -4776,7 +4804,16 @@ function wordById(id){ return state.words.filter(function(w){return w.id===id;})
 function renderReviewHome(){
   var body=document.getElementById("reviewBody");
   if(state.words.length===0){
-    body.innerHTML=tr('<div class="card empty"><div class="big">还没有可以复习的内容</div>')+
+    // Header slot stays even with nothing to review (see
+    // reviewProgHtml) — switching modes must not shift the page.
+    var emptyHead=reviewMode==="flash"
+      ? reviewProgHtml(0,tr('<div class="progress-label"><span>闪卡 · ')+'0 / 0'+
+          tr('</span><span>还剩 ')+'0'+tr(' 条</span></div>'))
+      : reviewMode==="quiz"
+      ? reviewProgHtml(0,tr('<div class="progress-label"><span>考试 · 还不够出题</span><span>得分 ')+'0</span></div>')
+      : dailyProgHtml({due:0,fresh:0,weak:0},0,0);
+    body.innerHTML=emptyHead+
+      tr('<div class="card empty"><div class="big">还没有可以复习的内容</div>')+
       tr('<p>先去查几个单词，或者输入一句话翻译。查过的内容会自动记下来，「每日训练」会按记忆曲线把到期的、新查的和容易忘的混成一组：先想再翻卡，按忘了 / 模糊 / 记得 / 很熟评分，下次间隔随之调整，直到记住。</p>')+
       tr('<button class="primary-btn" id="goLookup">去查词</button></div>');
     document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); });
@@ -4817,7 +4854,10 @@ function renderFlash(){
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
     if(!session.total){
-      body.innerHTML=tr('<div class="card empty"><div class="big">还没有单词可以练闪卡</div>')+
+      body.innerHTML=reviewProgHtml(0,
+          tr('<div class="progress-label"><span>闪卡 · ')+'0 / 0'+
+          tr('</span><span>还剩 ')+'0'+tr(' 条</span></div>'))+
+        tr('<div class="card empty"><div class="big">还没有单词可以练闪卡</div>')+
         tr('<p>闪卡只练单词和短语，不出句子。句子在「每日训练」里复习；先查几个单词，闪卡就能开练。</p>')+
         '<div class="daily-done-btns">'+
         tr('<button class="primary-btn" id="flashGoLookup">去查词</button>')+
@@ -4828,7 +4868,11 @@ function renderFlash(){
       return;
     }
     if(!session.finishedAt) session.finishedAt=Date.now();
-    body.innerHTML=tr('<div class="card empty"><div class="big">复习完成</div>')+
+    body.innerHTML=reviewProgHtml(100,
+        tr('<div class="progress-label"><span>闪卡 · ')+
+        session.total+' / '+session.total+
+        tr('</span><span>还剩 ')+'0'+tr(' 条</span></div>'))+
+      tr('<div class="card empty"><div class="big">复习完成</div>')+
       tr('<p>这一轮 ')+session.total+tr(' 条：记得 ')+session.remembered+tr(' 条，不记得 ')+session.forgot+tr(' 条。')+
       tr('不记得的明天会再出现。 ')+
       esc(sessionTimeNote(session.startedAt,session.finishedAt))+'</p>'+
@@ -4856,11 +4900,10 @@ function renderFlash(){
   var frontText=dir==="en-zh" ? w.en : w.zh;
   var backText=dir==="en-zh" ? w.zh : w.en;
   var phon=phoneticCache[String(w.en).trim().toLowerCase()]||"";
-  body.innerHTML=
-    '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
+  body.innerHTML=reviewProgHtml(pct,
     tr('<div class="progress-label"><span>闪卡 · ')+session.done+' / '+session.total+
     (session.dueCount?tr(' · 到期 ')+session.dueCount+tr(' 条在前'):tr(' · 没到期也能练'))+
-    tr('</span><span>还剩 ')+session.queue.length+tr(' 条</span></div>')+
+    tr('</span><span>还剩 ')+session.queue.length+tr(' 条</span></div>'))+
     '<div class="card flash'+(session.revealed?" revealed":"")+'" id="flashCard">'+
       tr('<div class="swipe-stamp yes" aria-hidden="true">记得</div>')+
       tr('<div class="swipe-stamp no" aria-hidden="true">不记得</div>')+
@@ -4966,7 +5009,9 @@ function startQuiz(){
     return recordKind(w)==="word" || sentenceCount>=4;
   });
   if(quizPool.length<4){
-    body.innerHTML=tr('<div class="card empty quiz-empty"><div class="big">还不够出题</div>')+
+    body.innerHTML=reviewProgHtml(0,
+        tr('<div class="progress-label"><span>考试 · 还不够出题</span><span>得分 ')+'0</span></div>')+
+      tr('<div class="card empty quiz-empty"><div class="big">还不够出题</div>')+
       tr('<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在每日训练里）。现在能出题的有 ')+quizPool.length+tr(' 条，再查 ')+(4-quizPool.length)+tr(' 个词就能开考。</p>')+
       tr('<button class="primary-btn" id="goLookup2">去查词</button></div>');
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
@@ -4999,7 +5044,10 @@ function renderQuiz(){
   if(quiz.idx>=quiz.ids.length){
     if(!quiz.finishedAt) quiz.finishedAt=Date.now();
     var pct=Math.round(quiz.score/quiz.ids.length*100);
-    body.innerHTML=tr('<div class="card empty quiz-empty"><div class="big">考试完成：')+quiz.score+' / '+quiz.ids.length+'</div>'+
+    body.innerHTML=reviewProgHtml(100,
+        tr('<div class="progress-label"><span>第 ')+quiz.ids.length+' / '+quiz.ids.length+
+        tr(' 题 · ')+tr("考试")+tr('</span><span>得分 ')+quiz.score+'</span></div>')+
+      tr('<div class="card empty quiz-empty"><div class="big">考试完成：')+quiz.score+' / '+quiz.ids.length+'</div>'+
       tr('<p>正确率 ')+pct+tr('%。')+(quiz.score===quiz.ids.length
         ? tr('全对，这些已经记得很牢了。')
         : tr('答错的已经回到明天的复习列表，明天会再见到它们。'))+' '+
@@ -5033,10 +5081,9 @@ function renderQuiz(){
                  spelling:spelling };
   quiz.answered=false;
   quiz.shownAt=Date.now();
-  body.innerHTML=
-    '<div class="progress"><i style="width:'+Math.round(quiz.idx/quiz.ids.length*100)+'%"></i></div>'+
+  body.innerHTML=reviewProgHtml(Math.round(quiz.idx/quiz.ids.length*100),
     tr('<div class="progress-label"><span>第 ')+(quiz.idx+1)+' / '+quiz.ids.length+tr(' 题 · ')+
-    (askEn?tr("英→中"):tr("中→英")+(spelling?tr("拼写"):""))+tr('</span><span>得分 ')+quiz.score+'</span></div>'+
+    (askEn?tr("英→中"):tr("中→英")+(spelling?tr("拼写"):""))+tr('</span><span>得分 ')+quiz.score+'</span></div>')+
     '<div class="card quiz-q"><div class="flash-top"><div class="side-label" style="margin:0;padding:0 44px">'+(isSentence
       ? tr("这句话用英文怎么说？")
       : (askEn?tr("这个英文是什么意思？"):tr("这个中文用英文怎么拼？")))+'</div>'+
@@ -8012,6 +8059,43 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       }catch(e){}
       if(uiLang!=="zh") applyLanguage("zh",false);
     }
+  }],
+  ["切换考试顶部进度行不消失、等高，页面不抖动",function(){
+    // 2026-12-17 bug: the top row above the card vanished in 考试
+    // (and in done/empty states), shifting the whole page. Every
+    // mode/state must render the same fixed-height .review-prog.
+    var now=Date.now();
+    state.words=[0,1,2,3].map(function(i){
+      return mkWord("hp"+i,"headword"+i,"头义"+i,{due:addDays(now,5),stage:2});
+    });
+    state.events=[]; state.eventsClearedAt=0;
+    showPage("review");
+    function headH(label){
+      var h=document.querySelector("#reviewBody .review-prog");
+      assert(h,label+" 顶部进度行不见了");
+      assert(h.querySelector(".progress"),label+" 进度条不见了");
+      return h.offsetHeight;
+    }
+    setMode("daily"); var dailyH=headH("每日训练");
+    setMode("flash"); eq(headH("闪卡"),dailyH,"闪卡顶部行高度和每日训练不一致");
+    setMode("quiz");  eq(headH("考试"),dailyH,"考试顶部行高度和每日训练不一致");
+    // Exam done state keeps the header at the same height.
+    quiz.idx=quiz.ids.length; renderQuiz();
+    eq(headH("考试完成"),dailyH,"考试完成顶部行高度变了");
+    // Flash done state too.
+    setMode("flash");
+    session.queue=[]; renderFlash();
+    eq(headH("闪卡完成"),dailyH,"闪卡完成顶部行高度变了");
+    // Not-enough-words exam keeps it as well.
+    state.words=state.words.slice(0,2);
+    setMode("quiz");
+    eq(headH("考试还不够出题"),dailyH,"还不够出题顶部行高度变了");
+    // And with no words at all, in every mode.
+    state.words=[];
+    ["daily","flash","quiz"].forEach(function(m){
+      setMode(m);
+      eq(headH("无词 "+m),dailyH,"无词时 "+m+" 顶部行高度变了");
+    });
   }],
   ];
 
