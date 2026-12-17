@@ -344,6 +344,22 @@
   .alt-use:active,.meaning-use:active{background:var(--accent);color:var(--accent-ink)}
   .meaning-row.multi{cursor:default}
   .saved-note{font-size:13px;color:var(--good);background:var(--good-soft);border-radius:999px;padding:7px 13px;font-weight:600}
+  /* MW 查无此词（只给拼写建议）: the spelling is probably wrong, so the
+     lookup is NOT auto-recorded into review (2026-12-17, decible for
+     decibel). The alert sits where the green 已记入复习计划 note would
+     be, with MW's suggestions as tappable chips and a small manual
+     override for real words MW Learner's simply doesn't carry. */
+  .spelling-alert{
+    margin-top:10px;background:var(--warn-soft);color:var(--warn);
+    border-radius:14px;padding:10px 13px;font-size:14.5px;line-height:1.55;font-weight:600;
+  }
+  .spelling-suggestions{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}
+  .spelling-suggestions .chip{background:var(--card);font-weight:700}
+  .keep-anyway-btn{
+    border:1px solid var(--line);background:var(--card);color:var(--accent);
+    border-radius:999px;padding:7px 13px;font-size:13.5px;font-weight:700;min-height:36px;
+  }
+  .keep-anyway-btn:active{background:var(--accent);color:var(--accent-ink)}
   .result .tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
   .tool-btn{
     border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;
@@ -1240,6 +1256,14 @@ var I18N_EN={
   " · 重查记为遗忘":" · re-lookup logged as forgetting",
   " · 刚查过，不重复记":" · just looked up, not counted again",
   "）</span>":")</span>",
+  "⚠ 拼写可能错了：MW 词典里没有 “":"⚠ Spelling may be wrong: “",
+  "”，所以这次没有记入复习计划，翻译也可能不准。":"” isn't in the MW dictionary, so this wasn't added to your review plan, and the translation may be off too.",
+  "之前记的这条还在复习里，确认拼错了就点下面「删掉这个词」。":"The copy saved earlier is still in review; if the spelling is wrong, tap \"Delete word\" below.",
+  "确认没拼错（专有名词等 MW 没收录的词）可以点「仍然记入复习」。":"If the spelling is right (a name or a word MW doesn't carry), tap \"Add to review anyway\".",
+  "你是不是想查：":"Did you mean:",
+  "仍然记入复习":"Add to review anyway",
+  "已记入复习计划":"Added to your review plan",
+  "已换成这个译法":"Switched to this translation",
   "朗读</button>":"Read aloud</button>",
   "慢速</button>":"Slow</button>",
   "复制</button>":"Copy</button>",
@@ -1535,7 +1559,7 @@ var I18N_EN={
   " · 间隔 ":" · gap ",
   "还没有薄弱词":"No weak words yet",
   "<div class=\"card empty\"><div class=\"big\">还没有记录</div>":"<div class=\"card empty\"><div class=\"big\">No records yet</div>",
-  "<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>":"<p>Every word and sentence you look up is saved here, with lookup counts and next review times. Delete anything you looked up by mistake.</p>",
+  "<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。MW 词典里查不到、拼写可能错了的英文词不会记进来，会先提醒你确认拼写。查错的可以随时删掉。</p>":"<p>Every word and sentence you look up is saved here, with lookup counts and next review times. An English word MW doesn't have — probably misspelled — isn't saved; you'll be asked to check the spelling first. Delete anything you looked up by mistake.</p>",
   "<button class=\"primary-btn\" id=\"histGoLookup\">去查第一个词</button></div>":"<button class=\"primary-btn\" id=\"histGoLookup\">Look up your first word</button></div>",
   "<div class=\"card empty\"><p>没有找到包含 “":"<div class=\"card empty\"><p>Nothing containing “",
   "” 的内容。</p></div>":"”.</p></div>",
@@ -3091,6 +3115,54 @@ function flatMeanings(res){
   return list.slice(0,10);
 }
 
+/* ---------- MW spelling check (2026-12-17) ----------
+   decible (for decibel) was translated to 分数 by the translation
+   services and auto-recorded into review, even though MW answered
+   with spelling suggestions only — its way of saying "no such
+   word". So an English single-word lookup now asks MW in parallel
+   with the translation: entries back = real word, record as usual;
+   suggestions only (or an empty list) = spelling probably wrong —
+   show the warning + tappable suggestions and record NOTHING (no
+   review plan, no 最近查过， no re-lookup forgetting event). Tapping
+   a suggestion looks the correct spelling up and records that.
+   Fail-open guards, so a real word is never blocked by accident:
+   no MW key, MW unreachable / key rejected / slow (>6s), phrases,
+   hyphenated compounds, numbers and 中→英 lookups all skip the
+   check and record exactly as before; and a word MW Learner's
+   simply doesn't carry can still be added by hand with
+   「仍然记入复习」. The MW response is cached per word for the
+   session and shared with the dictionary card below, so checking
+   costs no extra request. */
+var mwDataCache={}; // lowercased word -> Promise<raw MW JSON>
+function fetchMW(word,key){
+  if(!mwDataCache[word]){
+    var url="https://www.dictionaryapi.com/api/v3/references/learners/json/"+
+            encodeURIComponent(word)+"?key="+encodeURIComponent(key);
+    mwDataCache[word]=fetchJSON(url).catch(function(e){
+      delete mwDataCache[word]; // a failed fetch may succeed next time
+      throw e;
+    });
+  }
+  return mwDataCache[word];
+}
+function mwSpellingCheck(text,dir,kind){
+  var key=(state.settings.mwKey||"").trim();
+  if(!key || dir!=="en-zh" || kind==="sentence") return null;
+  var word=String(text||"").trim().toLowerCase();
+  if(!/^[a-z][a-z']*$/.test(word)) return null; // phrases/hyphens/numbers exempt
+  var check=fetchMW(word,key).then(function(data){
+    if(Array.isArray(data) && data.length && data[0] &&
+       typeof data[0]==="object")
+      return { missing:false, suggestions:[] };
+    var sugg=(Array.isArray(data) ? data : [])
+      .filter(function(s){ return typeof s==="string" && s; }).slice(0,5);
+    return { missing:true, suggestions:sugg };
+  },function(){
+    return { missing:false, suggestions:[] }; // MW failed: fail open
+  });
+  return withTimeout(check,6000,{ missing:false, suggestions:[] });
+}
+
 /* source: "direct" (typed/voice + 翻译）, "photo" / "dict" (word met
    in a photo, definition, synonym or sentence and tapped to check)
    all mean the user needed the answer again; "view" (recent chip /
@@ -3115,11 +3187,16 @@ function doTranslate(source){
   var kind=isSentenceInput(text,dir) ? "sentence" : "word";
   goBtn.disabled=true; goBtn.textContent=tr("翻译中…"); setStatus("");
   var reqId=++translateReqId;
+  // MW spelling check runs in parallel with the translation, so a
+  // probably-misspelled word is stopped before recordLookup below
+  // without adding a serial wait (see mwSpellingCheck).
+  var spellP=mwSpellingCheck(text,dir,kind);
   // Validated pipeline (see translateChecked): Google dictionary results
   // first, then a second Google host, then exact-match-only MyMemory.
   // Nothing is recorded unless a believable translation comes back.
   translateChecked(text,dir)
     .then(function(res){
+      return (spellP||Promise.resolve(null)).then(function(spell){
       if(reqId!==translateReqId) return; // superseded by a newer lookup / chain jump / clear
       // A sentence keeps only its whole translation: dictionary groups /
       // alternative fragments would be noise, and there is no MW entry
@@ -3141,13 +3218,34 @@ function doTranslate(source){
                       prior.meanings||[]]);
       }
       var meanings= kind==="sentence" ? [] : flatMeanings(res);
-      var word=recordLookup(text,res.text,dir,meanings,kind,source);
-      if(kind!=="sentence"){
-        word.alternatives=(res.alternatives||[]).slice();
-        save();
+      /* MW says no such word: do not record the misspelling at all —
+         no new record, and an older record of the same wrong spelling
+         is left untouched (no count bump, no forgetting event) for
+         the user to delete from the warning card. The translation is
+         still shown, flagged as possibly off, with MW's suggested
+         spellings one tap away. */
+      var suspect=!!(spell && spell.missing);
+      var word;
+      if(suspect){
+        var existing=null, suspectKey=text.trim().toLowerCase();
+        state.words.forEach(function(w){
+          if(w.input.trim().toLowerCase()===suspectKey) existing=w;
+        });
+        lastLookupInfo={ relookup:!!existing, counted:false,
+                         view:source==="view" };
+        word=existing || { id:null, count:0, due:Date.now()+86400000 };
+      }else{
+        word=recordLookup(text,res.text,dir,meanings,kind,source);
+        if(kind!=="sentence"){
+          word.alternatives=(res.alternatives||[]).slice();
+          save();
+        }
       }
       lastResult={ wordId:word.id, input:text, translation:res.text, mainText:res.text,
                    dir:dir, kind:kind, relookup:lastLookupInfo,
+                   spellingSuspect:suspect,
+                   spellingSuggestions: suspect ? (spell.suggestions||[]) : [],
+                   meanings:meanings, source:source,
                    alternatives: kind==="sentence" ? [] : (res.alternatives||[]),
                    groups: kind==="sentence" ? [] : (res.groups||[]),
                    translit:res.translit||"" };
@@ -3168,6 +3266,7 @@ function doTranslate(source){
         loadDict(dictWord);
       }
       renderRecent(); refreshBadge();
+      });
     })
     .catch(function(){
       if(reqId!==translateReqId) return;
@@ -3386,6 +3485,43 @@ function renderResult(word){
     (!isSentence && r.dir==="en-zh" ? linkifyResultEnglish(r.input) : esc(r.input))+'</div>';
   var toHtml=!isSentence && r.dir==="zh-en"
     ? linkifyResultEnglish(r.translation) : esc(r.translation);
+  /* Probably-misspelled word (MW 查无此词）: a warning where the green
+     已记入复习计划 note would be, MW's suggested spellings as big
+     tappable chips (tap = look the correct spelling up, which then
+     records normally), and — only when no older record of the wrong
+     spelling exists — a manual 仍然记入复习 override. An older record
+     keeps its 删掉这个词 button below; with no record at all there is
+     nothing to delete, so that button is omitted. */
+  var suspect=!!r.spellingSuspect;
+  var hasRecord=!!(word && word.id && state.words.some(function(w){
+    return w.id===word.id;
+  }));
+  var metaHtml;
+  if(suspect){
+    var suggHtml=(r.spellingSuggestions||[]).length
+      ? '<div class="spelling-suggestions"><span>'+tr("你是不是想查：")+'</span>'+
+        r.spellingSuggestions.map(function(s){
+          return '<button type="button" class="chip" data-spelling-suggestion="'+
+            esc(s)+'">'+esc(s)+'</button>';
+        }).join("")+'</div>'
+      : "";
+    metaHtml='<div class="spelling-alert" role="alert">'+
+      tr("⚠ 拼写可能错了：MW 词典里没有 “")+esc(r.input)+
+      tr("”，所以这次没有记入复习计划，翻译也可能不准。")+
+      (hasRecord ? tr("之前记的这条还在复习里，确认拼错了就点下面「删掉这个词」。")
+                 : tr("确认没拼错（专有名词等 MW 没收录的词）可以点「仍然记入复习」。"))+
+      suggHtml+'</div>'+
+      '<div class="meta">'+alts+
+      (hasRecord ? ""
+        : '<button type="button" class="keep-anyway-btn" id="keepAnyway">'+
+          tr("仍然记入复习")+'</button>')+
+      '</div>';
+  }else{
+    metaHtml=tr('<div class="meta"><span class="saved-note">已记入复习计划 · ')+esc(dueLabel(word))+tr('（查过 ')+word.count+tr(' 次')+
+      (r.relookup&&r.relookup.counted?tr(' · 重查记为遗忘'):
+       r.relookup&&r.relookup.relookup&&!r.relookup.view?tr(' · 刚查过，不重复记'):'')+
+      tr('）</span>')+alts+'</div>';
+  }
   box.innerHTML =
     (enLineAbove || fromHtml)+
     '<div class="to'+(isSentence?" sentence":"")+'">'+
@@ -3397,16 +3533,15 @@ function renderResult(word){
     '</div>'+
     enLineBelow+
     (r.translit && r.translation===r.mainText ? '<div class="translit">'+esc(r.translit)+'</div>' : '')+
-    tr('<div class="meta"><span class="saved-note">已记入复习计划 · ')+esc(dueLabel(word))+tr('（查过 ')+word.count+tr(' 次')+
-      (r.relookup&&r.relookup.counted?tr(' · 重查记为遗忘'):
-       r.relookup&&r.relookup.relookup&&!r.relookup.view?tr(' · 刚查过，不重复记'):'')+
-      tr('）</span>')+alts+'</div>'+
+    metaHtml+
     groupsHtml+keyHtml+
     '<div class="tools">'+
       '<button class="tool-btn" id="speakResult">'+ICONS.speaker+tr('朗读</button>')+
       (isSentence ? '<button class="tool-btn" id="speakSlowResult">'+ICONS.speaker+tr('慢速</button>') : '')+
       '<button class="tool-btn" id="copyResult">'+ICONS.copy+tr('复制</button>')+
-      '<button class="tool-btn danger" id="delResult">'+ICONS.trash+delLabel+'</button>'+
+      (hasRecord
+        ? '<button class="tool-btn danger" id="delResult">'+ICONS.trash+delLabel+'</button>'
+        : '')+
     '</div>';
   box.classList.add("show");
   /* Tap the pencil beside the big translation -> it lands in the
@@ -3443,6 +3578,34 @@ function renderResult(word){
       lookupFromDict(chip.dataset.keyWord);
     });
   });
+  /* MW's suggested correct spellings: tap one and it is looked up
+     (and recorded) like any normal word; the misspelling itself
+     never entered history. */
+  box.querySelectorAll("[data-spelling-suggestion]").forEach(function(chip){
+    chip.addEventListener("click",function(){
+      lookupFromDict(chip.dataset.spellingSuggestion);
+    });
+  });
+  /* Manual override for a real word MW Learner's doesn't carry:
+     record it now, exactly as a normal lookup would have, and flip
+     the card (and its 查询链 snapshot) to the recorded state. */
+  var keepBtn=document.getElementById("keepAnyway");
+  if(keepBtn) keepBtn.addEventListener("click",function(){
+    var w=recordLookup(r.input,r.translation,r.dir,r.meanings||[],
+                       r.kind,r.source||"direct");
+    w.alternatives=(r.alternatives||[]).slice();
+    save();
+    r.spellingSuspect=false; r.spellingSuggestions=[];
+    r.wordId=w.id; r.relookup=lastLookupInfo;
+    var entry=lookupChain[chainIndex];
+    if(entry && entry.input.trim().toLowerCase()===r.input.trim().toLowerCase()){
+      entry.result=cloneResult(r);
+      entry.wordSnapshot={ id:w.id, count:w.count, due:w.due };
+    }
+    renderResult(w);
+    renderRecent(); refreshBadge();
+    toast(tr("已记入复习计划"));
+  });
   /* Split words of a multi-word English phrase: tap = look that one
      word up (records it + 查询链， same as a definition word). */
   box.querySelectorAll("[data-result-word]").forEach(function(btn){
@@ -3454,7 +3617,7 @@ function renderResult(word){
     if(navigator.clipboard) navigator.clipboard.writeText(r.translation).then(function(){toast(tr("已复制"));});
   });
   var del=document.getElementById("delResult");
-  del.addEventListener("click",function(){
+  if(del) del.addEventListener("click",function(){
     if(!del.classList.contains("confirming")){
       del.classList.add("confirming"); del.textContent=tr("确认删除？");
       setTimeout(function(){ if(del.isConnected){del.classList.remove("confirming"); del.innerHTML=ICONS.trash+delLabel;} },3000);
@@ -3473,7 +3636,11 @@ function renderResult(word){
       var t=chip.dataset.alt;
       if(t===r.translation) return;
       r.translation=t;
-      var w=state.words.filter(function(x){return x.id===r.wordId;})[0];
+      // A spelling-suspect lookup recorded nothing, so picking an
+      // alternative only changes what is shown (and what 仍然记入复习
+      // would save) — never an older record of the wrong spelling.
+      var w=r.spellingSuspect ? null
+        : state.words.filter(function(x){return x.id===r.wordId;})[0];
       if(w){
         w.translation=t;
         if(r.dir==="en-zh") w.zh=t; else w.en=t;
@@ -3500,7 +3667,8 @@ function renderResult(word){
         entry.result=cloneResult(r);
         entry.dictWord=r.dir==="zh-en" ? t : r.input;
       }
-      toast(tr("已换成这个译法，复习时按这个记"));
+      toast(r.spellingSuspect ? tr("已换成这个译法")
+                              : tr("已换成这个译法，复习时按这个记"));
     });
   });
 }
@@ -3851,9 +4019,9 @@ function loadDict(english){
   }
 }
 function loadMW(word,key,reqId){
-  var url="https://www.dictionaryapi.com/api/v3/references/learners/json/"+
-          encodeURIComponent(word)+"?key="+encodeURIComponent(key);
-  return fetchJSON(url).then(function(data){
+  // fetchMW shares the spelling check's cached response, so the
+  // dictionary card costs no second MW request for the same word.
+  return fetchMW(word,key).then(function(data){
     if(reqId!==dictReqId) return;
     var box=document.getElementById("dict");
     if(!Array.isArray(data) || !data.length || typeof data[0]==="string"){
@@ -5602,7 +5770,7 @@ function renderHistory(){
   });
   if(!state.words.length){
     list.innerHTML=tr('<div class="card empty"><div class="big">还没有记录</div>')+
-      tr('<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。查错的可以随时删掉。</p>')+
+      tr('<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。MW 词典里查不到、拼写可能错了的英文词不会记进来，会先提醒你确认拼写。查错的可以随时删掉。</p>')+
       tr('<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>');
     document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
@@ -6529,6 +6697,113 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       assert(box.textContent.indexOf("释义和例句里的词都可以点")<0,"说明文字又回来了");
       assert(box.textContent.indexOf("释义与例句来自")<0,"来源说明又回来了");
       assert(box.textContent.indexOf("Datamuse")<0,"来源说明又回来了");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["MW 查无此词（decible）：提醒拼写可能错了、错词不记历史，点建议的 decibel 才记正确拼写",function(){
+    var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey;
+    save=function(){};
+    state.settings.mwKey="test-key";
+    delete mwDataCache.decible; delete mwDataCache.decibel;
+    phoneticCache.decible=""; phoneticCache.decibel="";
+    fetchJSON=function(url){
+      if(url.indexOf("dictionaryapi.com")>=0 && url.indexOf("/decible?")>=0)
+        return Promise.resolve(["decibel","decibels","disciple"]);
+      if(url.indexOf("dictionaryapi.com")>=0 && url.indexOf("/decibel?")>=0)
+        return Promise.resolve([{hwi:{hw:"decibel"},fl:"noun",
+          shortdef:["a unit for measuring how loud a sound is"]}]);
+      if(url.indexOf("translate.googleapis.com")>=0){
+        var q=decodeURIComponent(url.split("&q=")[1]||"");
+        return Promise.resolve([[ [q==="decibel"?"分贝":"分数",q] ]]);
+      }
+      return Promise.reject(new Error("offline-stub"));
+    };
+    function cleanup(){
+      fetchJSON=orig; save=origSave; state.settings.mwKey=origKey;
+      delete mwDataCache.decible; delete mwDataCache.decibel;
+    }
+    function hasWord(input){
+      return state.words.some(function(w){
+        return w.input.trim().toLowerCase()===input;
+      });
+    }
+    showPage("lookup"); resetChain();
+    qEl.value="decible"; updateDir();
+    doTranslate();
+    return tick().then(tick).then(tick).then(function(){
+      var box=document.getElementById("result");
+      assert(box.textContent.indexOf("拼写可能错了")>=0,
+             "没提醒拼写可能错了："+box.textContent);
+      assert(box.textContent.indexOf("没有记入复习计划")>=0,"没说明不记入复习");
+      assert(!hasWord("decible"),"错词 decible 被记进历史了");
+      assert(document.getElementById("recentList").textContent
+               .indexOf("decible")<0,"错词进了最近查过");
+      assert(!document.getElementById("delResult"),
+             "没记录却有删掉按钮");
+      assert(document.getElementById("keepAnyway"),"没有仍然记入复习的出口");
+      var chip=box.querySelector('[data-spelling-suggestion="decibel"]');
+      assert(chip,"MW 建议的 decibel 不可点");
+      chip.click();
+      return tick().then(tick).then(tick);
+    }).then(function(){
+      assert(hasWord("decibel"),"点正确拼写后 decibel 没记进去");
+      assert(!hasWord("decible"),"错词 decible 还是被记进去了");
+      assert(document.getElementById("result").textContent
+               .indexOf("已记入复习计划")>=0,"正确拼写没显示已记入复习");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["MW 查不到但已有旧错词记录：重查不计数、不记遗忘，警告里可删",function(){
+    var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey;
+    save=function(){};
+    state.settings.mwKey="test-key";
+    delete mwDataCache.decible;
+    phoneticCache.decible="";
+    var old=mkWord("test-decible","decible","分数",{count:3});
+    state.words.push(old);
+    var eventsBefore=(state.events||[]).length;
+    fetchJSON=function(url){
+      if(url.indexOf("dictionaryapi.com")>=0)
+        return Promise.resolve(["decibel","decibels"]);
+      if(url.indexOf("translate.googleapis.com")>=0)
+        return Promise.resolve([[ ["分数","decible"] ]]);
+      return Promise.reject(new Error("offline-stub"));
+    };
+    function cleanup(){
+      fetchJSON=orig; save=origSave; state.settings.mwKey=origKey;
+      delete mwDataCache.decible;
+    }
+    showPage("lookup"); resetChain();
+    qEl.value="decible"; updateDir();
+    doTranslate();
+    return tick().then(tick).then(tick).then(function(){
+      var box=document.getElementById("result");
+      assert(box.textContent.indexOf("拼写可能错了")>=0,"没提醒拼写可能错了");
+      eq(old.count,3,"旧错词的查过次数被重查抬高了");
+      eq((state.events||[]).length,eventsBefore,"重查错词记了遗忘事件");
+      assert(document.getElementById("delResult"),"旧记录没有删掉按钮");
+      assert(!document.getElementById("keepAnyway"),
+             "已有记录时不该再给仍然记入");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["MW 请求失败时照常记入（不误拦真词）；短语/连字符词不做拼写检查",function(){
+    var orig=fetchJSON, origKey=state.settings.mwKey;
+    state.settings.mwKey="test-key";
+    delete mwDataCache.husk;
+    fetchJSON=function(){ return Promise.reject(new Error("mw-down")); };
+    function cleanup(){
+      fetchJSON=orig; state.settings.mwKey=origKey;
+      delete mwDataCache.husk;
+    }
+    eq(mwSpellingCheck("fortune-telling","en-zh","word"),null,
+       "连字符词不该做拼写检查");
+    eq(mwSpellingCheck("tooth decay","en-zh","word"),null,
+       "短语不该做拼写检查");
+    eq(mwSpellingCheck("分贝","zh-en","word"),null,
+       "中→英不该做拼写检查");
+    return mwSpellingCheck("husk","en-zh","word").then(function(r){
+      assert(r && !r.missing,"MW 失败时把真词拦下了");
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
