@@ -533,7 +533,22 @@
   .progress-label{color:var(--muted);font-size:13.5px;margin-bottom:10px;display:flex;justify-content:space-between}
   .flash{
     min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
-    text-align:center;padding:20px;cursor:pointer;user-select:none;
+    text-align:center;padding:20px;cursor:pointer;
+    /* The WHOLE card is the tap target (2026-12-17 request: tapping
+       the card itself must reveal, not just the small hint line).
+       -webkit- prefixes matter on iOS: without them a tap/hold on
+       the big word can start text selection / the callout instead
+       of counting as a tap. manipulation kills double-tap-zoom
+       delay; .revealed overrides it with pan-y for swipe. */
+    -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;
+    touch-action:manipulation;
+  }
+  /* Inner text never swallows the tap: every touch lands on the
+     card itself (the speaker button is the one exception). */
+  .flash>*{pointer-events:none}
+  .flash button{pointer-events:auto}
+  .flash:not(.revealed):active{
+    background:color-mix(in srgb,var(--accent-soft) 55%,var(--card));
   }
   .flash .side-label{color:var(--muted);font-size:13px;letter-spacing:.08em;margin-bottom:10px}
   .flash .front{font-size:38px;margin-top:10px;font-weight:780;line-height:1.2;word-break:break-word}
@@ -4419,6 +4434,40 @@ function attachCardSwipe(card,onLeft,onRight){
   card.addEventListener("pointerup",function(e){ end(e,false); });
   card.addEventListener("pointercancel",function(e){ end(e,true); });
 }
+/* Tap ANYWHERE on the card to reveal (2026-12-17 request: "我点击
+   卡片就应该打开，而不是一定要点击下面的小字"). The handler used
+   to be click-only on the card; on iOS a tap whose finger drifts a
+   few px inside the scroll container is eaten as a scroll attempt
+   and no click ever fires, so only a dead-still tap on the hint
+   line seemed to work. Count a short pointerup with little travel
+   as a tap too (click stays as the mouse/keyboard path; onReveal
+   is guarded by the revealed flag, so a double fire is harmless).
+   A real drag (>14px) or a long press does not reveal, and the
+   speaker button never reveals. */
+function attachCardTap(card,onReveal){
+  if(!card) return;
+  var startX=0,startY=0,startT=0,pointerId=null;
+  card.addEventListener("pointerdown",function(e){
+    if(e.target.closest("button")){ pointerId=null; return; }
+    if(e.pointerType==="mouse"&&e.button!==0) return;
+    pointerId=e.pointerId; startX=e.clientX; startY=e.clientY;
+    startT=Date.now();
+  });
+  card.addEventListener("pointerup",function(e){
+    if(pointerId===null||e.pointerId!==pointerId) return;
+    pointerId=null;
+    if(e.target.closest("button")) return;
+    if(Date.now()-startT>800) return;
+    if(Math.abs(e.clientX-startX)>14||
+       Math.abs(e.clientY-startY)>14) return;
+    onReveal();
+  });
+  card.addEventListener("pointercancel",function(){ pointerId=null; });
+  card.addEventListener("click",function(e){
+    if(e.target.closest("button")) return;
+    onReveal();
+  });
+}
 function renderDaily(){
   var body=document.getElementById("reviewBody");
   var s=dailySession;
@@ -4496,8 +4545,7 @@ function renderDaily(){
             gradeBtn(2,tr("记得"))+gradeBtn(3,tr("很熟"))+'</div>')
       : '');
   if(!isSentence) loadPhonetic(w.en);
-  document.getElementById("dailyCard").addEventListener("click",function(e){
-    if(e.target.closest("#speakDaily")) return;
+  attachCardTap(document.getElementById("dailyCard"),function(){
     if(!s.revealed){ s.revealed=true; s.revealedAt=Date.now(); renderDaily(); }
   });
   document.getElementById("speakDaily").addEventListener("click",function(e){
@@ -4669,8 +4717,7 @@ function renderFlash(){
       (yesMoves?nextInterval+tr(' 天后再复习'):tr('只记录，不改计划'))+
       '</small></button>'+
     '</div>';
-  document.getElementById("flashCard").addEventListener("click",function(e){
-    if(e.target.closest("#speakFlash")) return;
+  attachCardTap(document.getElementById("flashCard"),function(){
     if(!session.revealed){
       session.revealed=true; session.revealedAt=Date.now(); renderFlash();
     }
@@ -7421,6 +7468,49 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(session.forgot,1,"左滑没记不记得数");
       save=origSave;
     },function(e){ save=origSave; throw e; });
+  }],
+  ["点卡片任意位置看答案，不必点下面的小字（每日训练+闪卡）",function(){
+    // Regression 2026-12-17: only a dead-still tap on the hint line
+    // seemed to reveal — iOS eats a slightly drifting tap in the
+    // scroll container as a scroll attempt and no click fires.
+    // A short tap anywhere on the card (word included, few px of
+    // drift included) must reveal; a drag must not, and the
+    // speaker button must not.
+    var now=Date.now();
+    state.words=[mkWord("tap1","fortune-telling","算命",{due:now-1000})];
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    function tap(el,dx,dy){
+      var r=el.getBoundingClientRect(),
+          x=r.left+r.width/2, y=r.top+r.height/2;
+      function ev(type,cx,cy){
+        el.dispatchEvent(new PointerEvent(type,{bubbles:true,
+          clientX:cx,clientY:cy,pointerId:9,pointerType:"touch",
+          isPrimary:true}));
+      }
+      ev("pointerdown",x,y); ev("pointerup",x+(dx||0),y+(dy||0));
+    }
+    try{
+      showPage("review"); reviewMode="daily"; startDaily(false);
+      var card=document.getElementById("dailyCard");
+      assert(card,"每日训练卡没出现");
+      var front=card.querySelector(".front");
+      eq(getComputedStyle(front).pointerEvents,"none",
+         "卡片文字还会吞掉点击");
+      tap(front,60,0);
+      assert(!dailySession.revealed,"拖动卡片也翻答案了");
+      tap(document.getElementById("speakDaily"),0,0);
+      assert(!dailySession.revealed,"点朗读按钮翻答案了");
+      tap(front,6,4);
+      assert(dailySession.revealed,"点每日训练卡片上的词没看答案");
+      assert(document.querySelector("#reviewBody [data-grade]"),
+             "翻卡后评分按钮没出现");
+      reviewMode="flash"; startFlash();
+      var fcard=document.getElementById("flashCard");
+      assert(fcard,"闪卡没出现");
+      tap(fcard.querySelector(".front"),-5,6);
+      assert(session.revealed,"点闪卡卡片上的词没看答案");
+    }finally{ save=origSave; }
   }],
   ["考试靠底部，拼写题不自动激活输入，✕ 清空不激活",function(){
     var now=Date.now();
