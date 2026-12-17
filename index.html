@@ -1070,8 +1070,8 @@
 
 <nav class="tabs">
   <div class="inner">
-    <button data-page="lookup" class="on" id="tab-lookup"></button>
     <button data-page="review" id="tab-review"><span class="badge" id="dueBadge"></span></button>
+    <button data-page="lookup" class="on" id="tab-lookup"></button>
     <button data-page="history" id="tab-history"></button>
     <button data-page="settings" id="tab-settings"></button>
   </div>
@@ -1148,7 +1148,7 @@ var LANG_KEY="cha-ci-fu-xi-lang";
 var uiLang="zh";
 try{ if(localStorage.getItem(LANG_KEY)==="en") uiLang="en"; }catch(e){}
 var I18N_EN={
-  "查词":"Lookup",
+  "查询":"Search",
   "复习":"Review",
   "记录":"Records",
   "设置":"Settings",
@@ -1733,7 +1733,7 @@ function applyStaticLang(){
     it.el.setAttribute(it.attr,
       uiLang==="en" ? (I18N_EN[it.value]||it.value) : it.value);
   });
-  [["tab-lookup","查词"],["tab-review","复习"],
+  [["tab-review","复习"],["tab-lookup","查询"],
    ["tab-history","记录"],["tab-settings","设置"]].forEach(function(t){
     var s=document.querySelector("#"+t[0]+" .tab-label");
     if(s) s.textContent=tr(t[1]);
@@ -1754,7 +1754,7 @@ function applyStaticLang(){
 document.getElementById("speakInput").innerHTML = ICONS.speaker;
 document.querySelectorAll(".mic-ico").forEach(function(el){ el.innerHTML = ICONS.mic; });
 document.querySelector(".photo-ico").innerHTML = ICONS.camera;
-[["tab-lookup","lookup","查词"],["tab-review","cards","复习"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
+[["tab-review","cards","复习"],["tab-lookup","lookup","查询"],["tab-history","list","记录"],["tab-settings","gear","设置"]]
 .forEach(function(t){
   var b=document.getElementById(t[0]);
   b.insertAdjacentHTML("afterbegin", ICONS[t[1]]+'<span class="tab-label">'+tr(t[2])+"</span>");
@@ -7568,6 +7568,22 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
              "10 分钟内重复没标出来");
     }finally{ histView="words"; }
   }],
+  ["底部 tab 顺序和名字与速记训练一致：复习/查询/记录/设置",function(){
+    // 2026-12-17: both apps share the same bottom tabs so muscle
+    // memory carries over. Default page stays 查询 (lookup).
+    var tabs=Array.prototype.slice.call(
+      document.querySelectorAll("nav.tabs button[data-page]"));
+    eq(tabs.map(function(b){return b.dataset.page;}).join(","),
+       "review,lookup,history,settings","底部 tab 顺序变了");
+    eq(tabs.map(function(b){
+         return b.querySelector(".tab-label").textContent;
+       }).join("/"),
+       uiLang==="en" ? "Review/Search/Records/Settings"
+                     : "复习/查询/记录/设置",
+       "底部 tab 名字变了");
+    assert(document.getElementById("page-lookup"),
+           "查询页不见了");
+  }],
   ["待复习红点只在复习 tab 上",function(){
     assert(document.querySelector("#tab-review .badge"),"复习 tab 红点不见了");
     ["tab-lookup","tab-history","tab-settings"].forEach(function(id){
@@ -8017,7 +8033,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(localStorage.getItem(LANG_KEY),"en","语言选择没记住");
       eq(document.documentElement.lang,"en","html lang 没切到 en");
       eq(document.querySelector("#tab-lookup .tab-label").textContent,
-         "Lookup","查词 tab 没变英文");
+         "Search","查询 tab 没变英文");
       eq(document.querySelector("#tab-settings .tab-label").textContent,
          "Settings","设置 tab 没变英文");
       eq(document.getElementById("modeDaily").textContent.trim(),
@@ -8045,7 +8061,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(localStorage.getItem(LANG_KEY),"zh","切回中文没记住");
       eq(document.documentElement.lang,"zh-CN","html lang 没切回 zh-CN");
       eq(document.querySelector("#tab-lookup .tab-label").textContent,
-         "查词","查词 tab 没恢复中文");
+         "查询","查询 tab 没恢复中文");
       eq(document.getElementById("modeDaily").textContent.trim(),
          "每日训练","每日训练没恢复中文");
       eq(document.getElementById("goBtn").textContent.trim(),
