@@ -896,7 +896,7 @@
 
     <div class="card setting-card">
       <h3 data-i18n>记忆曲线复习节奏</h3>
-      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
+      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -1313,6 +1313,10 @@ var I18N_EN={
   "不记得的明天会再出现。 ":"Forgotten ones come back tomorrow. ",
   "<button class=\"primary-btn\" id=\"flashAgain\">再来一轮</button>":"<button class=\"primary-btn\" id=\"flashAgain\">Another round</button>",
   "<button class=\"ghost-btn\" id=\"flashToQuiz\">去考试</button></div></div>":"<button class=\"ghost-btn\" id=\"flashToQuiz\">Exam</button></div></div>",
+  "<div class=\"card empty\"><div class=\"big\">还没有单词可以练闪卡</div>":"<div class=\"card empty\"><div class=\"big\">No words for Cards yet</div>",
+  "<p>闪卡只练单词和短语，不出句子。句子在「每日训练」里复习；先查几个单词，闪卡就能开练。</p>":"<p>Cards cover words and phrases only, never sentences. Sentences are reviewed in Daily; look up a few words and Cards can start.</p>",
+  "<button class=\"primary-btn\" id=\"flashGoLookup\">去查词</button>":"<button class=\"primary-btn\" id=\"flashGoLookup\">Look up words</button>",
+  "<button class=\"ghost-btn\" id=\"flashToDaily\">去每日训练</button></div></div>":"<button class=\"ghost-btn\" id=\"flashToDaily\">Daily</button></div></div>",
   "<div class=\"progress-label\"><span>闪卡 · ":"<div class=\"progress-label\"><span>Cards · ",
   " · 到期 ":" · Due ",
   " 条在前":" first",
@@ -1320,7 +1324,6 @@ var I18N_EN={
   "</span><span>还剩 ":"</span><span>",
   " 条</span></div>":" left</span></div>",
   "<div class=\"swipe-stamp no\" aria-hidden=\"true\">不记得</div>":"<div class=\"swipe-stamp no\" aria-hidden=\"true\">Forgot</div>",
-  "句子 · 看中文，先在心里想英文怎么说":"Sentence · read the Chinese, say the English in your head",
   "英文 · 先在心里想中文意思":"English · recall the Chinese meaning in your head",
   "中文 · 先在心里想英文怎么拼":"Chinese · recall the English spelling in your head",
   "朗读中文":"Read Chinese aloud",
@@ -1333,7 +1336,7 @@ var I18N_EN={
   " 天后再复习":"d until next review",
   "只记录，不改计划":"Log only, schedule unchanged",
   "<div class=\"card empty quiz-empty\"><div class=\"big\">还不够出题</div>":"<div class=\"card empty quiz-empty\"><div class=\"big\">Not enough for an exam yet</div>",
-  "<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 ":"<p>The exam goes both ways: EN→ZH pick the meaning, ZH→EN type the spelling yourself. It needs at least 4 words; sentences join once you have 4 of them (until then they only appear in Cards). You have ",
+  "<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在每日训练里）。现在能出题的有 ":"<p>The exam goes both ways: EN→ZH pick the meaning, ZH→EN type the spelling yourself. It needs at least 4 words; sentences join once you have 4 of them (until then they only appear in Daily). You have ",
   " 条，再查 ":" items now; look up ",
   " 个词就能开考。</p>":" more words to start.</p>",
   "<div class=\"card empty quiz-empty\"><div class=\"big\">考试完成：":"<div class=\"card empty quiz-empty\"><div class=\"big\">Exam complete: ",
@@ -1618,7 +1621,7 @@ var I18N_EN={
   "编辑":"Edit",
   "保存":"Save",
   "记忆曲线复习节奏":"Memory-curve review rhythm",
-  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡和考试随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards and Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
+  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
   "GitHub 同步（换手机不丢记录）":"GitHub sync (keep records on a new phone)",
   "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to the private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, just paste the token to restore them. The key and token stay on this device and are never uploaded; once saved they are masked and cannot be copied — tap \"Edit\" to change them.",
   "私有仓库（用户名/仓库名）":"Private repository (owner/repo)",
@@ -4572,11 +4575,14 @@ function renderReviewHome(){
    by soonest due, so stopping early still covered the urgent ones.
    Every judgement is logged with its time; early/repeat successes
    only log, early forgetting pulls the word back to tomorrow
-   (shouldMoveSchedule). */
+   (shouldMoveSchedule). 闪卡不出句子 (2026-12-16 request): sentence
+   records are excluded here and stay in 每日训练 / 考试. */
 function startFlash(){
   var end=startOfDay(Date.now())+86400000;
-  var due=shuffle(state.words.filter(function(w){return w.due<end;}));
-  var rest=state.words.filter(function(w){return w.due>=end;})
+  var flashWords=state.words.filter(function(w){
+    return recordKind(w)!=="sentence"; });
+  var due=shuffle(flashWords.filter(function(w){return w.due<end;}));
+  var rest=flashWords.filter(function(w){return w.due>=end;})
     .sort(function(a,b){
       return (a.due-b.due) || (weakness(b)-weakness(a));
     });
@@ -4594,6 +4600,17 @@ function startFlash(){
 function renderFlash(){
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
+    if(!session.total){
+      body.innerHTML=tr('<div class="card empty"><div class="big">还没有单词可以练闪卡</div>')+
+        tr('<p>闪卡只练单词和短语，不出句子。句子在「每日训练」里复习；先查几个单词，闪卡就能开练。</p>')+
+        '<div class="daily-done-btns">'+
+        tr('<button class="primary-btn" id="flashGoLookup">去查词</button>')+
+        tr('<button class="ghost-btn" id="flashToDaily">去每日训练</button></div></div>');
+      document.getElementById("flashGoLookup").addEventListener("click",function(){ showPage("lookup"); });
+      document.getElementById("flashToDaily").addEventListener("click",function(){ setMode("daily"); });
+      refreshBadge();
+      return;
+    }
     if(!session.finishedAt) session.finishedAt=Date.now();
     body.innerHTML=tr('<div class="card empty"><div class="big">复习完成</div>')+
       tr('<p>这一轮 ')+session.total+tr(' 条：记得 ')+session.remembered+tr(' 条，不记得 ')+session.forgot+tr(' 条。')+
@@ -4617,37 +4634,34 @@ function renderFlash(){
   var nextInterval=computeGrade(w,2,Date.now()).days;
   var yesMoves=shouldMoveSchedule(w,2,Date.now(),false);
   // Bidirectional: EN→ZH recall the meaning, ZH→EN recall the
-  // spelling. Sentences are always ZH→EN production. The speaker
-  // reads the front before reveal and the English answer after.
-  var isSentence=recordKind(w)==="sentence";
+  // spelling. The speaker reads the front before reveal and the
+  // English answer after. (No sentences here — see startFlash.)
   var dir=(session.dirs&&session.dirs[w.id])||preferredDirection(w);
   var frontText=dir==="en-zh" ? w.en : w.zh;
   var backText=dir==="en-zh" ? w.zh : w.en;
-  var phon=(!isSentence && phoneticCache[String(w.en).trim().toLowerCase()])||"";
+  var phon=phoneticCache[String(w.en).trim().toLowerCase()]||"";
   body.innerHTML=
     '<div class="progress"><i style="width:'+pct+'%"></i></div>'+
     tr('<div class="progress-label"><span>闪卡 · ')+session.done+' / '+session.total+
     (session.dueCount?tr(' · 到期 ')+session.dueCount+tr(' 条在前'):tr(' · 没到期也能练'))+
     tr('</span><span>还剩 ')+session.queue.length+tr(' 条</span></div>')+
-    '<div class="card flash'+(isSentence?" sentence":"")+(session.revealed?" revealed":"")+'" id="flashCard">'+
+    '<div class="card flash'+(session.revealed?" revealed":"")+'" id="flashCard">'+
       tr('<div class="swipe-stamp yes" aria-hidden="true">记得</div>')+
       tr('<div class="swipe-stamp no" aria-hidden="true">不记得</div>')+
-      '<div class="flash-top"><div class="side-label">'+(isSentence
-        ? tr('句子 · 看中文，先在心里想英文怎么说')
-        : dir==="en-zh" ? tr('英文 · 先在心里想中文意思')
+      '<div class="flash-top"><div class="side-label">'+
+        (dir==="en-zh" ? tr('英文 · 先在心里想中文意思')
                         : tr('中文 · 先在心里想英文怎么拼'))+'</div>'+
       '<button class="icon-btn" id="speakFlash" aria-label="'+
         (!session.revealed && dir!=="en-zh" ? tr('朗读中文') : tr('朗读英文'))+'">'+ICONS.speaker+'</button></div>'+
       '<div class="front">'+esc(frontText)+'</div>'+
       '<div class="back">'+esc(backText)+
-        (isSentence?'':'<div class="back-phon" id="flashPhon" data-en="'+
-          esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>')+
-        ((!isSentence && dir==="en-zh" && w.meanings && w.meanings.length>1)
+        '<div class="back-phon" id="flashPhon" data-en="'+
+          esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>'+
+        ((dir==="en-zh" && w.meanings && w.meanings.length>1)
           ? tr('<div class="back-meanings">其他译法：')+esc(w.meanings.filter(function(m){return m!==w.zh;}).slice(0,5).join(tr("、")))+'</div>'
           : '')+
       '</div>'+
-      '<div class="tap-hint">'+(isSentence ? tr('想好了点卡片，看英文怎么说')
-        : dir==="zh-en" ? tr('想好拼写点卡片对照') : tr('点卡片看答案'))+'</div>'+
+      '<div class="tap-hint">'+(dir==="zh-en" ? tr('想好拼写点卡片对照') : tr('点卡片看答案'))+'</div>'+
     '</div>'+
     '<div class="judge'+(session.revealed?" show":"")+'" id="judgeRow">'+
       tr('<button class="no" id="judgeNo">← 不记得<small>明天再复习</small></button>')+
@@ -4661,7 +4675,7 @@ function renderFlash(){
       session.revealed=true; session.revealedAt=Date.now(); renderFlash();
     }
   });
-  if(session.revealed && !isSentence) loadPhonetic(w.en);
+  if(session.revealed) loadPhonetic(w.en);
   document.getElementById("speakFlash").addEventListener("click",function(e){
     e.stopPropagation();
     if(!session.revealed && dir!=="en-zh") speak(w.zh,"zh-CN");
@@ -4738,7 +4752,7 @@ function startQuiz(){
   });
   if(quizPool.length<4){
     body.innerHTML=tr('<div class="card empty quiz-empty"><div class="big">还不够出题</div>')+
-      tr('<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在闪卡里）。现在能出题的有 ')+quizPool.length+tr(' 条，再查 ')+(4-quizPool.length)+tr(' 个词就能开考。</p>')+
+      tr('<p>考试双向出题：英→中选意思，中→英自己打拼写，至少需要 4 个词；句子要攒满 4 句才会进考试（在此之前句子只出现在每日训练里）。现在能出题的有 ')+quizPool.length+tr(' 条，再查 ')+(4-quizPool.length)+tr(' 个词就能开考。</p>')+
       tr('<button class="primary-btn" id="goLookup2">去查词</button></div>');
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
     return;
@@ -7228,6 +7242,37 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(state.events[0].direction,session.dirs[first.id],"闪卡方向没记");
       eq(state.events[1].direction,session.dirs[second.id],"闪卡方向没记");
       eq(state.events[0].answerMode,"recall","闪卡答题方式没记");
+    }finally{ save=origSave; }
+  }],
+  ["闪卡不出句子：句子不进闪卡池，只有句子时给空状态",function(){
+    var now=Date.now();
+    var sent=mkWord("fs1","我想去学校","I want to go to school",
+      {kind:"sentence",en:"I want to go to school",zh:"我想去学校",
+       due:now-1000});
+    state.words=[mkWord("fw1","frosting","糖霜",{due:now-1000}),
+                 mkWord("fw2","husk","外壳",{due:addDays(now,3)}),sent];
+    state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      startFlash();
+      eq(session.total,2,"闪卡把句子算进总数了");
+      eq(session.dueCount,1,"闪卡到期数把句子算进去了");
+      assert(session.queue.indexOf("fs1")<0,"句子进了闪卡队列");
+      assert(!session.dirs.fs1,"句子进了闪卡方向表");
+      while(session.queue.length){
+        assert(document.getElementById("reviewBody").textContent
+                 .indexOf("我想去学校")<0,"闪卡出现了句子");
+        judgeFlash(true);
+      }
+      // Only sentences on record: no flash card, explicit empty state.
+      state.words=[sent];
+      startFlash();
+      eq(session.total,0,"只有句子时闪卡还有题");
+      assert(!document.getElementById("flashCard"),"只有句子时还出了闪卡");
+      assert(document.getElementById("reviewBody").textContent
+               .indexOf("闪卡只练单词和短语，不出句子")>=0,
+             "只有句子时没说明闪卡不出句子");
+      assert(document.getElementById("flashToDaily"),"空状态没给去每日训练");
     }finally{ save=origSave; }
   }],
   ["双向出题：闪卡混排两方向，考试中→英自己打拼写判分",function(){
