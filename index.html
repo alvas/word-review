@@ -525,6 +525,20 @@
   .daily-top .cat-tag{margin:0;flex:none}
   .daily-top .side-label{margin:0;flex:1;min-width:0}
   .daily-top .icon-btn{width:36px;height:36px;flex:none}
+  /* 「查这个词」 (2026-12-17 request): forgot the card's word → jump
+     to 查询 and look it up again, without closing or resetting the
+     training session; tapping 复习 afterwards resumes the same
+     unfinished card. Own row at the card's bottom-right — the top
+     row is already full (category + direction + speaker) — and
+     always rendered, revealed or not, so flipping the card never
+     shifts it. Daily training only, not 闪卡 / 考试. */
+  .daily-lookup-row{display:flex;justify-content:flex-end;width:100%;margin-top:10px}
+  .daily-lookup-btn{
+    height:34px;border-radius:999px;border:1px solid var(--line);
+    background:var(--accent-soft);color:var(--accent);
+    padding:0 14px;font-size:13.5px;font-weight:700;flex:none;white-space:nowrap;
+  }
+  .daily-lookup-btn:active{background:var(--accent);color:var(--accent-ink)}
   .flash-top{position:relative;width:100%}
   .flash-top .side-label{margin:0;padding:0 44px}
   .flash-top .icon-btn{position:absolute;right:0;top:50%;transform:translateY(-50%);width:36px;height:36px}
@@ -946,7 +960,7 @@
 
     <div class="card setting-card">
       <h3 data-i18n>记忆曲线复习节奏</h3>
-      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
+      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。训练时忘了卡片上的词，点卡片上的「查这个词」直接跳去查询，训练进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -1315,6 +1329,7 @@ var I18N_EN={
   "、":", ",
   "。":".",
   "每日训练":"Daily",
+  "<button class=\"daily-lookup-btn\" id=\"dailyLookup\">查这个词</button>":"<button class=\"daily-lookup-btn\" id=\"dailyLookup\">Look it up</button>",
   "闪卡":"Cards",
   "考试":"Exam",
   "忘了":"Forgot",
@@ -1682,7 +1697,7 @@ var I18N_EN={
   "编辑":"Edit",
   "保存":"Save",
   "记忆曲线复习节奏":"Memory-curve review rhythm",
-  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
+  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。训练时忘了卡片上的词，点卡片上的「查这个词」直接跳去查询，训练进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Forgot the word on a training card? Tap \"Look it up\" on the card to jump straight to Search; training progress is not reset, and tapping Review afterwards resumes the same card. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
   "GitHub 同步（换手机不丢记录）":"GitHub sync (keep records on a new phone)",
   "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to the private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, just paste the token to restore them. The key and token stay on this device and are never uploaded; once saved they are masked and cannot be copied — tap \"Edit\" to change them.",
   "私有仓库（用户名/仓库名）":"Private repository (owner/repo)",
@@ -3378,7 +3393,8 @@ function mwSpellingCheck(text,dir,kind){
 }
 
 /* source: "direct" (typed/voice + 翻译）, "photo" / "dict" (word met
-   in a photo, definition, synonym or sentence and tapped to check)
+   in a photo, definition, synonym or sentence and tapped to check),
+   "daily" （每日训练卡片上的「查这个词」: forgot it mid-training)
    all mean the user needed the answer again; "view" (recent chip /
    记录 row / weak row, where the pair is already on screen) is just
    opening the detail. Only the first kind counts as forgetting when
@@ -4935,6 +4951,9 @@ function renderDaily(){
           ? tr('<div class="back-meanings">其他译法：')+esc(otherMeanings.join(tr("、")))+'</div>' : '')+
       '</div>'+
       tr('<div class="tap-hint">想好了点卡片看答案</div>')+
+      '<div class="daily-lookup-row">'+
+        tr('<button class="daily-lookup-btn" id="dailyLookup">查这个词</button>')+
+      '</div>'+
     '</div>'+
     (s.revealed
       ? (isRetry
@@ -4953,6 +4972,21 @@ function renderDaily(){
     // Before reveal, read what is showing; after reveal, the English.
     if(!s.revealed && dir==="zh-en") speak(w.zh,"zh-CN");
     else speak(w.en,"en-US");
+  });
+  document.getElementById("dailyLookup").addEventListener("click",function(e){
+    e.stopPropagation();
+    // Forgot it: jump to 查询 and re-look-up the card's front text
+    // （英→中查英文、中→英查中文、句子查整句）. The session is left
+    // exactly as it is — current card, revealed state, queue,
+    // progress and grades — and renderReviewHome re-renders it
+    // untouched when 复习 is tapped to come back, so the unfinished
+    // training resumes on this same card. Source "daily" is a
+    // manual re-lookup, so recordLookup logs the forgetting event
+    // under the usual rules (10-minute cooldown included). The
+    // button never reveals or grades: attachCardTap/attachCardSwipe
+    // both ignore taps that land on a button.
+    showPage("lookup");
+    qEl.value=frontText; updateDir(); doTranslate("daily");
   });
   body.querySelectorAll("[data-grade]").forEach(function(btn){
     btn.addEventListener("click",function(){ gradeDaily(parseInt(btn.dataset.grade,10)); });
@@ -5023,7 +5057,20 @@ function renderReviewHome(){
     document.getElementById("goLookup").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
-  if(reviewMode==="daily") startDaily(false);
+  if(reviewMode==="daily"){
+    // An unfinished session from today is resumed exactly as left —
+    // same card, revealed state, queue, progress and grades — never
+    // rebuilt. Leaving mid-training (e.g. 「查这个词」 jumps to 查询，
+    // or a detour to 记录 / 设置） and tapping 复习 to come back must
+    // continue the same card, not restart the set (2026-12-17
+    // request). A finished session, yesterday's leftover, or one
+    // whose current card was deleted meanwhile starts a fresh set
+    // as before.
+    var s=dailySession;
+    if(s && s.queue.length && wordById(s.queue[0]) &&
+       startOfDay(s.startedAt||0)===startOfDay(Date.now())) renderDaily();
+    else startDaily(false);
+  }
   else if(reviewMode==="flash") startFlash();
   else startQuiz();
 }
@@ -8240,6 +8287,110 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       tap(fcard.querySelector(".front"),-5,6);
       assert(session.revealed,"点闪卡卡片上的词没看答案");
     }finally{ save=origSave; }
+  }],
+  ["每日训练「查这个词」：跳去查询不重置训练，点复习回来接着练同一张卡",function(){
+    // 2026-12-17 request: forgot the card's word → one tap jumps to
+    // 查询 and re-looks it up; the training session must not close
+    // or reset, and tapping 复习 afterwards resumes the same
+    // unfinished card (revealed state, queue, progress, grades).
+    // The re-lookup logs a forgetting event under the usual rules.
+    var now=Date.now();
+    var a=mkWord("lk1","husk","外壳",
+      {due:now-3*86400000,createdAt:now-9*86400000,lastAt:now-9*86400000,
+       updatedAt:now-9*86400000,reviews:0});
+    var b=mkWord("lk2","frosting","糖霜",
+      {due:now-2*86400000,createdAt:now-9*86400000,lastAt:now-9*86400000,
+       updatedAt:now-9*86400000,reviews:1});
+    var c=mkWord("lk3","我想去学校","I want to go to school",
+      {kind:"sentence",en:"I want to go to school",zh:"我想去学校",
+       due:now-86400000,createdAt:now-9*86400000,lastAt:now-9*86400000,
+       updatedAt:now-9*86400000,reviews:0});
+    state.words=[a,b,c]; state.events=[]; state.eventsClearedAt=0;
+    var origFetch=fetchJSON, origSave=save, origKey=state.settings.mwKey;
+    save=function(){}; state.settings.mwKey="";
+    phoneticCache.husk="/hʌsk/"; phoneticCache.frosting="/ˈfrɒst.ɪŋ/";
+    var dict={"husk":"外壳","糖霜":"frosting",
+              "我想去学校":"I want to go to school"};
+    fetchJSON=function(url){
+      if(url.indexOf("translate.googleapis.com")>=0){
+        var q=decodeURIComponent(url.split("&q=")[1]||"");
+        if(dict[q]) return Promise.resolve([[[dict[q],q]]]);
+      }
+      return Promise.reject(new Error("offline-stub"));
+    };
+    function cleanup(){
+      fetchJSON=origFetch; save=origSave; state.settings.mwKey=origKey;
+    }
+    function front(){
+      var el=document.querySelector("#dailyCard .front");
+      return el?el.textContent:"";
+    }
+    reviewMode="daily"; dailySession=null;
+    showPage("review");
+    var sess=dailySession;
+    assert(sess && sess.queue.join(",")==="lk1,lk2,lk3",
+           "每日训练队列不对："+(sess&&sess.queue));
+    eq(front(),"husk","第一张卡不是 husk");
+    assert(document.getElementById("dailyLookup"),"卡片上没有查这个词按钮");
+    // Reveal, then jump: 英→中卡查英文，翻面状态保留.
+    document.getElementById("dailyCard").click();
+    assert(sess.revealed,"点卡片没翻面");
+    document.getElementById("dailyLookup").click();
+    eq(currentPage,"lookup","点查这个词没跳到查询页");
+    eq(qEl.value,"husk","英→中卡没查英文");
+    assert(sess.revealed,"点查这个词把翻面状态弄没了");
+    return tick().then(tick).then(tick).then(function(){
+      assert(document.getElementById("result").textContent
+               .indexOf("外壳")>=0,"跳转后没查出翻译");
+      var ev=state.events.filter(function(e){return e.mode==="relookup";})[0];
+      assert(ev && ev.source==="daily","重查没按规则记遗忘事件");
+      document.getElementById("tab-review").click();
+      assert(dailySession===sess,"回复习页训练会话被重置了");
+      eq(sess.queue.join(","),"lk1,lk2,lk3","回来队列变了");
+      eq(sess.done,0,"回来进度变了");
+      assert(sess.revealed,"回来翻面状态丢了");
+      eq(front(),"husk","回来不是同一张卡");
+      assert(document.querySelector("#reviewBody [data-grade]"),
+             "回来评分按钮没了");
+      assert(document.getElementById("reviewBody").textContent
+               .indexOf("0 / 3")>=0,"回来今日进度不对");
+      // Grade it; next card is 中→英：查中文，未翻面状态也保留，
+      // and the button itself must not reveal the answer.
+      document.querySelector('[data-grade="2"]').click();
+      eq(front(),"糖霜","第二张卡不是中→英的糖霜");
+      assert(!sess.revealed,"新卡不该是已翻面");
+      document.getElementById("dailyLookup").click();
+      eq(qEl.value,"糖霜","中→英卡没查中文");
+      assert(!sess.revealed,"点查这个词把答案翻出来了");
+      return tick().then(tick).then(tick);
+    }).then(function(){
+      document.getElementById("tab-review").click();
+      assert(dailySession===sess,"第二次回来会话被重置了");
+      eq(sess.queue.join(","),"lk2,lk3","第二次回来队列变了");
+      eq(sess.done,1,"第二次回来进度变了");
+      assert(!sess.revealed,"第二次回来未翻面状态丢了");
+      eq(front(),"糖霜","第二次回来不是同一张卡");
+      // Sentence card: 查整句.
+      document.getElementById("dailyCard").click();
+      document.querySelector('[data-grade="2"]').click();
+      eq(front(),"我想去学校","第三张不是句子卡");
+      document.getElementById("dailyLookup").click();
+      eq(qEl.value,"我想去学校","句子卡没查整句");
+      return tick().then(tick).then(tick);
+    }).then(function(){
+      document.getElementById("tab-review").click();
+      assert(dailySession===sess,"句子卡回来会话被重置了");
+      eq(sess.queue.join(","),"lk3","句子卡回来队列变了");
+      eq(sess.done,2,"句子卡回来进度变了");
+      eq(front(),"我想去学校","回来不是同一张句子卡");
+      // Daily only: 闪卡不加这个按钮.
+      reviewMode="flash"; startFlash();
+      assert(document.getElementById("flashCard"),"闪卡没出现");
+      assert(!document.getElementById("dailyLookup"),
+             "闪卡也出现了查这个词按钮");
+      reviewMode="daily";
+      cleanup();
+    },function(e){ cleanup(); throw e; });
   }],
   ["考试靠底部，拼写题不自动激活输入，✕ 清空不激活",function(){
     var now=Date.now();
