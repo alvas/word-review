@@ -667,10 +667,17 @@
   .stat b{font-size:24px;display:block;line-height:1.15}
   .stat span{color:var(--muted);font-size:12.5px;white-space:nowrap}
   .search-row{display:flex;gap:8px;margin-bottom:10px}
+  /* 清除 ✕ inside the history search box, same .clear-btn as the
+     lookup input; shown only while the box has content (JS toggles
+     [hidden]), and the native search ✕ is hidden so there is never
+     a second one beside it. */
+  .search-zone{position:relative;flex:1;min-width:0;display:flex}
   .search-row input{
-    flex:1;border:1px solid var(--line);background:var(--card);border-radius:999px;
-    padding:0 18px;min-height:44px;font-size:16px;outline:none;min-width:0;
+    flex:1;width:100%;border:1px solid var(--line);background:var(--card);border-radius:999px;
+    padding:0 46px 0 18px;min-height:44px;font-size:16px;outline:none;min-width:0;
   }
+  .search-row input::-webkit-search-cancel-button,
+  .search-row input::-webkit-search-decoration{-webkit-appearance:none;appearance:none}
   .search-row select{
     border:1px solid var(--line);background:var(--card);border-radius:999px;padding:0 12px;min-height:44px;font-size:14.5px;
   }
@@ -891,7 +898,10 @@
     <div id="histAnalysis" hidden></div>
     <div id="histWordsBox">
       <div class="search-row">
-        <input id="histSearch" type="search" placeholder="搜索英文或中文…" data-i18n-attr="placeholder" autocomplete="off" />
+        <div class="search-zone">
+          <input id="histSearch" type="search" placeholder="搜索英文或中文…" data-i18n-attr="placeholder" autocomplete="off" enterkeyhint="search" />
+          <button class="clear-btn" id="histSearchClear" type="button" aria-label="清空搜索" data-i18n-attr="aria-label" hidden>✕</button>
+        </div>
         <select id="histSort" aria-label="排序" data-i18n-attr="aria-label">
           <option value="recent" data-i18n>最近查的</option>
           <option value="due" data-i18n>复习时间</option>
@@ -1162,6 +1172,7 @@ var I18N_EN={
   " · 句子":" · sentence",
   "输入单词或一句话…":"Word or sentence…",
   "清空输入和结果":"Clear input and result",
+  "清空搜索":"Clear search",
   "朗读输入":"Read input aloud",
   "语音输入中文":"Voice input in Chinese",
   "语音输入英文":"Voice input in English",
@@ -5978,7 +5989,35 @@ function startWeakTraining(){
 }
 
 /* ================= history ================= */
-document.getElementById("histSearch").addEventListener("input",renderHistory);
+/* 框内 ✕ 清除 (2026-12-17 request, same in 速记训练): the history
+   search box had no clear button, so a filtered-down list could only
+   be undone by deleting the text by hand. The ✕ shows only while the
+   box has content; tapping it clears just the text and restores the
+   full list, without stealing or activating focus — pointerdown's
+   preventDefault keeps the keyboard exactly as it was (up stays up
+   for retyping, down stays down), same as the spelling ✕. The click
+   handler covers keyboard activation; after a pointerdown clear it
+   is a no-op because the box is already empty. */
+var histSearchEl=document.getElementById("histSearch"),
+    histSearchClear=document.getElementById("histSearchClear");
+function syncHistSearchClear(){
+  histSearchClear.hidden=!histSearchEl.value;
+}
+function clearHistSearch(){
+  if(!histSearchEl.value){ syncHistSearchClear(); return; }
+  histSearchEl.value="";
+  syncHistSearchClear();
+  renderHistory();
+}
+histSearchEl.addEventListener("input",function(){
+  syncHistSearchClear();
+  renderHistory();
+});
+histSearchClear.addEventListener("pointerdown",function(e){
+  e.preventDefault(); clearHistSearch();
+});
+histSearchClear.addEventListener("click",clearHistSearch);
+syncHistSearchClear();
 document.getElementById("histSort").addEventListener("change",renderHistory);
 var histView="words"; // "words" | "analysis"
 document.getElementById("histWordsTab").addEventListener("click",function(){
@@ -5988,6 +6027,7 @@ document.getElementById("histAnalysisTab").addEventListener("click",function(){
   histView="analysis"; renderHistory();
 });
 function renderHistory(){
+  syncHistSearchClear();
   document.getElementById("statTotal").textContent=state.words.length;
   document.getElementById("statDue").textContent=dueWords().length;
   document.getElementById("statMastered").textContent=
@@ -6731,6 +6771,57 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     eq(lookupChain.length,0,"查询链没结束");
     assert(document.getElementById("chainBar").hidden,"查询链条没隐藏");
     assert(document.activeElement!==qEl,"清空后输入框被激活了");
+  }],
+  ["记录页历史搜索框有框内 ✕：有内容才显示，点按只清内容不抢焦点，清完恢复全列表",function(){
+    var zone=histSearchEl.closest(".search-zone");
+    assert(zone&&zone.contains(histSearchClear),"✕ 不在历史搜索框里面");
+    eq(histSearchClear.textContent.trim(),"✕","清除按钮不是 ✕");
+    assert(histSearchClear.classList.contains("clear-btn"),
+           "✕ 没用查询框同款 .clear-btn 样式");
+    var origWords=state.words, origSearch=histSearchEl.value;
+    state.words=[mkWord("test-hist-battery","battery","电池"),
+                 mkWord("test-hist-husk","husk","外壳")];
+    try{
+      histView="words";
+      histSearchEl.value=""; syncHistSearchClear();
+      showPage("history");
+      assert(histSearchClear.hidden,"搜索框为空时 ✕ 应隐藏");
+      eq(document.querySelectorAll("#histList .word-row").length,2,
+         "没搜索时应显示全部记录");
+      // 有内容才显示，且列表被过滤
+      histSearchEl.focus();
+      histSearchEl.value="battery";
+      histSearchEl.dispatchEvent(new Event("input",{bubbles:true}));
+      assert(!histSearchClear.hidden,"有搜索内容时 ✕ 应显示");
+      eq(document.querySelectorAll("#histList .word-row").length,1,
+         "搜索 battery 后列表没过滤到 1 条");
+      // 点按（pointerdown）只清内容：焦点留在搜索框，不被 ✕ 抢走
+      histSearchClear.dispatchEvent(new PointerEvent("pointerdown",
+        {bubbles:true,cancelable:true}));
+      eq(histSearchEl.value,"","点 ✕ 后搜索内容没清掉");
+      assert(histSearchClear.hidden,"清完后 ✕ 应重新隐藏");
+      eq(document.querySelectorAll("#histList .word-row").length,2,
+         "清完后没恢复全列表");
+      eq(document.activeElement,histSearchEl,
+         "点 ✕ 后焦点被抢走（键盘会收起）");
+      // 没聚焦时清除也不激活搜索框（不弹键盘）
+      histSearchEl.blur();
+      histSearchEl.value="不存在的词";
+      histSearchEl.dispatchEvent(new Event("input",{bubbles:true}));
+      assert(!histSearchClear.hidden,"有搜索内容时 ✕ 应显示");
+      eq(document.querySelectorAll("#histList .word-row").length,0,
+         "搜不到时列表应为空");
+      histSearchClear.click();
+      eq(histSearchEl.value,"","click 清除没清掉搜索内容");
+      eq(document.querySelectorAll("#histList .word-row").length,2,
+         "click 清完后没恢复全列表");
+      assert(document.activeElement!==histSearchEl,
+             "清除把搜索框激活了（会弹键盘）");
+    }finally{
+      state.words=origWords;
+      histSearchEl.value=origSearch; syncHistSearchClear();
+      histSearchEl.blur();
+    }
   }],
   ["拼音组字时按回车不提交；组字外回车 = 翻译",function(){
     var calls=0, orig=doTranslate;
@@ -8450,6 +8541,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       dailySession:dailySession, reviewMode:reviewMode, histView:histView,
       quiz:quiz, analysisSessionPage:analysisSessionPage,
       goDisabled:goBtn.disabled, goText:goBtn.textContent,
+      histSearch:histSearchEl.value,
       ghRepo:document.getElementById("ghRepo").value,
       ghToken:document.getElementById("ghToken").value,
       ghPath:document.getElementById("ghPath").value,
@@ -8487,6 +8579,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     s.els.forEach(restoreEl);
     qEl.value=s.q; updateDir(); qEl.blur();
     goBtn.disabled=s.goDisabled; goBtn.textContent=s.goText;
+    histSearchEl.value=s.histSearch||""; syncHistSearchClear();
     document.getElementById("ghRepo").value=s.ghRepo;
     document.getElementById("ghPath").value=s.ghPath;
     // Secret fields: back to exactly the mask/edit state (and any
