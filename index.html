@@ -59,10 +59,18 @@
   }
   button,input,textarea,select{font:inherit;color:inherit}
   button{cursor:pointer}
+  /* The scroll area itself spans the FULL viewport width (2026-12-17
+     desktop request: capping .wrap at 760px left the scrollbar floating
+     mid-screen on a computer browser, away from the window's right edge).
+     Only the content column (.page, below) is capped and centered, so the
+     background and scrollbar hug the browser edges at any width while the
+     reading column stays a comfortable measure. Do not put max-width back
+     on .wrap. */
   .wrap{
     flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
     overscroll-behavior:contain;scroll-behavior:smooth;
-    width:100%;max-width:760px;margin:0 auto;align-self:center;
+    width:100%;
+    scrollbar-width:thin;scrollbar-color:var(--line) transparent;
     /* Bottom padding is just breathing room at the end of the scroll:
        the dock/tab bar are in flow below .wrap, so nothing can cover
        the last item — no need for a big spacer there. */
@@ -851,8 +859,14 @@
     display:none;align-items:center;justify-content:center;padding:0 5px;
   }
   nav.tabs .badge.show{display:flex}
-  .page{display:none}
+  /* Content column: capped + centered inside the full-width scroll area
+     (same 760px measure as the dock/tab inner columns). On a phone the
+     column is simply the screen minus .wrap's side padding, as before. */
+  .page{display:none;width:100%;max-width:760px;margin:0 auto}
   .page.on{display:block}
+  .wrap::-webkit-scrollbar{width:10px}
+  .wrap::-webkit-scrollbar-track{background:transparent}
+  .wrap::-webkit-scrollbar-thumb{background:var(--line);border-radius:99px;border:2px solid var(--bg)}
   /* Interface-language switch （设置）: same segmented style as 记录. */
   .lang-switch{margin-bottom:0}
   /* English labels run longer than Chinese: widen the fixed-size
@@ -6796,6 +6810,21 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
            "dock 和 tab 栏重叠");
     assert(tabs.getBoundingClientRect().bottom<=window.innerHeight+2,
            "tab 栏被挤出屏幕底部（会被 Safari 工具栏遮挡）");
+  }],
+  ["桌面宽屏：滚动区铺满视口宽（滚动条贴浏览器最右边），内容列居中限宽",function(){
+    showPage("lookup");
+    var wrap=document.getElementById("scrollWrap"),
+        page=document.querySelector(".page.on"),
+        wr=wrap.getBoundingClientRect(), pr=page.getBoundingClientRect();
+    eq(getComputedStyle(wrap).maxWidth,"none",
+       "滚动区又被限宽了，桌面上滚动条会悬在半空");
+    assert(wr.left<=1&&wr.right>=document.documentElement.clientWidth-1,
+           "滚动区没铺满视口宽："+wr.left+".."+wr.right+
+           " / "+document.documentElement.clientWidth);
+    eq(getComputedStyle(page).maxWidth,"760px","内容列没限宽居中");
+    assert(pr.width<=762,"内容列太宽："+pr.width);
+    assert(Math.abs((pr.left-wr.left)-(wr.right-pr.right))<=20,
+           "内容列没居中（左右留白差太多）");
   }],
   ["点查词 tab 不自动激活输入框（不弹键盘）",function(){
     qEl.blur(); showPage("settings");
