@@ -7074,6 +7074,69 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     eq(out2[59*w+80],0,"深色字条中心应保持黑");
     eq(out2[2*w+2],255,"纸面角落应保持白");
   }],
+  ["SPECULOOS 白字橙底包装：原图认不出时，第二遍反色自适应阈值救援",function(){
+    // Synthetic version of the 2026-12-17 panettone box: white
+    // SPECULOOS lettering on an orange background. The plain photo
+    // pass recognized nothing, so this locks the whole rescue path:
+    // pass 1 empty -> pass 2 must be the inverted Sauvola view
+    // (black letters on white) -> enough confident words -> stop,
+    // without falling through to the gray / dark-text passes.
+    var canvas=document.createElement("canvas");
+    canvas.width=720; canvas.height=360;
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#d97706"; ctx.fillRect(0,0,720,360);
+    ctx.fillStyle="#ffffff"; ctx.textAlign="center";
+    ctx.font="700 54px sans-serif";
+    ctx.fillText("SPECULOOS & BELGIAN",360,155);
+    ctx.fillText("CHOCOLATE PANETTONE",360,235);
+    function blackShare(img){
+      var data=img.getContext("2d")
+        .getImageData(0,0,img.width,img.height).data;
+      var black=0,total=0,x,y,p;
+      for(y=90;y<270;y++) for(x=40;x<680;x++){
+        p=(y*img.width+x)*4; total+=1;
+        if(data[p]===0 && data[p+1]===0 && data[p+2]===0) black+=1;
+        else assert(data[p]===255 && data[p+1]===255 && data[p+2]===255,
+                    "反色自适应阈值应输出纯黑白图，出现灰像素");
+      }
+      return black/total;
+    }
+    var calls=[],psms=[];
+    var worker={
+      setParameters:function(params){
+        psms.push(params.tessedit_pageseg_mode);
+        return Promise.resolve();
+      },
+      recognize:function(img){
+        calls.push(img);
+        if(calls.length===1) // plain photo: white-on-orange reads empty
+          return Promise.resolve({data:{words:[],text:""}});
+        return Promise.resolve({data:{words:[
+          {text:"SPECULOOS",confidence:92},
+          {text:"BELGIAN",confidence:96},
+          {text:"CHOCOLATE",confidence:93},
+          {text:"PANETTONE",confidence:90}]}});
+      }
+    };
+    var savedGen=photoGen,savedRetry=photoRetryPass,gen=++photoGen;
+    function cleanup(){ photoGen=savedGen; photoRetryPass=savedRetry; }
+    return runOcrPasses(worker,canvas,gen).then(function(words){
+      eq(calls.length,2,"第二遍认出后应停，不该再跑灰度/深字救援");
+      assert(calls[0]===canvas,"第一遍应识别原图");
+      assert(calls[1]!==canvas,"第二遍应是反色阈值图，不是原图");
+      eq(psms.join(","),"3,3","前两遍的页面分割模式不对");
+      var corner=calls[1].getContext("2d").getImageData(2,2,1,1).data;
+      eq(corner[0],255,"橙底背景在反色图里应变白");
+      var share=blackShare(calls[1]);
+      assert(share>0.03 && share<0.45,
+             "白字在反色图里应变黑字（黑像素占比 "+share.toFixed(3)+"）");
+      var found=filterOcrWords(words).primary
+        .map(function(e){return e.lower;});
+      assert(found.indexOf("speculoos")>=0,
+             "救援认出的 speculoos 应进主列表");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
   ["拍照 OCR 多轮救援：可信词不够就换一种方式再识别，够了就停",function(){
     var empty=filterOcrWords([]);
     assert(ocrNeedsRescue(empty,0),"一个词都没认出时应救援重试");
