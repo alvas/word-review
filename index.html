@@ -1237,6 +1237,7 @@ var I18N_EN={
   "第一次使用，正在下载识别引擎（需要联网，稍等一下）…":"First use: downloading the recognition engine (needs network, one moment)…",
   "正在读取照片…":"Reading the photo…",
   "正在识别照片里的单词…":"Recognizing words in the photo…",
+  "没识别清楚，正在换一种方式再识别…":"Not clear yet — trying another way to read it…",
   "正在准备英文识别，第一次会久一点…":"Preparing English recognition; the first time takes a bit longer…",
   "正在加载识别引擎…":"Loading the recognition engine…",
   "正在整理单词，过滤简单词…":"Sorting the words and filtering out simple ones…",
@@ -2377,12 +2378,24 @@ document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
    English words (reat, osmetic, fortable…) are demoted too, while
    capitalized words are always kept, so brand names like Invisalign
    survive even though they are in no dictionary. Primary words are
-   ordered with the less common / longer ones first. */
+   ordered with the less common / longer ones first.
+   Recognition runs in passes, because one preprocessing cannot read
+   every photo: white text on a colored box (SPECULOOS on an orange
+   panettone box, 2026-12-17) came back completely empty from the plain
+   photo — Tesseract's global threshold merges the white letters into
+   the bright background. So if a pass finds too few confident words,
+   the next pass tries a different view of the same photo and the words
+   are merged: (1) the photo as-is, (2) Sauvola adaptive threshold on
+   the inverted image (light text on color/dark packaging becomes black
+   text on white), (3) contrast-stretched grayscale with sparse-text
+   page segmentation (scattered small print), (4) Sauvola on the normal
+   image (dark text under shadow / low contrast). A clear document or
+   sign stops after pass 1, so the common case stays as fast as before. */
 var photoBtn=document.getElementById("photoBtn"),
     photoPanel=document.getElementById("photoPanel"),
     cameraInput=document.getElementById("cameraInput"),
     albumInput=document.getElementById("albumInput");
-var photoBusy=false, photoGen=0, photoPreviewUrl="",
+var photoBusy=false, photoGen=0, photoPreviewUrl="", photoRetryPass=false,
     photoPrimary=[], photoSecondary=[], photoSelected="",
     photoShowSecondary=false;
 var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
@@ -2466,10 +2479,9 @@ function filterOcrWords(words){
       if(/[a-z]/.test(token)) entry.hasLower=true;
     });
   });
-  var primary=[], secondary=[];
+  var primary=[], secondary=[], rescue=[];
   order.forEach(function(entry){
     var plain=entry.lower.replace(/[-']/g,"");
-    if(entry.conf<25) return;                    // OCR noise, drop entirely
     if(/(.)\1\1/.test(plain)) return;            // aaa-style garbage
     if(entry.allCaps && plain.length<=4 && !entry.hasLower)
       entry.display=entry.lower.toUpperCase();   // acronym: UCLA, MRI
@@ -2478,6 +2490,13 @@ function filterOcrWords(words){
         return p+c.toUpperCase();
       });
     else entry.display=entry.lower;
+    if(entry.conf<25){
+      // Normally OCR noise. But if nothing at all survives, showing the
+      // best low-confidence guess beats an error screen — the word the
+      // user came for may be exactly the one Tesseract was unsure about.
+      if(plain.length>=4 && /[aeiouy]/.test(plain)) rescue.push(entry);
+      return;
+    }
     var demote =
       isBasicWord(entry.lower) ||
       (plain.length<=3 && !entry.allCaps) ||
@@ -2493,7 +2512,142 @@ function filterOcrWords(words){
     primary=primary.slice(0,30);
   }
   secondary.sort(function(a,b){ return a.firstIndex-b.firstIndex; });
+  if(!primary.length && !secondary.length && rescue.length)
+    secondary=rescue.sort(function(a,b){ return b.conf-a.conf; }).slice(0,12);
   return { primary:primary, secondary:secondary };
+}
+// How many words look solidly recognized (long enough, confident)?
+// Drives the multi-pass rescue: too few after a pass means that view of
+// the photo probably missed the text, so try another preprocessing.
+function ocrConfidentCount(filtered){
+  var n=0;
+  (filtered.primary||[]).concat(filtered.secondary||[]).forEach(function(e){
+    var plain=e.lower.replace(/[-']/g,"");
+    if(e.conf>=60 && plain.length>=4 && /[aeiouy]/.test(plain)) n+=1;
+  });
+  return n;
+}
+function ocrNeedsRescue(filtered,passIndex){
+  // Stop early once enough confident words are in; the bar lowers each
+  // pass so a photo with only one or two words does not retry forever.
+  var need=[3,2,1][passIndex]||0;
+  return ocrConfidentCount(filtered)<need;
+}
+// Sauvola adaptive threshold: black where a pixel is darker than its
+// neighborhood allows (local mean/std), white elsewhere. With
+// invert=true the grayscale is flipped first, turning light text on a
+// colored/dark background into dark text — the packaging case the plain
+// photo cannot read. Pure pixel math (unit-testable): gray is a
+// Uint8ClampedArray/Float32Array of w*h luminance values, returns a
+// Uint8ClampedArray of 0/255. A light box blur first kills speckle
+// (granite countertops, fabric) that otherwise confuses layout analysis.
+function boxBlurGray(gray,w,h,r){
+  if(r<1) return gray;
+  var ii=new Float64Array((w+1)*(h+1)), x, y;
+  for(y=0;y<h;y++){
+    var rowSum=0, src=y*w, dst=(y+1)*(w+1), up=y*(w+1);
+    for(x=0;x<w;x++){
+      rowSum+=gray[src+x];
+      ii[dst+x+1]=ii[up+x+1]+rowSum;
+    }
+  }
+  var out=new Float32Array(w*h);
+  for(y=0;y<h;y++){
+    var y0=Math.max(0,y-r), y1=Math.min(h,y+r+1);
+    for(x=0;x<w;x++){
+      var x0=Math.max(0,x-r), x1=Math.min(w,x+r+1);
+      var sum=ii[y1*(w+1)+x1]-ii[y0*(w+1)+x1]-ii[y1*(w+1)+x0]+ii[y0*(w+1)+x0];
+      out[y*w+x]=sum/((y1-y0)*(x1-x0));
+    }
+  }
+  return out;
+}
+function sauvolaThreshold(gray,w,h,opts){
+  opts=opts||{};
+  var minDim=Math.min(w,h);
+  var win=opts.window||Math.max(21,Math.min(121,Math.round(minDim/22)|1));
+  var k=(typeof opts.k==="number")?opts.k:0.34;
+  var blurR=(typeof opts.blurRadius==="number")?opts.blurRadius
+    :Math.max(1,Math.min(4,Math.round(minDim/450)));
+  var g=boxBlurGray(gray,w,h,blurR), i, x, y;
+  if(opts.invert){
+    var inv=new Float32Array(w*h);
+    for(i=0;i<w*h;i++) inv[i]=255-g[i];
+    g=inv;
+  }
+  var ii=new Float64Array((w+1)*(h+1)), ii2=new Float64Array((w+1)*(h+1));
+  for(y=0;y<h;y++){
+    var rowSum=0, rowSum2=0, src=y*w, dst=(y+1)*(w+1), up=y*(w+1);
+    for(x=0;x<w;x++){
+      var v=g[src+x];
+      rowSum+=v; rowSum2+=v*v;
+      ii[dst+x+1]=ii[up+x+1]+rowSum;
+      ii2[dst+x+1]=ii2[up+x+1]+rowSum2;
+    }
+  }
+  var r=win>>1, out=new Uint8ClampedArray(w*h);
+  for(y=0;y<h;y++){
+    var y0=Math.max(0,y-r), y1=Math.min(h,y+r+1);
+    for(x=0;x<w;x++){
+      var x0=Math.max(0,x-r), x1=Math.min(w,x+r+1), n=(y1-y0)*(x1-x0);
+      var sum=ii[y1*(w+1)+x1]-ii[y0*(w+1)+x1]-ii[y1*(w+1)+x0]+ii[y0*(w+1)+x0];
+      var sum2=ii2[y1*(w+1)+x1]-ii2[y0*(w+1)+x1]-ii2[y1*(w+1)+x0]+ii2[y0*(w+1)+x0];
+      var mean=sum/n;
+      var std=Math.sqrt(Math.max(0,sum2/n-mean*mean));
+      var threshold=mean*(1+k*((std/128)-1));
+      out[y*w+x]=(g[y*w+x]<threshold)?0:255;
+    }
+  }
+  // Normalize polarity: text should be black on a mostly white border.
+  var borderBlack=0, borderTotal=0;
+  for(x=0;x<w;x++){
+    borderTotal+=2;
+    if(out[x]===0) borderBlack+=1;
+    if(out[(h-1)*w+x]===0) borderBlack+=1;
+  }
+  for(y=0;y<h;y++){
+    borderTotal+=2;
+    if(out[y*w]===0) borderBlack+=1;
+    if(out[y*w+w-1]===0) borderBlack+=1;
+  }
+  if(borderTotal && borderBlack/borderTotal>0.55)
+    for(i=0;i<w*h;i++) out[i]=255-out[i];
+  return out;
+}
+// Build an alternative view of the photo canvas for a rescue pass:
+// "light-text" / "dark-text" Sauvola threshold, or "gray" contrast-
+// stretched grayscale for sparse-text segmentation.
+function makeOcrVariantCanvas(source,kind){
+  var w=source.width, h=source.height;
+  var data=source.getContext("2d").getImageData(0,0,w,h).data;
+  var gray=new Float32Array(w*h), i, p;
+  for(i=0,p=0;i<w*h;i++,p+=4)
+    gray[i]=data[p]*0.299+data[p+1]*0.587+data[p+2]*0.114;
+  var pixels;
+  if(kind==="gray"){
+    var hist=new Uint32Array(256);
+    for(i=0;i<w*h;i++) hist[Math.round(gray[i])]+=1;
+    var lo=0, hi=255, acc=0, total=w*h;
+    while(lo<255 && acc<total*0.01){ acc+=hist[lo]; lo+=1; }
+    acc=0;
+    while(hi>0 && acc<total*0.01){ acc+=hist[hi]; hi-=1; }
+    if(hi<=lo){ lo=0; hi=255; }
+    pixels=new Uint8ClampedArray(w*h);
+    for(i=0;i<w*h;i++)
+      pixels[i]=Math.max(0,Math.min(255,(gray[i]-lo)*255/(hi-lo)));
+  }else{
+    pixels=sauvolaThreshold(gray,w,h,{ invert:kind==="light-text" });
+  }
+  var canvas=document.createElement("canvas");
+  canvas.width=w; canvas.height=h;
+  var ctx=canvas.getContext("2d");
+  var img=ctx.createImageData(w,h), out=img.data;
+  for(i=0,p=0;i<w*h;i++,p+=4){
+    out[p]=out[p+1]=out[p+2]=pixels[i];
+    out[p+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+  return canvas;
 }
 // Demote lowercase primary candidates that are not real English words
 // (cropped fragments / misreads). Any network trouble keeps the word:
@@ -2745,6 +2899,7 @@ function getOcrWorker(){
 function cancelPhotoOcr(){
   photoGen+=1;
   photoBusy=false;
+  photoRetryPass=false;
   ocrProgressHandler=null;
   if(ocrWorker){
     var worker=ocrWorker;
@@ -2797,12 +2952,54 @@ function prepareOcrCanvas(file){
   }
   return viaImage();
 }
+// Run OCR passes over different views of the photo until enough
+// confident words are found (see the section comment). Words from all
+// passes merge; filterOcrWords dedupes keeping the best confidence.
+function runOcrPasses(worker,canvas,gen){
+  var passes=[
+    { make:function(){ return canvas; }, psm:"3" },
+    { make:function(){ return makeOcrVariantCanvas(canvas,"light-text"); },
+      psm:"3" },
+    { make:function(){ return makeOcrVariantCanvas(canvas,"gray"); },
+      psm:"11" },
+    { make:function(){ return makeOcrVariantCanvas(canvas,"dark-text"); },
+      psm:"3" }
+  ];
+  var allWords=[];
+  function step(i){
+    if(gen!==photoGen) return Promise.resolve(null);
+    photoRetryPass=i>0;
+    setPhotoProgress(photoRetryPass
+      ? tr("没识别清楚，正在换一种方式再识别…")
+      : tr("正在识别照片里的单词…"),0);
+    var img;
+    try{ img=passes[i].make(); }catch(e){ img=canvas; }
+    return worker.setParameters({
+      tessedit_pageseg_mode:passes[i].psm, user_defined_dpi:"300"
+    }).catch(function(){}).then(function(){
+      return worker.recognize(img);
+    }).then(function(result){
+      if(gen!==photoGen) return null;
+      var words=(result.data && result.data.words) || [];
+      if(!words.length && result.data && result.data.text){
+        words=result.data.text.split(/\s+/).filter(Boolean)
+          .map(function(t){ return { text:t, confidence:90 }; });
+      }
+      allWords=allWords.concat(words);
+      if(i<passes.length-1 && ocrNeedsRescue(filterOcrWords(allWords),i))
+        return step(i+1);
+      return allWords;
+    });
+  }
+  return step(0);
+}
 function handlePhotoFile(file){
   if(!file) return;
   if(voiceActive) cancelVoice(false);
   else hideVoicePanel();
   var gen=++photoGen;
   photoBusy=true;
+  photoRetryPass=false;
   photoSelected=""; photoShowSecondary=false;
   photoPrimary=[]; photoSecondary=[];
   if(photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
@@ -2814,7 +3011,9 @@ function handlePhotoFile(file){
   ocrProgressHandler=function(m){
     if(gen!==photoGen || !m) return;
     if(m.status==="recognizing text"){
-      setPhotoProgress(tr("正在识别照片里的单词…"),(m.progress||0)*100);
+      setPhotoProgress(photoRetryPass
+        ? tr("没识别清楚，正在换一种方式再识别…")
+        : tr("正在识别照片里的单词…"),(m.progress||0)*100);
     }else if(m.status==="loading language traineddata" ||
              m.status==="initializing api" ||
              m.status==="initializing tesseract"){
@@ -2827,17 +3026,11 @@ function handlePhotoFile(file){
     if(gen!==photoGen) return null;
     return getOcrWorker().then(function(worker){
       if(gen!==photoGen) return null;
-      setPhotoProgress(tr("正在识别照片里的单词…"),0);
-      return worker.recognize(canvas);
+      return runOcrPasses(worker,canvas,gen);
     });
-  }).then(function(result){
-    if(gen!==photoGen || !result) return null;
+  }).then(function(words){
+    if(gen!==photoGen || !words) return null;
     setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
-    var words=(result.data && result.data.words) || [];
-    if(!words.length && result.data && result.data.text){
-      words=result.data.text.split(/\s+/).filter(Boolean)
-        .map(function(t){ return { text:t, confidence:90 }; });
-    }
     return validateOcrWords(filterOcrWords(words));
   }).then(function(filtered){
     if(gen!==photoGen || !filtered) return;
@@ -6863,6 +7056,50 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(primary.indexOf("membrane")>=0,"membrane 应在主列表");
     assert(primary.indexOf("the")<0,"the 不该在主列表");
     assert(secondary.indexOf("the")>=0,"the 应降级到简单词组");
+  }],
+  ["拍照 OCR 白字彩底认不出（speculoos 橙盒）：反色自适应阈值把白字变黑字",function(){
+    // Synthetic packaging: mid-tone background, white "text" bar.
+    var w=160,h=120,gray=new Float32Array(w*h),x,y;
+    for(y=0;y<h;y++) for(x=0;x<w;x++) gray[y*w+x]=140;
+    for(y=52;y<66;y++) for(x=30;x<130;x++) gray[y*w+x]=255;
+    var out=sauvolaThreshold(gray,w,h,{invert:true});
+    eq(out[59*w+80],0,"白字条中心应变黑（可识别的黑字）");
+    eq(out[2*w+2],255,"背景角落应变白");
+    eq(out[(h-3)*w+w-3],255,"背景角落应变白");
+    // Dark text on light paper through the normal (non-inverted) view.
+    var gray2=new Float32Array(w*h);
+    for(y=0;y<h;y++) for(x=0;x<w;x++) gray2[y*w+x]=230;
+    for(y=52;y<66;y++) for(x=30;x<130;x++) gray2[y*w+x]=20;
+    var out2=sauvolaThreshold(gray2,w,h,{invert:false});
+    eq(out2[59*w+80],0,"深色字条中心应保持黑");
+    eq(out2[2*w+2],255,"纸面角落应保持白");
+  }],
+  ["拍照 OCR 多轮救援：可信词不够就换一种方式再识别，够了就停",function(){
+    var empty=filterOcrWords([]);
+    assert(ocrNeedsRescue(empty,0),"一个词都没认出时应救援重试");
+    var one=filterOcrWords([{text:"SPECULOOS",confidence:92}]);
+    assert(ocrNeedsRescue(one,0),"只认出 1 个词时第一遍后应再试");
+    assert(!ocrNeedsRescue(one,2),"只认出 1 个词时第三遍后应停");
+    var many=filterOcrWords([{text:"SPECULOOS",confidence:92},
+                             {text:"BELGIAN",confidence:96},
+                             {text:"CHOCOLATE",confidence:93},
+                             {text:"PANETTONE",confidence:90}]);
+    assert(!ocrNeedsRescue(many,0),"认出 4 个可信词时不应再重试");
+    var shaky=filterOcrWords([{text:"speculoos",confidence:40},
+                              {text:"belgian",confidence:42},
+                              {text:"chocolate",confidence:44}]);
+    assert(ocrNeedsRescue(shaky,0),"低置信度词不算可信，应救援重试");
+  }],
+  ["拍照 OCR 低置信度兜底：全没认出时给最佳猜测，有好词时不混入垃圾",function(){
+    var r=filterOcrWords([{text:"SPECULOOS",confidence:18}]);
+    var all=r.primary.concat(r.secondary).map(function(e){return e.lower;});
+    assert(all.indexOf("speculoos")>=0,
+           "只有低置信度 speculoos 时应兜底显示，而不是报错");
+    var r2=filterOcrWords([{text:"membrane",confidence:95},
+                           {text:"zqxae",confidence:10}]);
+    var all2=r2.primary.concat(r2.secondary).map(function(e){return e.lower;});
+    assert(all2.indexOf("membrane")>=0,"好词应在列表里");
+    assert(all2.indexOf("zqxae")<0,"有好词时低置信度垃圾不该混入");
   }],
   ["语音识别文本清理：单词去句号，句子保留句号",function(){
     eq(cleanVoiceText(" 糖 霜。 ","zh-CN"),"糖霜","中文单词清理不对");
