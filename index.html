@@ -727,6 +727,11 @@
   .word-row.confirming .del-confirm{display:flex}
   .del-confirm button{border-radius:999px;min-height:44px;padding:0 12px;white-space:nowrap;font-weight:700;border:1px solid var(--line);background:var(--card)}
   .del-confirm .yes-del{background:var(--bad);border-color:var(--bad);color:#fff}
+  /* Incremental word list footer: 已显示 X / 共 Y plus the 1px
+     sentinel the IntersectionObserver watches (see HIST_BATCH). */
+  .hist-more{color:var(--muted);font-size:13px;text-align:center;padding:4px 0 10px}
+  .hist-more[hidden]{display:none}
+  #histSentinel{height:1px}
   /* ---------- memory analysis （记录页） ----------
      Compact rows only: label + retention bar + %/n on one line, so a
      whole dimension fits in a few lines on a phone. */
@@ -938,6 +943,10 @@
         </select>
       </div>
       <div id="histList"></div>
+      <div class="hist-more" id="histMore" hidden>
+        <span id="histMoreText"></span>
+        <div id="histSentinel" aria-hidden="true"></div>
+      </div>
     </div>
   </section>
 
@@ -1703,6 +1712,8 @@ var I18N_EN={
   "最近查的":"Recently looked up",
   "复习时间":"Review due date",
   "查得最多":"Most looked up",
+  "已显示 ":"Showing ",
+  " / 共 ":" of ",
   "Merriam-Webster 释义":"Merriam-Webster definitions",
   "填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。":"Add a free MW Learner's Dictionary API key and lookups will show MW definitions, examples and synonyms/antonyms (tap a word to look it back up). The free dictionary works without a key. The key stays on this device. Get one at: <a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a> (create a Learner's key under My Keys).",
   "已保存的 API key，已隐藏":"Saved API key, hidden",
@@ -6080,12 +6091,127 @@ document.getElementById("histWordsTab").addEventListener("click",function(){
 document.getElementById("histAnalysisTab").addEventListener("click",function(){
   histView="analysis"; renderHistory();
 });
-function renderHistory(){
-  syncHistSearchClear();
+/* Incremental word list (2026-12-18 request): with a long record
+   list, building every row at once made 记录 slow to open and janky
+   to scroll. Only the first HIST_BATCH rows are rendered; a sentinel
+   under the list (watched by IntersectionObserver against the
+   #scrollWrap scroller, with a 600px lookahead) appends the next
+   batch as the user scrolls toward the bottom, until all rows show.
+   Appending only inserts the new rows — already-shown rows are never
+   rebuilt, so scroll position and an open delete-confirm survive.
+   Searching or switching sort changes histFilterKey and resets to
+   the first batch; deleting keeps histShown (the next unshown row
+   is pulled in to fill the gap, no jump back to the top). The stat
+   cards always count ALL records, never just the shown slice.
+   记忆分析 needs no such treatment: its lists are already bounded
+   (sessions paged 7 at a time, weakest top 10, recent 8). */
+var HIST_BATCH=30, histShown=HIST_BATCH, histFilterKey=null,
+    histCurrentWords=[];
+function updateHistStats(){
   document.getElementById("statTotal").textContent=state.words.length;
   document.getElementById("statDue").textContent=dueWords().length;
   document.getElementById("statMastered").textContent=
     state.words.filter(function(w){return w.stage>=4;}).length;
+}
+function histRowHtml(w){
+  var todayEnd=startOfDay(Date.now())+86400000;
+  var dots=INTERVALS.map(function(_,i){
+    return '<i class="'+(i<=w.stage?"on":"")+'"></i>';
+  }).join("");
+  var isDue=w.due<todayEnd;
+  var isSentence=recordKind(w)==="sentence";
+  return '<div class="word-row" data-id="'+w.id+'">'+
+    '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
+      '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
+      '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
+      tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
+    '</button>'+
+    '<button class="del-btn" data-del="'+w.id+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
+    '<div class="del-confirm"><button data-del-yes="'+w.id+tr('" class="yes-del">确认删除</button>')+
+    tr('<button data-del-no>取消</button></div>')+
+  '</div>';
+}
+function updateHistMore(){
+  var total=histCurrentWords.length;
+  document.getElementById("histMore").hidden=!(total>HIST_BATCH);
+  document.getElementById("histMoreText").textContent=
+    tr("已显示 ")+Math.min(histShown,total)+tr(" / 共 ")+total;
+}
+function histSentinelNear(){
+  var wrap=document.getElementById("scrollWrap"),
+      s=document.getElementById("histSentinel");
+  return s.getBoundingClientRect().top<=
+         wrap.getBoundingClientRect().bottom+600;
+}
+function appendHistBatch(){
+  if(histView!=="words") return;
+  var total=histCurrentWords.length;
+  if(histShown>=total){ updateHistMore(); return; }
+  var from=histShown;
+  histShown=Math.min(total,histShown+HIST_BATCH);
+  document.getElementById("histList").insertAdjacentHTML("beforeend",
+    histCurrentWords.slice(from,histShown).map(histRowHtml).join(""));
+  updateHistMore();
+  /* On a tall screen the sentinel can still be within the lookahead
+     after appending; IntersectionObserver only fires on a change, so
+     keep filling until it is pushed out of range (or all rows show). */
+  if(histShown<total && histSentinelNear()) appendHistBatch();
+}
+if("IntersectionObserver" in window){
+  new IntersectionObserver(function(entries){
+    if(entries.some(function(e){return e.isIntersecting;}))
+      appendHistBatch();
+  },{root:document.getElementById("scrollWrap"),
+     rootMargin:"0px 0px 600px 0px"})
+    .observe(document.getElementById("histSentinel"));
+}
+/* Fallback if IntersectionObserver is missing (or a batch was missed):
+   tapping the 已显示 X / 共 Y footer loads the next batch too. */
+document.getElementById("histMore").addEventListener("click",appendHistBatch);
+/* One delegated listener for every row, present and future batches —
+   appending rows never needs re-binding. */
+document.getElementById("histList").addEventListener("click",function(e){
+  var yes=e.target.closest("[data-del-yes]");
+  if(yes){
+    var row=yes.closest(".word-row"), id=yes.dataset.delYes,
+        wrap=document.getElementById("scrollWrap"), st=wrap.scrollTop;
+    deleteWord(id);
+    toast(tr("已删除"));
+    refreshBadge();
+    histCurrentWords=histCurrentWords.filter(function(w){return w.id!==id;});
+    if(!state.words.length || !histCurrentWords.length){
+      renderHistory(); return; // empty state; histShown/key untouched
+    }
+    updateHistStats();
+    if(row) row.remove();
+    /* Keep the loaded count: pull the first unshown row in to fill
+       the gap instead of rebuilding (which would lose scroll place). */
+    if(histShown<=histCurrentWords.length){
+      document.getElementById("histList").insertAdjacentHTML("beforeend",
+        histRowHtml(histCurrentWords[histShown-1]));
+    }else{
+      histShown=Math.max(HIST_BATCH,histCurrentWords.length);
+    }
+    updateHistMore();
+    if(Math.abs(wrap.scrollTop-st)>1){
+      wrap.style.scrollBehavior="auto"; wrap.scrollTop=st;
+      wrap.style.scrollBehavior="";
+    }
+    return;
+  }
+  var no=e.target.closest("[data-del-no]");
+  if(no){ no.closest(".word-row").classList.remove("confirming"); return; }
+  var del=e.target.closest("[data-del]");
+  if(del){ del.closest(".word-row").classList.add("confirming"); return; }
+  var re=e.target.closest("[data-relookup]");
+  if(re){
+    showPage("lookup");
+    qEl.value=re.dataset.relookup; updateDir(); doTranslate("view");
+  }
+});
+function renderHistory(){
+  syncHistSearchClear();
+  updateHistStats();
   document.getElementById("histWordsTab").classList.toggle("on",histView==="words");
   document.getElementById("histAnalysisTab").classList.toggle("on",histView==="analysis");
   document.getElementById("histWordsBox").hidden=histView!=="words";
@@ -6094,6 +6220,11 @@ function renderHistory(){
   var list=document.getElementById("histList");
   var q=document.getElementById("histSearch").value.trim().toLowerCase();
   var sort=document.getElementById("histSort").value;
+  /* A new search text or sort order starts again from the first
+     batch; anything else (delete, sync merge, language switch,
+     coming back to the tab) keeps however many are already loaded. */
+  var key=q+"\u0000"+sort;
+  if(key!==histFilterKey){ histFilterKey=key; histShown=HIST_BATCH; }
   var words=state.words.filter(function(w){
     return !q || w.en.toLowerCase().indexOf(q)>=0 || w.zh.indexOf(q)>=0;
   });
@@ -6102,58 +6233,23 @@ function renderHistory(){
     if(sort==="count") return b.count-a.count;
     return b.lastAt-a.lastAt;
   });
+  histCurrentWords=words;
   if(!state.words.length){
     list.innerHTML=tr('<div class="card empty"><div class="big">还没有记录</div>')+
       tr('<p>你查过的每一个词和每一句话都会记在这里，包括查的次数和下一次复习时间。MW 词典里查不到、拼写可能错了的英文词不会记进来，会先提醒你确认拼写。查错的可以随时删掉。</p>')+
       tr('<button class="primary-btn" id="histGoLookup">去查第一个词</button></div>');
     document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); });
+    updateHistMore();
     return;
   }
   if(!words.length){
     list.innerHTML=tr('<div class="card empty"><p>没有找到包含 “')+esc(q)+tr('” 的内容。</p></div>');
+    updateHistMore();
     return;
   }
-  var todayEnd=startOfDay(Date.now())+86400000;
-  list.innerHTML=words.map(function(w){
-    var dots=INTERVALS.map(function(_,i){
-      return '<i class="'+(i<=w.stage?"on":"")+'"></i>';
-    }).join("");
-    var isDue=w.due<todayEnd;
-    var isSentence=recordKind(w)==="sentence";
-    return '<div class="word-row" data-id="'+w.id+'">'+
-      '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
-        '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
-        '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
-        tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
-      '</button>'+
-      '<button class="del-btn" data-del="'+w.id+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
-      '<div class="del-confirm"><button data-del-yes="'+w.id+tr('" class="yes-del">确认删除</button>')+
-      tr('<button data-del-no>取消</button></div>')+
-    '</div>';
-  }).join("");
-  list.querySelectorAll("[data-relookup]").forEach(function(el){
-    el.addEventListener("click",function(){
-      showPage("lookup");
-      qEl.value=el.dataset.relookup; updateDir(); doTranslate("view");
-    });
-  });
-  list.querySelectorAll("[data-del]").forEach(function(btn){
-    btn.addEventListener("click",function(){
-      btn.closest(".word-row").classList.add("confirming");
-    });
-  });
-  list.querySelectorAll("[data-del-no]").forEach(function(btn){
-    btn.addEventListener("click",function(){
-      btn.closest(".word-row").classList.remove("confirming");
-    });
-  });
-  list.querySelectorAll("[data-del-yes]").forEach(function(btn){
-    btn.addEventListener("click",function(){
-      deleteWord(btn.dataset.delYes);
-      toast(tr("已删除"));
-      renderHistory(); refreshBadge();
-    });
-  });
+  if(histShown<HIST_BATCH) histShown=HIST_BATCH;
+  list.innerHTML=words.slice(0,histShown).map(histRowHtml).join("");
+  updateHistMore();
 }
 
 /* ================= settings ================= */
@@ -6891,6 +6987,80 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       histSearchEl.value=origSearch; syncHistSearchClear();
       histSearchEl.blur();
     }
+  }],
+  ["记录列表分段加载：首次只渲染 30 条，滚动到底追加，搜索/排序重置，删除保持已加载数量",function(){
+    var origWords=state.words, origSearch=histSearchEl.value,
+        origSort=document.getElementById("histSort").value,
+        wrap=document.getElementById("scrollWrap");
+    var rows=function(){
+      return document.querySelectorAll("#histList .word-row").length;
+    };
+    state.words=[];
+    for(var i=0;i<100;i++){
+      state.words.push(mkWord("test-batch-"+i,"batchword"+i,"批量词"+i,
+        {lastAt:Date.now()-i*1000,stage:i<5?5:0}));
+    }
+    function cleanup(){
+      state.words=origWords;
+      histSearchEl.value=origSearch; syncHistSearchClear();
+      document.getElementById("histSort").value=origSort;
+      histFilterKey=null; histShown=HIST_BATCH;
+      wrap.style.scrollBehavior="";
+      renderHistory();
+    }
+    try{
+      histView="words";
+      histSearchEl.value=""; syncHistSearchClear();
+      document.getElementById("histSort").value="recent";
+      histFilterKey=null; // force the first-batch reset
+      showPage("history");
+      /* Synchronous assert, before IntersectionObserver can fire:
+         a 100-record list must not build 100 rows up front. */
+      assert(rows()<=30,"首次渲染了 "+rows()+" 条，应不超过 30 条");
+      eq(rows(),30,"首次应正好渲染第一批 30 条");
+      eq(document.getElementById("statTotal").textContent,"100",
+         "统计卡片应按全部记录算，不受分段影响");
+      assert(!document.getElementById("histMore").hidden,
+             "还有没显示的时底部应显示已显示 X / 共 Y");
+      assert(document.getElementById("histMoreText").textContent
+               .indexOf("已显示 30 / 共 100")>=0,
+             "底部计数不对："+document.getElementById("histMoreText").textContent);
+      /* Scroll to the bottom: the sentinel must append the next
+         batch (and only one batch — 30 rows of new content push it
+         back out of the 600px lookahead). */
+      wrap.style.scrollBehavior="auto";
+      wrap.scrollTop=wrap.scrollHeight;
+      return new Promise(function(resolve){ setTimeout(resolve,120); })
+      .then(function(){
+        assert(rows()>30,"滚动到底后没有追加下一批，还是 "+rows()+" 条");
+        eq(rows(),60,"追加后应是 60 条");
+        assert(document.getElementById("histMoreText").textContent
+                 .indexOf("已显示 60 / 共 100")>=0,
+               "追加后底部计数没更新");
+        /* Deleting one keeps the loaded count (next row pulled in)
+           and does not jump back to the top. */
+        wrap.scrollTop=500;
+        var firstRow=document.querySelector("#histList .word-row");
+        firstRow.querySelector("[data-del]").click();
+        firstRow.querySelector("[data-del-yes]").click();
+        eq(rows(),60,"删除一条后已加载数量变了："+rows());
+        eq(document.getElementById("statTotal").textContent,"99",
+           "删除后统计卡片没更新");
+        assert(wrap.scrollTop>100,
+               "删除后跳回顶部了，scrollTop="+wrap.scrollTop);
+        /* Searching resets to the first batch. */
+        histSearchEl.value="batchword";
+        histSearchEl.dispatchEvent(new Event("input",{bubbles:true}));
+        eq(rows(),30,"搜索后没重置回第一批："+rows());
+        /* Switching sort resets too. */
+        appendHistBatch();
+        eq(rows(),60,"手动追加下一批失败");
+        var sortEl=document.getElementById("histSort");
+        sortEl.value="count";
+        sortEl.dispatchEvent(new Event("change",{bubbles:true}));
+        eq(rows(),30,"切换排序后没重置回第一批："+rows());
+      }).then(cleanup,function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
   }],
   ["拼音组字时按回车不提交；组字外回车 = 翻译",function(){
     var calls=0, orig=doTranslate;
@@ -8739,6 +8909,8 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       quiz:quiz, analysisSessionPage:analysisSessionPage,
       goDisabled:goBtn.disabled, goText:goBtn.textContent,
       histSearch:histSearchEl.value,
+      histShown:histShown, histFilterKey:histFilterKey,
+      histSort:document.getElementById("histSort").value,
       ghRepo:document.getElementById("ghRepo").value,
       ghToken:document.getElementById("ghToken").value,
       ghPath:document.getElementById("ghPath").value,
@@ -8777,6 +8949,13 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     qEl.value=s.q; updateDir(); qEl.blur();
     goBtn.disabled=s.goDisabled; goBtn.textContent=s.goText;
     histSearchEl.value=s.histSearch||""; syncHistSearchClear();
+    histShown=s.histShown||HIST_BATCH; histFilterKey=s.histFilterKey;
+    document.getElementById("histSort").value=s.histSort||"recent";
+    /* Re-render 记录 from the restored state so the incremental
+       list, its 已显示 footer and the sentinel agree again (the
+       snapshot's histList HTML alone would leave the footer and
+       histCurrentWords pointing at test data). */
+    renderHistory();
     document.getElementById("ghRepo").value=s.ghRepo;
     document.getElementById("ghPath").value=s.ghPath;
     // Secret fields: back to exactly the mask/edit state (and any
