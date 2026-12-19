@@ -975,7 +975,7 @@
         <button class="ghost-btn" id="editKey" data-i18n>编辑</button>
       </div>
       <div class="key-row" id="mwKeyEdit">
-        <input id="mwKey" type="password" placeholder="粘贴 MW API key" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <input id="mwKey" type="password" placeholder="粘贴 MW API key" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
         <button class="primary-btn" id="saveKey" data-i18n>保存</button>
       </div>
       <div class="btn-row key-edit-actions" id="mwKeyEditActions" hidden>
@@ -996,7 +996,7 @@
       <p data-i18n>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
       <div class="field">
         <label for="ghRepo" data-i18n>私有仓库（用户名/仓库名）</label>
-        <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
       </div>
       <div class="field">
         <label data-i18n>GitHub 访问令牌（token）</label>
@@ -1008,13 +1008,13 @@
           <button class="ghost-btn" id="editGhToken" data-i18n>编辑</button>
         </div>
         <div class="key-row" id="ghTokenEdit">
-          <input id="ghToken" type="password" aria-label="GitHub 访问令牌" placeholder="粘贴令牌，只存在这台手机里" data-i18n-attr="placeholder aria-label" autocomplete="off" autocapitalize="off" spellcheck="false" />
+          <input id="ghToken" type="password" aria-label="GitHub 访问令牌" placeholder="粘贴令牌，只存在这台手机里" data-i18n-attr="placeholder aria-label" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
           <button class="ghost-btn" id="cancelGhTokenEdit" data-i18n hidden>取消</button>
         </div>
       </div>
       <div class="field">
         <label for="ghPath" data-i18n>记录文件名</label>
-        <input id="ghPath" type="text" value="records.json" placeholder="records.json" autocomplete="off" autocapitalize="off" spellcheck="false" />
+        <input id="ghPath" type="text" value="records.json" placeholder="records.json" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
       </div>
       <div class="btn-row">
         <button class="primary-btn" id="saveGh" data-i18n>保存并同步</button>
@@ -1040,7 +1040,7 @@
         <button class="primary-btn" id="genSetupLink" data-i18n>生成一键设置链接</button>
       </div>
       <div class="setup-link-box" id="setupLinkBox">
-        <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接" data-i18n-attr="aria-label"></textarea>
+        <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接" data-i18n-attr="aria-label" enterkeyhint="done"></textarea>
         <div class="btn-row">
           <button class="ghost-btn" id="copySetupLink" data-i18n>复制链接</button>
         </div>
@@ -2101,9 +2101,18 @@ qEl.addEventListener("keydown",function(e){
   // While composing with a Chinese IME, Enter/space belong to the IME
   // (confirming pinyin / picking a candidate) — never submit mid-composition.
   if(e.isComposing || e.keyCode===229) return;
-  // The keyboard's search/return key = tapping 翻译; doTranslate blurs,
-  // so the keyboard dismisses instead of staying over the result.
-  if(e.key==="Enter" && !e.shiftKey){ e.preventDefault(); doTranslate(); }
+  // The keyboard's search key (magnifier) always dismisses the
+  // keyboard (2026-12-19 request): with text it translates first
+  // (doTranslate also blurs), empty it just blurs — no empty lookup,
+  // no hint — so dismissing never needs the far-away checkmark key
+  // in the keyboard accessory bar. Voice recording keeps the old
+  // path: Enter finishes the recording via doTranslate.
+  if(e.key==="Enter" && !e.shiftKey){
+    e.preventDefault();
+    if(qEl.value.trim() || (typeof voiceActive!=="undefined" && voiceActive))
+      doTranslate();
+    qEl.blur();
+  }
 });
 /* Clear the current word/result WITHOUT activating the input: the box
    is left empty and unfocused (keyboard dismissed), so clearing never
@@ -5427,7 +5436,14 @@ function renderQuiz(){
     input.addEventListener("keydown",function(e){
       if(e.key==="Enter" && !e.isComposing && e.keyCode!==229){
         e.preventDefault();
-        if(!quiz.answered) submitSpelling(false);
+        // Empty done key just dismisses the keyboard (same rule as
+        // the lookup box) — no grading, no checkmark-key detour.
+        // While recording, Enter still finishes the recording first.
+        if(!quiz.answered &&
+           (normalizeSpelling(input.value.trim()) ||
+            (voiceActive && voiceTarget==="spell")))
+          submitSpelling(false);
+        else input.blur();
       }
     });
     // ✕ clears in place without stealing/activating focus: if the
@@ -5509,6 +5525,7 @@ function submitSpelling(giveUp){
   var right=!giveUp &&
     normalizeSpelling(picked)===normalizeSpelling(quiz.current.answer);
   input.value=picked;
+  input.blur(); // dismiss the keyboard so the verdict/next is visible
   input.disabled=true;
   input.classList.add(right?"right":"wrong");
   document.getElementById("spellCheck").disabled=true;
@@ -6302,6 +6319,17 @@ function renderCurve(){
 }
 renderCurve();
 var mwKeyEl=document.getElementById("mwKey");
+/* Settings text fields: the keyboard's done key (enterkeyhint="done")
+   just dismisses the keyboard, same rule as every other input —
+   saving stays on the 保存 buttons, so Enter never saves a
+   half-pasted key/token. IME composition Enter belongs to the IME. */
+["mwKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
+  var el=document.getElementById(id);
+  el.addEventListener("keydown",function(e){
+    if(e.isComposing || e.keyCode===229) return;
+    if(e.key==="Enter"){ e.preventDefault(); el.blur(); }
+  });
+});
 /* Saved MW key / GitHub token are never shown again (2026-12-15):
    the settings page shows fixed unselectable dots + 编辑, and the
    saved value is not put back into any input, so it cannot be
@@ -7059,7 +7087,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       histSearchEl.blur();
     }
   }],
-  ["记录页搜索框按键盘搜索键（Enter）收起键盘，过滤结果保持；中文组字时 Enter 不收",function(){
+  ["记录页搜索框按键盘搜索键（Enter）收起键盘（空输入也收），过滤结果保持；中文组字时 Enter 不收",function(){
     eq(histSearchEl.getAttribute("enterkeyhint"),"search",
        "记录搜索框键盘回车键应是搜索键");
     var origWords=state.words, origSearch=histSearchEl.value;
@@ -7089,6 +7117,15 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(histSearchEl.value,"Fer","收键盘后搜索内容被清了");
       eq(document.querySelectorAll("#histList .word-row").length,1,
          "收键盘后过滤结果没保持");
+      // 空输入按放大镜同样收键盘，不用够到键盘上方远处的对勾按钮
+      histSearchEl.focus();
+      histSearchEl.value="";
+      histSearchEl.dispatchEvent(new Event("input",{bubbles:true}));
+      eq(document.activeElement,histSearchEl,"清空后搜索框应仍聚焦（键盘在）");
+      histSearchEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true}));
+      assert(document.activeElement!==histSearchEl,
+             "空输入按搜索键没收键盘");
     }finally{
       state.words=origWords;
       histSearchEl.value=origSearch; syncHistSearchClear();
@@ -7170,16 +7207,82 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     }catch(e){ cleanup(); throw e; }
   }],
   ["拼音组字时按回车不提交；组字外回车 = 翻译",function(){
-    var calls=0, orig=doTranslate;
+    var calls=0, orig=doTranslate, origVal=qEl.value;
     doTranslate=function(){ calls++; };
     try{
+      qEl.value="husk"; updateDir();
       qEl.dispatchEvent(new KeyboardEvent("keydown",
         {key:"Enter",isComposing:true,bubbles:true,cancelable:true}));
       eq(calls,0,"组字中回车误触发了翻译");
       qEl.dispatchEvent(new KeyboardEvent("keydown",
         {key:"Enter",bubbles:true,cancelable:true}));
       eq(calls,1,"回车没有触发翻译");
-    }finally{ doTranslate=orig; }
+    }finally{ doTranslate=orig; qEl.value=origVal; updateDir(); qEl.blur(); }
+  }],
+  ["查询框按放大镜（Enter）：空输入只收键盘不查空词不报错，有内容查询并收键盘",function(){
+    var calls=0, orig=doTranslate, origVal=qEl.value;
+    doTranslate=function(){ calls++; };
+    try{
+      showPage("lookup");
+      // 空输入：放大镜只收键盘，不查空词、不报错
+      qEl.value=""; updateDir(); setStatus("");
+      qEl.focus();
+      eq(document.activeElement,qEl,"查询框应处于聚焦（键盘在）");
+      var ev=new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true});
+      qEl.dispatchEvent(ev);
+      assert(ev.defaultPrevented,"Enter 应 preventDefault");
+      eq(calls,0,"空输入按放大镜误触发了查询");
+      assert(document.activeElement!==qEl,"空输入按放大镜没收键盘");
+      eq(document.getElementById("status").textContent,"",
+         "空输入按放大镜不该报错/提示");
+      // 只有空格也算空
+      qEl.value="   "; qEl.focus();
+      qEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true}));
+      eq(calls,0,"纯空格按放大镜误触发了查询");
+      assert(document.activeElement!==qEl,"纯空格按放大镜没收键盘");
+      // 中文组字中的 Enter 是选词：不查、不收
+      qEl.value=""; qEl.focus();
+      qEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",isComposing:true,bubbles:true,cancelable:true}));
+      eq(calls,0,"组字中回车误触发了查询");
+      eq(document.activeElement,qEl,
+         "组字中的 Enter 把键盘收了（应留给输入法选词）");
+      // 有内容：查询并收键盘
+      qEl.value="husk"; updateDir(); qEl.focus();
+      qEl.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true}));
+      eq(calls,1,"有内容按放大镜没查询");
+      assert(document.activeElement!==qEl,"有内容查询后没收键盘");
+    }finally{
+      doTranslate=orig; qEl.value=origVal; updateDir(); qEl.blur();
+    }
+  }],
+  ["设置页输入框按完成键（Enter）收键盘不触发保存；组字时不收",function(){
+    showPage("settings");
+    ["mwKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
+      var el=document.getElementById(id);
+      eq(el.getAttribute("enterkeyhint"),"done",
+         id+" 键盘回车键应是完成键");
+      var ev=new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true});
+      el.dispatchEvent(ev);
+      assert(ev.defaultPrevented,id+" 按 Enter 没被处理（键盘不会收）");
+    });
+    var repo=document.getElementById("ghRepo"), origVal=repo.value;
+    try{
+      repo.focus();
+      eq(document.activeElement,repo,"仓库输入框应处于聚焦（键盘在）");
+      repo.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",isComposing:true,bubbles:true,cancelable:true}));
+      eq(document.activeElement,repo,
+         "组字中的 Enter 把键盘收了（应留给输入法选词）");
+      repo.dispatchEvent(new KeyboardEvent("keydown",
+        {key:"Enter",bubbles:true,cancelable:true}));
+      assert(document.activeElement!==repo,"设置输入框按完成键没收键盘");
+      eq(repo.value,origVal,"按完成键改了仓库输入框内容");
+    }finally{ repo.value=origVal; repo.blur(); }
   }],
   ["蛀牙旧坏记录自动修复为 tooth decay",function(){
     state.words.push(mkWord("test-bad","蛀牙","mind to intro",{dir:"zh-en"}));
@@ -8465,10 +8568,20 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
                .textContent,w.zh,"拼写题正面不是中文");
           var input=document.getElementById("spellInput");
           assert(input,"拼写题没有输入框");
+          // 空输入按完成键：只收键盘，不判分
+          input.focus(); input.value="";
+          var evEmpty=new KeyboardEvent("keydown",
+            {key:"Enter",bubbles:true,cancelable:true});
+          input.dispatchEvent(evEmpty);
+          assert(evEmpty.defaultPrevented,"拼写框空 Enter 没被处理");
+          assert(!quiz.answered,"拼写框空 Enter 误判分了");
+          assert(document.activeElement!==input,"拼写框空 Enter 没收键盘");
           input.value=" "+quiz.current.answer.toUpperCase()+" ";
+          input.focus();
           input.dispatchEvent(new KeyboardEvent("keydown",
-            {key:"Enter",bubbles:true}));
+            {key:"Enter",bubbles:true,cancelable:true}));
           assert(quiz.answered,"回车没提交拼写");
+          assert(document.activeElement!==input,"提交拼写后没收键盘");
         }else{
           choiceSeen++;
           var opts=[].slice.call(
