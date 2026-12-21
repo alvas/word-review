@@ -776,6 +776,8 @@
   .session-pager .ghost-btn{flex:1;min-height:40px;padding:0 10px;font-size:14px}
   .session-pager .ghost-btn:disabled{opacity:.38}
   .session-pager span{color:var(--muted);font-size:13px;white-space:nowrap}
+  .analysis-copy{display:flex;margin:2px 0 10px}
+  .analysis-copy .ghost-btn{flex:1;min-height:44px;padding:0 14px;font-size:14.5px;white-space:nowrap}
 
   /* ---------- settings ---------- */
   .setting-card{padding:16px;margin-bottom:10px}
@@ -1539,6 +1541,9 @@ var I18N_EN={
   "</b><span>薄弱词</span></div></div>":"</b><span>Weak words</span></div></div>",
   "<h3>遗忘规律</h3>":"<h3>Forgetting patterns</h3>",
   "<button class=\"ghost-btn\" id=\"trainWeak\">练薄弱词</button>":"<button class=\"ghost-btn\" id=\"trainWeak\">Train weak words</button>",
+  "复制分析报告":"Copy analysis report",
+  "分析报告已复制，可以粘贴给 Muse 一起看规律。":"Analysis report copied — paste it to Muse to look at the patterns together.",
+  "复制没成功，再点一次试试":"Copy failed; tap again to retry",
   "<p class=\"analysis-note\">从现在起，每日训练、闪卡和考试的每一次判断都会记下来":"<p class=\"analysis-note\">From now on, every judgement in Daily, Cards and Exam is logged",
   "（间隔多久、什么方向、词多长、想了几秒），查过的词又查一遍也会记一次遗忘，":" (the gap, direction, word length, seconds spent thinking), and re-looking-up a word you already looked up also counts as forgetting, ",
   "并随记录一起同步。练几组之后，这里会看出":"synced with your records. After a few sets, this will show ",
@@ -5893,6 +5898,172 @@ function analysisSection(title,stats,note){
     (note?'<p class="analysis-note">'+esc(note)+'</p>':'')+
     barRowsHtml(stats)+'</div>';
 }
+/* One-tap Markdown memory-analysis report, mirroring 速记训练's
+   复制分析报告 so Qingyun can paste it to Muse for pattern analysis.
+   Same counting rule as the analysis page: only each item's first
+   test of a day counts toward 记得率； retries/same-day retests and
+   re-lookup forgetting are reported separately, never folded in. */
+function buildMemoryReport(events,words,now){
+  events=events||state.events||[]; words=words||state.words||[];
+  now=now||Date.now();
+  var a=analyzeMemory(events,words,now);
+  var all=(events||[]).filter(function(ev){ return ev&&ev.type==="grade"; })
+    .slice().sort(function(x,y){ return x.ts-y.ts; });
+  var training=all.filter(function(ev){ return ev.mode!=="relookup"; });
+  var seenDay={}, first=[];
+  training.forEach(function(ev){
+    var k=(ev.key||String(ev.input||"").trim().toLowerCase())+"|"+startOfDay(ev.ts);
+    if(ev.attempt==="retry"||ev.dayAttempt==="repeat"||seenDay[k]) return;
+    seenDay[k]=1; first.push(ev);
+  });
+  function mdCell(t){ return String(t==null?"":t).replace(/\|/g,"｜").replace(/\s*\n\s*/g," "); }
+  function strip(t){ return String(t).replace(/<[^>]+>/g,""); }
+  function iso(ts){ var d=new Date(ts);
+    return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
+      String(d.getDate()).padStart(2,"0"); }
+  function table(title,rows){
+    if(!rows||!rows.length) return [];
+    var out=["### "+title,"","| 分组 | 记得率 | 记得/次 | 模糊 | 忘了 |",
+             "| --- | --- | --- | --- | --- |"];
+    rows.forEach(function(b){
+      out.push("| "+mdCell(b.label)+" | "+pctText(b.rate)+" | "+
+        b.remembered+"/"+b.n+" | "+b.fuzzy+" | "+b.forgot+" |");
+    });
+    out.push(""); return out;
+  }
+  var itemKeys={}, activeDaySet={};
+  all.forEach(function(ev){
+    itemKeys[ev.key||String(ev.input||"").trim().toLowerCase()]=1;
+    activeDaySet[startOfDay(ev.ts)]=1;
+  });
+  var d=new Date(now), WEEK=["周日","周一","周二","周三","周四","周五","周六"];
+  var lines=["## 查词复习 · 记忆分析报告","",
+    "导出日期："+d.getFullYear()+" 年 "+(d.getMonth()+1)+" 月 "+d.getDate()+
+      " 日 "+WEEK[d.getDay()],
+    "日志 "+a.total+" 条（首次判断 "+a.first+" 条，重试/同日重测 "+a.retries+
+      " 条，重查遗忘 "+a.relookups+" 条），条目 "+
+      Object.keys(itemKeys).length+" 个，活跃 "+
+      Object.keys(activeDaySet).length+" 天"+
+      (all.length?"，记录从 "+iso(all[0].ts)+" 到 "+iso(all[all.length-1].ts):"")+"。",
+    "首次回忆记得率（每个条目每天第一次，记得=记得/很熟）："+
+      (a.rate==null?"暂无":pctText(a.rate)+"（"+a.remembered+"/"+a.first+
+        "，模糊 "+a.fuzzy+"，忘了 "+a.forgot+"）")+"。",""];
+  if(a.weak.length){
+    var lastByKey={};
+    all.forEach(function(ev){
+      var k=ev.key||String(ev.input||"").trim().toLowerCase();
+      if(!lastByKey[k]||ev.ts>=lastByKey[k].ts) lastByKey[k]=ev;
+    });
+    lines.push("### 容易忘的条目（前 20）","",
+      "| 条目 | 翻译 | 忘/测 | 模糊 | 记得率 | 最近 |",
+      "| --- | --- | --- | --- | --- | --- |");
+    a.weak.slice(0,20).forEach(function(x){
+      var w=x.w, last=lastByKey[String(w.input||"").trim().toLowerCase()];
+      var lastText=last
+        ? (last.mode==="relookup"?"重查遗忘":
+           last.grade>=2?"记得":last.grade===1?"模糊":"忘了")+" "+iso(last.ts)
+        : "—";
+      lines.push("| "+mdCell(w.en||w.input)+" | "+mdCell(w.zh||"")+" | "+
+        x.forgot+"/"+x.n+" | "+x.fuzzy+" | "+
+        (x.rate==null?"—":pctText(x.rate))+" | "+lastText+" |");
+    });
+    lines.push("");
+  }
+  lines=lines.concat(table("按间隔（距上次测/查）",a.dims.gap));
+  lines=lines.concat(table("按类型",a.dims.kind));
+  lines=lines.concat(table("按方向",a.dims.direction));
+  lines=lines.concat(table("按模式",a.dims.mode));
+  lines=lines.concat(table("难度特征（词长）",a.dims.length));
+  lines=lines.concat(table("难度系数（ef）",a.dims.ef));
+  lines=lines.concat(table("答题方式",a.dims.answerMode));
+  lines=lines.concat(table("查过次数",a.dims.lookup));
+  lines=lines.concat(table("复习频率（第几次测）",a.dims.reviews));
+  lines=lines.concat(table("练习时段",a.dims.time));
+  var gapOrder=["当天","1 天","2–3 天","4–7 天","8–14 天","15–30 天","31 天+"];
+  var gapText=gapOrder.filter(function(label){ return a.relookupGap[label]; })
+    .map(function(label){ return label+" "+a.relookupGap[label]; }).join(" · ");
+  lines.push("重查遗忘（查过的词又手动查一遍，单独统计、不拉低记得率）："+
+    a.relookups+" 次"+
+    (a.relookupRepeats?"（10 分钟内重复 "+a.relookupRepeats+" 次不计）":"")+
+    (a.relookupViews?"（查看记录 "+a.relookupViews+" 次不计）":"")+
+    (gapText?"；距上次查/测："+gapText:"")+
+    "；方向：英→中 "+a.relookupDir.enZh+" · 中→英 "+a.relookupDir.zhEn+"。");
+  // Recovery: after a 忘了 (grade 0) first test, does the next first
+  // test of the same item come back remembered?
+  var byItem={};
+  first.forEach(function(ev){
+    var k=ev.key||String(ev.input||"").trim().toLowerCase();
+    (byItem[k]=byItem[k]||[]).push(ev);
+  });
+  var recN=0, recOk=0;
+  Object.keys(byItem).forEach(function(k){
+    var list=byItem[k];
+    for(var i=0;i+1<list.length;i++){
+      if(list[i].grade===0){ recN++; if(list[i+1].grade>=2) recOk++; }
+    }
+  });
+  lines.push("忘了之后下一次测的恢复率："+
+    (recN?Math.round(recOk/recN*100)+"%（"+recOk+"/"+recN+"）":"暂无")+"。");
+  function avgSec(list){
+    var vals=list.map(function(ev){ return ev.responseMs; })
+      .filter(function(ms){ return ms>=300&&ms<=180000; });
+    if(!vals.length) return null;
+    var sum=vals.reduce(function(s,v){ return s+v; },0);
+    return { sec:Math.round(sum/vals.length/100)/10, n:vals.length };
+  }
+  var latOk=avgSec(first.filter(function(ev){ return ev.grade>=2; })),
+      latFuzzy=avgSec(first.filter(function(ev){ return ev.grade===1; })),
+      latNo=avgSec(first.filter(function(ev){ return ev.grade===0; }));
+  lines.push("平均想出用时：记得 "+
+    (latOk?latOk.sec+" 秒（"+latOk.n+" 次）":"暂无")+"，模糊 "+
+    (latFuzzy?latFuzzy.sec+" 秒（"+latFuzzy.n+" 次）":"暂无")+"，忘了 "+
+    (latNo?latNo.sec+" 秒（"+latNo.n+" 次）":"暂无")+"。");
+  lines.push("","### 最近 14 天","","| 日期 | 记得率 | 记得/次 |",
+             "| --- | --- | --- |");
+  for(var i=13;i>=0;i--){
+    var day=startOfDay(now)-i*86400000;
+    var dayFirst=first.filter(function(ev){ return startOfDay(ev.ts)===day; });
+    var ok=dayFirst.filter(function(ev){ return ev.grade>=2; }).length;
+    lines.push("| "+iso(day)+" | "+
+      (dayFirst.length?Math.round(ok/dayFirst.length*100)+"%":"—")+" | "+
+      ok+"/"+dayFirst.length+" |");
+  }
+  var insights=a.findings.map(strip).concat(a.recs);
+  if(a.relookups>=3)
+    insights.unshift("重查遗忘 "+a.relookups+" 次：这是真要用词时想不起来，"+
+      "比考试答错更值得先攻。重查过的词当天睡前读一遍、次日闪卡再测一次。");
+  lines.push("","### 看出的规律","");
+  if(insights.length) insights.forEach(function(t){ lines.push("- "+t); });
+  else if(!a.first) lines.push("- 还没有训练判断数据，练几组每日训练/闪卡/考试后再看。");
+  else lines.push("- 样本还少（首次判断 "+a.first+" 次），暂时看不出稳定规律；"+
+    "练到 30 次以上再看间隔、方向、词长的差别会更可信。");
+  lines.push("","（记得率只算每个条目每天第一次回忆；重试/同日重测不计入，"+
+    "重查遗忘单独统计。）");
+  return lines.join("\n");
+}
+function copyMemoryReport(btn){
+  var text=buildMemoryReport();
+  function done(){
+    if(btn){
+      var old=btn.textContent;
+      btn.textContent=tr("已复制");
+      setTimeout(function(){ if(btn.isConnected) btn.textContent=old; },1600);
+    }
+    toast(tr("分析报告已复制，可以粘贴给 Muse 一起看规律。"));
+  }
+  function fallback(){
+    var ta=document.createElement("textarea");
+    ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+    document.body.appendChild(ta); ta.select();
+    var ok=false;
+    try{ ok=document.execCommand("copy"); }catch(e){}
+    ta.remove();
+    if(ok) done(); else toast(tr("复制没成功，再点一次试试"));
+  }
+  if(navigator.clipboard&&navigator.clipboard.writeText)
+    navigator.clipboard.writeText(text).then(done,fallback);
+  else fallback();
+}
 var analysisSessionPage=0;
 function renderMemoryAnalysis(){
   var box=document.getElementById("histAnalysis");
@@ -6052,7 +6223,10 @@ function renderMemoryAnalysis(){
           '</span></div>';
       }).join("")+"</div>";
   }
+  html+='<div class="analysis-copy"><button class="ghost-btn" id="copyAnalysisReport">'+tr("复制分析报告")+'</button></div>';
   box.innerHTML=html;
+  var copyBtn=document.getElementById("copyAnalysisReport");
+  if(copyBtn) copyBtn.addEventListener("click",function(){ copyMemoryReport(copyBtn); });
   var sessPrev=document.getElementById("sessPrev");
   if(sessPrev) sessPrev.addEventListener("click",function(){
     analysisSessionPage--; renderMemoryAnalysis();
@@ -8304,6 +8478,52 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       eq(dailySession.cats.w1,"weak","薄弱词分类不对");
     }finally{
       histView="words";
+    }
+  }],
+  ["记忆分析报告一键复制：标题/记得率/易忘表/分组齐全，按钮在，空数据不报错",function(){
+    var now=Date.now(), events=[], i;
+    function ev(o){
+      var base={id:"rep"+events.length,ts:now-(events.length+1)*86400000,
+        type:"grade",attempt:"first",mode:"daily",direction:"en-zh",
+        kind:"word",grade:2,gapDays:1,stageBefore:1,efBefore:2.5,
+        reviewsBefore:1,lookupCount:1,enLetters:4,en:"husk",zh:"外壳",
+        input:"husk",key:"husk",hour:10,responseMs:3000,answerMode:"recall",
+        sessionId:"reps"+events.length,sessionStartedAt:now,sessionTotal:1};
+      Object.keys(o||{}).forEach(function(k){ base[k]=o[k]; });
+      events.push(base);
+    }
+    for(i=0;i<6;i++) ev({});
+    for(i=0;i<4;i++) ev({grade:0,direction:"zh-en",answerMode:"spelling",
+      enLetters:13,en:"pronunciation",zh:"发音",input:"pronunciation",
+      key:"pronunciation",gapDays:9,responseMs:9000});
+    ev({mode:"relookup",grade:0,answerMode:"relookup",source:"direct",
+        sinceLookupDays:3,sessionId:""});
+    var words=[mkWord("ra","husk","外壳",{count:1}),
+               mkWord("rb","pronunciation","发音",{count:4,lapses:4,ef:1.8})];
+    var report=buildMemoryReport(events,words,now);
+    assert(report.indexOf("## 查词复习 · 记忆分析报告")===0,"报告标题不对");
+    assert(report.indexOf("首次回忆记得率")>=0&&report.indexOf("60%")>=0,
+      "报告没带首次记得率");
+    assert(report.indexOf("容易忘的条目（前 20）")>=0&&
+      report.indexOf("pronunciation")>=0,"报告没带易忘条目表");
+    ["按间隔","按类型","按方向","按模式","难度特征","复习频率",
+     "重查遗忘","恢复率","平均想出用时","最近 14 天","看出的规律"]
+      .forEach(function(sec){
+        assert(report.indexOf(sec)>=0,"报告缺段落："+sec);
+      });
+    // Empty data: report still builds, button still renders.
+    var empty=buildMemoryReport([],[],now);
+    assert(empty.indexOf("查词复习 · 记忆分析报告")>=0,"空数据报告没标题");
+    assert(empty.indexOf("还没有训练判断")>=0,"空数据没说明");
+    var keepWords=state.words, keepEvents=state.events;
+    try{
+      state.words=[]; state.events=[];
+      renderMemoryAnalysis();
+      var btn=document.getElementById("copyAnalysisReport");
+      assert(btn,"记忆分析页没有复制分析报告按钮");
+      eq(btn.textContent,tr("复制分析报告"),"复制按钮文案不对");
+    }finally{
+      state.words=keepWords; state.events=keepEvents;
     }
   }],
   ["重查旧词每次手动都记遗忘：拉回明天、隔几小时再查照记、10 分钟内和查看不算",function(){
