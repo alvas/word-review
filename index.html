@@ -847,6 +847,12 @@
   .sync-state.err{color:var(--bad)}
   .setup-link-box{display:none;margin-top:10px}
   .setup-link-box.show{display:block}
+  .setup-qr-box{margin-top:12px;text-align:center}
+  .setup-qr-box[hidden]{display:none}
+  .setup-qr-img{background:#fff;border-radius:16px;padding:14px;display:inline-block;line-height:0}
+  .setup-qr-img svg{width:min(72vw,300px);height:auto;display:block}
+  .setup-qr-note{font-size:14px;line-height:1.6;color:var(--muted);margin:10px 0;text-align:left}
+
   .setup-link-box textarea{
     width:100%;border:1px solid var(--line);background:var(--bg);border-radius:12px;
     padding:12px 14px;font-size:13px;line-height:1.55;outline:none;resize:none;
@@ -1001,7 +1007,7 @@
 
     <div class="card setting-card">
       <h3 data-i18n>Merriam-Webster 释义</h3>
-      <p data-i18n>填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。</p>
+      <p data-i18n>填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。MW key 会同步到你的私有仓库 settings.json，只有拿到 GitHub 令牌的人能读；新设备填入 GitHub 令牌后自动恢复，不用再填。GitHub 令牌本身永不进仓库。申请：<a href="https://dictionaryapi.com/" target="_blank" rel="noopener">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。</p>
       <!-- Saved key is never shown: fixed dots + 编辑. The input only
            appears with no key yet, or after tapping 编辑 to paste a
            new one (type=password, so even that is masked). -->
@@ -1042,7 +1048,7 @@
 
     <div class="card setting-card">
       <h3 data-i18n>GitHub 同步（换手机不丢记录）</h3>
-      <p data-i18n>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
+      <p data-i18n>记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复记录和 MW key（MW key 存在仓库 settings.json，只有拿到令牌的人能读）；GitHub 令牌本身只存在这台设备、永不进仓库，保存后掩码隐藏、不可复制，点「编辑」才能更换。</p>
       <div class="field">
         <label for="ghRepo" data-i18n>私有仓库（用户名/仓库名）</label>
         <input id="ghRepo" type="text" value="alvas/word-review-data" placeholder="alvas/word-review-data" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
@@ -1092,6 +1098,15 @@
         <textarea id="setupLinkText" rows="3" readonly aria-label="一键设置链接" data-i18n-attr="aria-label" enterkeyhint="done"></textarea>
         <div class="btn-row">
           <button class="ghost-btn" id="copySetupLink" data-i18n>复制链接</button>
+          <button class="ghost-btn" id="showSetupQr" data-i18n>二维码</button>
+          <button class="ghost-btn" id="hideSetupLink" data-i18n>隐藏并清除</button>
+        </div>
+        <div class="setup-qr-box" id="setupQrBox" hidden>
+          <div class="setup-qr-img" id="setupQrImg" role="img" aria-label="设置同步二维码" data-i18n-attr="aria-label"></div>
+          <p class="setup-qr-note" data-i18n>用另一台设备的相机扫这个码，打开链接即可恢复全部设置。二维码等于密码，只给自己扫，不要截图外发。</p>
+          <div class="btn-row">
+            <button class="ghost-btn" id="hideSetupQr" data-i18n>关闭二维码</button>
+          </div>
         </div>
       </div>
       <p class="sync-state" id="setupState"></p>
@@ -1843,14 +1858,14 @@ var I18N_EN={
   "还没有 Collegiate key，Learner's 没收录时显示免费 Wiktionary 释义。":"No Collegiate key yet; words missing from Learner's show free Wiktionary definitions.",
   "<h3>MW Collegiate 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>MW Collegiate definitions</h3><div class=\"head\"><span class=\"word\">",
   "<h3>Wiktionary 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>Wiktionary definitions</h3><div class=\"head\"><span class=\"word\">",
-  "填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。":"Add a free MW Learner's Dictionary API key and lookups will show MW definitions, examples and synonyms/antonyms (tap a word to look it back up). The free dictionary works without a key. The key stays on this device. Get one at: <a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a> (create a Learner's key under My Keys).",
+  "填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。MW key 会同步到你的私有仓库 settings.json，只有拿到 GitHub 令牌的人能读；新设备填入 GitHub 令牌后自动恢复，不用再填。GitHub 令牌本身永不进仓库。申请：<a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。":"After you paste a free MW Learner's Dictionary API key, lookups show MW definitions, examples and synonyms/antonyms (tap a word to look it back up). Without a key the free dictionary is used. MW keys sync to settings.json in your private repository — only someone with your GitHub token can read them; on a new device, paste the GitHub token once and the MW keys restore automatically. The GitHub token itself never enters the repository. Get a key at <a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a> (create a Learner's key under My Keys).",
   "已保存的 API key，已隐藏":"Saved API key, hidden",
   "编辑":"Edit",
   "保存":"Save",
   "记忆曲线复习节奏":"Memory-curve review rhythm",
   "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；闪卡一组最多 20 张、考试 10 题，不随词库变长，按记忆数据选题：弱项约四成、到期约三成、久未测约两成、已掌握抽查至多一成（距上次测满 30 天才抽查），不拿熟词凑数，今天在任一模式测过的词今天不再重复（答错巩固除外），到期积压分轮消化；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。每日训练或闪卡时忘了卡片上的词，点卡片上的「查词」直接跳去查询，进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; a Cards round is at most 20 and an Exam 10 questions however large the word list grows, picked from your memory data — about 40% weak, 30% due, 20% long-untested, and at most 10% mastered spot-checks (only 30+ days after their last test), never padded with mastered words, and words tested today in any mode are not repeated today (except one consolidation after a miss), with any due backlog spread over rounds; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Forgot the word on a Daily or Cards card? Tap \"Look up\" on the card to jump straight to Search; progress is not reset, and tapping Review afterwards resumes the same card. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
   "GitHub 同步（换手机不丢记录）":"GitHub sync (keep records on a new phone)",
-  "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to the private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, just paste the token to restore them. The key and token stay on this device and are never uploaded; once saved they are masked and cannot be copied — tap \"Edit\" to change them.",
+  "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复记录和 MW key（MW key 存在仓库 settings.json，只有拿到令牌的人能读）；GitHub 令牌本身只存在这台设备、永不进仓库，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to your private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, paste the token once to restore records and MW keys (MW keys live in settings.json in the repository — only someone with the token can read them); the GitHub token itself stays on this device and never enters the repository, shown masked and non-copyable after saving — tap \"Edit\" to change it.",
   "私有仓库（用户名/仓库名）":"Private repository (owner/repo)",
   "GitHub 访问令牌（token）":"GitHub access token",
   "GitHub 访问令牌":"GitHub access token",
@@ -1868,6 +1883,14 @@ var I18N_EN={
   "生成一键设置链接":"Generate setup link",
   "一键设置链接":"One-click setup link",
   "复制链接":"Copy link",
+  "MW key 已从私有仓库恢复":"MW keys restored from your private repository",
+  "已隐藏，链接已从界面清除。需要时重新生成。":"Hidden — the link was cleared from the screen. Regenerate it when needed.",
+  "二维码":"QR code",
+  "隐藏并清除":"Hide & clear",
+  "设置同步二维码":"Settings sync QR code",
+  "用另一台设备的相机扫这个码，打开链接即可恢复全部设置。二维码等于密码，只给自己扫，不要截图外发。":"Scan this code with the other device's camera and open the link to restore all settings. The QR code is a password — scan it only yourself, never screenshot or share it.",
+  "关闭二维码":"Close QR code",
+  "链接太长，二维码放不下，改用复制链接":"Link too long for a QR code — copy the link instead",
   "备份与恢复":"Backup & restore",
   "手动导出备份（记录和记忆分析数据，不含 key/令牌）；导入会合并到现有记录。":"Manual backup export (records and memory-analysis data, no key/token); importing merges into your existing records.",
   "导出全部记录":"Export all records",
@@ -2052,6 +2075,7 @@ function showPage(name){
   // The input dock belongs to 查词 only; other pages get the full height.
   document.getElementById("lookupDock").hidden = name!=="lookup";
   document.body.classList.toggle("on-lookup", name==="lookup");
+  if(name!=="settings" && typeof clearSetupLink==="function") clearSetupLink();
   document.getElementById("scrollWrap").scrollTo(0,0);
   if(name==="history") renderHistory();
   if(name==="review") renderReviewHome();
@@ -7891,8 +7915,10 @@ clearKeyBtn.addEventListener("click",function(){
     return;
   }
   state.settings.mwKey="";
+  state.settings.mwKeyUpdatedAt=Date.now();
+  state.settings.mwKeyClearedAt=Date.now();
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
-  save(); renderKeyState();
+  save(); renderKeyState(); scheduleSettingsSync();
   toast(tr("key 已清除"));
 });
 document.getElementById("saveKey").addEventListener("click",function(){
@@ -7902,8 +7928,10 @@ document.getElementById("saveKey").addEventListener("click",function(){
     return;
   }
   state.settings.mwKey=val;
+  state.settings.mwKeyUpdatedAt=Date.now();
+  state.settings.mwKeyClearedAt=0;
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
-  save(); renderKeyState();
+  save(); renderKeyState(); scheduleSettingsSync();
   toast(tr("key 已保存，已隐藏"));
 });
 var mwColKeyEl=document.getElementById("mwColKey");
@@ -7941,8 +7969,10 @@ clearColKeyBtn.addEventListener("click",function(){
     return;
   }
   state.settings.mwCollegiateKey="";
+  state.settings.mwCollegiateKeyUpdatedAt=Date.now();
+  state.settings.mwCollegiateKeyClearedAt=Date.now();
   mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn();
-  save(); renderColKeyState();
+  save(); renderColKeyState(); scheduleSettingsSync();
   toast(tr("key 已清除"));
 });
 document.getElementById("saveColKey").addEventListener("click",function(){
@@ -7952,8 +7982,10 @@ document.getElementById("saveColKey").addEventListener("click",function(){
     return;
   }
   state.settings.mwCollegiateKey=val;
+  state.settings.mwCollegiateKeyUpdatedAt=Date.now();
+  state.settings.mwCollegiateKeyClearedAt=0;
   mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn();
-  save(); renderColKeyState();
+  save(); renderColKeyState(); scheduleSettingsSync();
   toast(tr("key 已保存，已隐藏"));
 });
 document.getElementById("exportBtn").addEventListener("click",function(){
@@ -8486,6 +8518,161 @@ function scheduleSync(){
   clearTimeout(ghTimer);
   ghTimer=setTimeout(function(){ ghSync(false); },1200);
 }
+
+/* ================= settings sync (settings.json) =================
+   MW keys + interface language sync through the SAME private repo
+   in settings.json, so a new device only needs the GitHub token
+   pasted once and the MW keys come back automatically. The GitHub
+   token itself is NEVER written to the repo — the payload below is
+   built field by field and contains no token. Merge is per field
+   by update time; an empty value never overwrites a saved key
+   (a fresh device must not wipe the keys), while an explicit
+   clear carries a clearedAt tombstone so it still propagates.
+   The shorthand app keeps its own section in the same file;
+   unknown sections are preserved untouched. */
+var settingsSyncing=false, settingsSyncQueued=false, settingsSyncTimer=null;
+function settingsFilePath(c){
+  var dir=c.path.indexOf("/")>=0 ? c.path.slice(0,c.path.lastIndexOf("/")+1) : "";
+  return dir+"settings.json";
+}
+function stampLegacySettingKeys(){
+  var s=state.settings, now=Date.now(), changed=false;
+  if((s.mwKey||"").trim() && !s.mwKeyUpdatedAt){ s.mwKeyUpdatedAt=now; changed=true; }
+  if((s.mwCollegiateKey||"").trim() && !s.mwCollegiateKeyUpdatedAt){
+    s.mwCollegiateKeyUpdatedAt=now; changed=true;
+  }
+  if(changed) saveLocal();
+}
+function localSettingsSection(){
+  var s=state.settings;
+  return { mwKey:s.mwKey||"", mwKeyUpdatedAt:s.mwKeyUpdatedAt||0,
+           mwKeyClearedAt:s.mwKeyClearedAt||0,
+           mwCollegiateKey:s.mwCollegiateKey||"",
+           mwCollegiateKeyUpdatedAt:s.mwCollegiateKeyUpdatedAt||0,
+           mwCollegiateKeyClearedAt:s.mwCollegiateKeyClearedAt||0,
+           lang:uiLang, langUpdatedAt:s.langUpdatedAt||0 };
+}
+function mergeKeyField(lv,lt,lc,rv,rt,rc){
+  lv=(lv||"").trim(); rv=(rv||"").trim();
+  lt=lt||0; rt=rt||0;
+  var cleared=Math.max(lc||0,rc||0);
+  if(cleared>0 && cleared>=Math.max(lt,rt))
+    return { value:"", updatedAt:cleared, clearedAt:cleared };
+  if(rv && (rt>lt || !lv))
+    return { value:rv, updatedAt:Math.max(rt,lt), clearedAt:cleared };
+  if(lv)
+    return { value:lv, updatedAt:Math.max(lt, lv===rv?rt:0), clearedAt:cleared };
+  return { value:"", updatedAt:Math.max(lt,rt), clearedAt:cleared };
+}
+function mergeSettingsSection(local,remote){
+  remote=remote&&typeof remote==="object" ? remote : {};
+  var mw=mergeKeyField(local.mwKey,local.mwKeyUpdatedAt,local.mwKeyClearedAt,
+                       remote.mwKey,remote.mwKeyUpdatedAt,remote.mwKeyClearedAt);
+  var col=mergeKeyField(local.mwCollegiateKey,local.mwCollegiateKeyUpdatedAt,
+                        local.mwCollegiateKeyClearedAt,
+                        remote.mwCollegiateKey,remote.mwCollegiateKeyUpdatedAt,
+                        remote.mwCollegiateKeyClearedAt);
+  var lang=local.lang, langAt=local.langUpdatedAt||0;
+  if((remote.lang==="zh"||remote.lang==="en") &&
+     (remote.langUpdatedAt||0)>langAt){
+    lang=remote.lang; langAt=remote.langUpdatedAt;
+  }
+  return { mwKey:mw.value, mwKeyUpdatedAt:mw.updatedAt,
+           mwKeyClearedAt:mw.clearedAt,
+           mwCollegiateKey:col.value,
+           mwCollegiateKeyUpdatedAt:col.updatedAt,
+           mwCollegiateKeyClearedAt:col.clearedAt,
+           lang:lang, langUpdatedAt:langAt };
+}
+function applySettingsSection(sec){
+  var s=state.settings, changed=false;
+  if(s.mwKey!==sec.mwKey){ s.mwKey=sec.mwKey; changed=true; }
+  if(s.mwCollegiateKey!==sec.mwCollegiateKey){
+    s.mwCollegiateKey=sec.mwCollegiateKey; changed=true;
+  }
+  s.mwKeyUpdatedAt=sec.mwKeyUpdatedAt; s.mwKeyClearedAt=sec.mwKeyClearedAt;
+  s.mwCollegiateKeyUpdatedAt=sec.mwCollegiateKeyUpdatedAt;
+  s.mwCollegiateKeyClearedAt=sec.mwCollegiateKeyClearedAt;
+  s.langUpdatedAt=sec.langUpdatedAt;
+  saveLocal();
+  if(changed){ renderKeyState(); renderColKeyState(); }
+  if(sec.lang!==uiLang) applyLanguage(sec.lang,true);
+  return changed;
+}
+function settingsSync(attempt){
+  attempt=attempt||0;
+  if(!ghConfigured()) return Promise.resolve();
+  if(settingsSyncing){ settingsSyncQueued=true; return Promise.resolve(); }
+  settingsSyncing=true;
+  stampLegacySettingKeys();
+  var c=ghConfig();
+  var api="https://api.github.com/repos/"+c.repo+"/contents/"+
+          settingsFilePath(c).split("/").map(encodeURIComponent).join("/");
+  var headers={ "Authorization":"Bearer "+c.token,
+                "Accept":"application/vnd.github+json",
+                "X-GitHub-Api-Version":"2022-11-28" };
+  var sha=null, remoteFile=null;
+  return fetch(api,{ headers:headers, cache:"no-store" })
+    .then(function(r){
+      if(r.status===404) return null;
+      if(!r.ok) throw new Error("settings-http-"+r.status);
+      return r.json();
+    })
+    .then(function(data){
+      if(data){
+        sha=data.sha||null;
+        if(data.content){
+          try{ remoteFile=JSON.parse(b64decodeUtf8(data.content)); }
+          catch(e){ remoteFile=null; }
+          if(!remoteFile || typeof remoteFile!=="object" ||
+             Array.isArray(remoteFile))
+            throw new Error("settings-corrupt"); // never overwrite
+        }else if(data.size>0){
+          throw new Error("settings-corrupt");
+        }
+      }
+      var file=remoteFile||{ v:1 };
+      var merged=mergeSettingsSection(localSettingsSection(),file.wordReview);
+      var restored=applySettingsSection(merged);
+      var next={};
+      Object.keys(file).forEach(function(k){ next[k]=file[k]; });
+      next.v=1; next.wordReview=merged;
+      if(remoteFile && JSON.stringify(next)===JSON.stringify(remoteFile)){
+        if(restored) toast(tr("MW key 已从私有仓库恢复"));
+        return;
+      }
+      var body={ message:"同步设置 settings.json",
+                 content:b64encodeUtf8(JSON.stringify(next,null,2)) };
+      if(sha) body.sha=sha;
+      return fetch(api,{ method:"PUT",
+                         headers:Object.assign(
+                           { "Content-Type":"application/json" },headers),
+                         body:JSON.stringify(body) })
+        .then(function(r){
+          if(r.status===409||r.status===422) throw new Error("conflict");
+          if(!r.ok) throw new Error("settings-http-"+r.status);
+          if(restored) toast(tr("MW key 已从私有仓库恢复"));
+        });
+    })
+    .catch(function(err){
+      if(err && err.message==="conflict" && attempt<3){
+        settingsSyncing=false;
+        return settingsSync(attempt+1);
+      }
+      /* Settings sync failure never blocks records sync; it retries
+         on next open / next key change. Local keys stay intact. */
+    })
+    .then(function(){
+      settingsSyncing=false;
+      if(settingsSyncQueued){ settingsSyncQueued=false; return settingsSync(0); }
+    });
+}
+function scheduleSettingsSync(){
+  if(!ghConfigured()) return;
+  clearTimeout(settingsSyncTimer);
+  settingsSyncTimer=setTimeout(function(){ settingsSync(0); },800);
+}
+
 document.getElementById("saveGh").addEventListener("click",function(){
   var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
   var typedToken=document.getElementById("ghToken").value.trim();
@@ -8509,11 +8696,11 @@ document.getElementById("saveGh").addEventListener("click",function(){
   ghTokenEditing=false;
   document.getElementById("ghToken").value="";
   saveLocal(); renderGhForm();
-  ghSync(true);
+  ghSync(true); settingsSync(0);
 });
 document.getElementById("syncNow").addEventListener("click",function(){
   if(!ghConfigured()){ toast(tr("先粘贴令牌，点「保存并同步」")); return; }
-  ghSync(true);
+  ghSync(true); settingsSync(0);
 });
 var disconnectBtn=document.getElementById("disconnectGh");
 disconnectBtn.addEventListener("click",function(){
@@ -8534,7 +8721,7 @@ disconnectBtn.addEventListener("click",function(){
   disconnectBtn.textContent=tr("断开同步");
   toast(tr("已断开，GitHub 仓库里的记录还在"));
 });
-window.addEventListener("online",function(){ ghSync(false); });
+window.addEventListener("online",function(){ ghSync(false); settingsSync(0); });
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden" && ghConfigured()){
     clearTimeout(ghTimer); ghSync(false);
@@ -8549,6 +8736,238 @@ window.addEventListener("pageshow",function(){ ghSync(false); });
 document.getElementById("histSyncState").addEventListener("click",function(){
   showPage("settings");
 });
+
+/* Compact QR encoder (byte mode, EC level L, versions 1-13).
+   Generated locally; the encoded text never leaves the device. */
+var QR_L_TABLE=[
+ null,
+ [7,[[1,19]]],[10,[[1,34]]],[15,[[1,55]]],[20,[[1,80]]],
+ [26,[[1,108]]],[18,[[2,68]]],[20,[[2,78]]],[24,[[2,97]]],
+ [30,[[2,116]]],[18,[[2,68],[2,69]]],[20,[[4,81]]],
+ [24,[[2,92],[2,93]]],[26,[[4,107]]]
+];
+var QR_ALIGN=[null,[],[6,18],[6,22],[6,26],[6,30],[6,34],
+ [6,22,38],[6,24,42],[6,26,46],[6,28,50],[6,30,54],[6,32,58],[6,34,62]];
+var QR_REMAINDER=[0,0,7,7,7,7,7,0,0,0,0,0,0,0];
+var QR_EXP=[],QR_LOG=[];
+(function(){var x=1;for(var i=0;i<255;i++){QR_EXP[i]=x;QR_LOG[x]=i;x<<=1;if(x&0x100)x^=0x11d;}for(var j=255;j<512;j++)QR_EXP[j]=QR_EXP[j-255];})();
+function qrMul(x,y){return x&&y?QR_EXP[QR_LOG[x]+QR_LOG[y]]:0;}
+function qrRsDivisor(deg){
+  var result=[];for(var i=0;i<deg-1;i++)result.push(0);result.push(1);
+  var root=1;
+  for(var i=0;i<deg;i++){
+    for(var j=0;j<result.length;j++){
+      result[j]=qrMul(result[j],root);
+      if(j+1<result.length)result[j]^=result[j+1];
+    }
+    root=qrMul(root,2);
+  }
+  return result;
+}
+function qrRsRemainder(data,div){
+  var result=div.map(function(){return 0;});
+  data.forEach(function(b){
+    var factor=b^result.shift();result.push(0);
+    div.forEach(function(coef,i){result[i]^=qrMul(coef,factor);});
+  });
+  return result;
+}
+function qrDataCodewords(bytes,version){
+  var table=QR_L_TABLE[version];
+  var dataCw=0;table[1].forEach(function(g){dataCw+=g[0]*g[1];});
+  var bits=[];
+  function push(val,len){for(var i=len-1;i>=0;i--)bits.push((val>>>i)&1);}
+  push(4,4); /* byte mode 0100 */
+  push(bytes.length,version<10?8:16);
+  bytes.forEach(function(b){push(b,8);});
+  var cap=dataCw*8;
+  if(bits.length>cap)return null;
+  var term=Math.min(4,cap-bits.length);
+  for(var i=0;i<term;i++)bits.push(0);
+  while(bits.length%8)bits.push(0);
+  var pads=[0xec,0x11],pi=0;
+  while(bits.length<cap){push(pads[pi++%2],8);}
+  var out=[];
+  for(var k=0;k<bits.length;k+=8){
+    var v=0;for(var m=0;m<8;m++)v=(v<<1)|bits[k+m];out.push(v);
+  }
+  return out;
+}
+function qrFinalBits(bytes,version){
+  var table=QR_L_TABLE[version],ecLen=table[0];
+  var data=qrDataCodewords(bytes,version);
+  if(!data)return null;
+  var div=qrRsDivisor(ecLen),blocks=[],pos=0;
+  table[1].forEach(function(g){
+    for(var i=0;i<g[0];i++){
+      var block=data.slice(pos,pos+g[1]);pos+=g[1];
+      blocks.push({data:block,ec:qrRsRemainder(block,div)});
+    }
+  });
+  var bits=[];
+  function pushByte(b){for(var i=7;i>=0;i--)bits.push((b>>>i)&1);}
+  var maxData=Math.max.apply(null,blocks.map(function(b){return b.data.length;}));
+  for(var i=0;i<maxData;i++)blocks.forEach(function(b){if(i<b.data.length)pushByte(b.data[i]);});
+  for(var j=0;j<ecLen;j++)blocks.forEach(function(b){pushByte(b.ec[j]);});
+  for(var r=0;r<QR_REMAINDER[version];r++)bits.push(0);
+  return bits;
+}
+function qrMatrix(text){
+  var bytes=[];
+  var utf8=unescape(encodeURIComponent(text));
+  for(var i=0;i<utf8.length;i++)bytes.push(utf8.charCodeAt(i));
+  var version=0;
+  for(var v=1;v<=13;v++){
+    var table=QR_L_TABLE[v],dataCw=0;
+    table[1].forEach(function(g){dataCw+=g[0]*g[1];});
+    var need=4+(v<10?8:16)+bytes.length*8;
+    if(need<=dataCw*8){version=v;break;}
+  }
+  if(!version)return null;
+  var size=version*4+17;
+  var mod=[],func=[];
+  for(var y=0;y<size;y++){mod.push(new Array(size).fill(0));func.push(new Array(size).fill(false));}
+  function set(x,y,val){if(0<=x&&x<size&&0<=y&&y<size){mod[y][x]=val?1:0;func[y][x]=true;}}
+  /* timing */
+  for(var t=0;t<size;t++){set(6,t,t%2===0);set(t,6,t%2===0);}
+  /* finders + separators */
+  function finder(cx,cy){
+    for(var dy=-4;dy<=4;dy++)for(var dx=-4;dx<=4;dx++){
+      var d=Math.max(Math.abs(dx),Math.abs(dy));
+      set(cx+dx,cy+dy,d!==2&&d!==4);
+    }
+  }
+  finder(3,3);finder(size-4,3);finder(3,size-4);
+  /* alignment */
+  var align=QR_ALIGN[version];
+  align.forEach(function(cy){align.forEach(function(cx){
+    if((cx===6&&cy===6)||(cx===6&&cy===size-7)||(cx===size-7&&cy===6))return;
+    for(var dy=-2;dy<=2;dy++)for(var dx=-2;dx<=2;dx++)
+      set(cx+dx,cy+dy,Math.max(Math.abs(dx),Math.abs(dy))!==1);
+  });});
+  /* reserve format bits + dark module */
+  function reserveFormat(){
+    for(var i=0;i<6;i++)set(8,i,0);
+    set(8,7,0);set(8,8,0);set(7,8,0);
+    for(var j=0;j<6;j++)set(j,8,0);
+    for(var k=0;k<8;k++)set(size-1-k,8,0);
+    for(var m=0;m<7;m++)set(8,size-1-m,0);
+    set(8,size-8,1);
+  }
+  reserveFormat();
+  /* version info */
+  if(version>=7){
+    var rem=version;
+    for(var vi=0;vi<12;vi++)rem=(rem<<1)^(((rem>>>11)&1)*0x1f25);
+    var vbits=version<<12|(rem&0xfff);
+    for(var vb=0;vb<18;vb++){
+      var bit=((vbits>>>vb)&1)!==0;
+      set(size-11+vb%3,Math.floor(vb/3),bit);
+      set(Math.floor(vb/3),size-11+vb%3,bit);
+    }
+  }
+  /* data placement */
+  var bits=qrFinalBits(bytes,version),bi=0;
+  for(var right=size-1;right>=1;right-=2){
+    if(right===6)right=5;
+    for(var vert=0;vert<size;vert++){
+      for(var j2=0;j2<2;j2++){
+        var x=right-j2;
+        var upward=((right+1)&2)===0;
+        var yy=upward?size-1-vert:vert;
+        if(!func[yy][x]){
+          mod[yy][x]=bi<bits.length?bits[bi]:0;bi++;
+        }
+      }
+    }
+  }
+  function drawFormat(mask){
+    var data=(1<<3)|mask; /* EC level L = 01 */
+    var rem2=data;
+    for(var i=0;i<10;i++)rem2=(rem2<<1)^(((rem2>>>9)&1)*0x537);
+    var fbits=((data<<10)|(rem2&0x3ff))^0x5412;
+    function bit(i){return ((fbits>>>i)&1)!==0;}
+    for(var a=0;a<6;a++)set(8,a,bit(a));
+    set(8,7,bit(6));set(8,8,bit(7));set(7,8,bit(8));
+    for(var b=9;b<15;b++)set(14-b,8,bit(b));
+    for(var c=0;c<8;c++)set(size-1-c,8,bit(c));
+    for(var d=8;d<15;d++)set(8,size-15+d,bit(d));
+    set(8,size-8,1);
+  }
+  function applyMask(mask){
+    for(var yy2=0;yy2<size;yy2++)for(var xx=0;xx<size;xx++){
+      if(func[yy2][xx])continue;
+      var invert=false;
+      switch(mask){
+        case 0:invert=(xx+yy2)%2===0;break;
+        case 1:invert=yy2%2===0;break;
+        case 2:invert=xx%3===0;break;
+        case 3:invert=(xx+yy2)%3===0;break;
+        case 4:invert=(Math.floor(yy2/2)+Math.floor(xx/3))%2===0;break;
+        case 5:{var p=xx*yy2;invert=p%2+p%3===0;break;}
+        case 6:{var p2=xx*yy2;invert=(p2%2+p2%3)%2===0;break;}
+        case 7:invert=((xx+yy2)%2+(xx*yy2)%3)%2===0;break;
+      }
+      if(invert)mod[yy2][xx]^=1;
+    }
+  }
+  function penalty(){
+    var score=0;
+    function runs(line){
+      var s=0,run=1;
+      for(var i=1;i<=line.length;i++){
+        if(i<line.length&&line[i]===line[i-1])run++;
+        else{if(run>=5)s+=run-2;run=1;}
+      }
+      return s;
+    }
+    for(var y3=0;y3<size;y3++){
+      score+=runs(mod[y3]);
+      var col=[];for(var x3=0;x3<size;x3++)col.push(mod[x3][y3]);
+      score+=runs(col);
+    }
+    for(var y4=0;y4<size-1;y4++)for(var x4=0;x4<size-1;x4++)
+      if(mod[y4][x4]===mod[y4][x4+1]&&mod[y4][x4]===mod[y4+1][x4]&&mod[y4][x4]===mod[y4+1][x4+1])score+=3;
+    var dark=0;
+    mod.forEach(function(row){row.forEach(function(c){dark+=c;});});
+    var percent=dark*100/(size*size);
+    score+=Math.floor(Math.abs(percent-50)/5)*10;
+    return score;
+  }
+  var best=null,bestScore=Infinity;
+  for(var mask=0;mask<8;mask++){
+    applyMask(mask);drawFormat(mask);
+    var s=penalty();
+    if(s<bestScore){bestScore=s;best=mod.map(function(r){return r.slice();});}
+    applyMask(mask); /* revert data modules */
+  }
+  return {version:version,size:size,modules:best};
+}
+
+function setupQrSvg(link){
+  var q=qrMatrix(link);
+  if(!q)return null;
+  var d="";
+  for(var y=0;y<q.size;y++)for(var x=0;x<q.size;x++)
+    if(q.modules[y][x])d+="M"+(x+4)+" "+(y+4)+"h1v1h-1z";
+  var total=q.size+8;
+  return '<svg viewBox="0 0 '+total+" "+total+'" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'+
+    '<rect width="'+total+'" height="'+total+'" fill="#fff"/>'+
+    '<path d="'+d+'" fill="#000"/></svg>';
+}
+function clearSetupQr(){
+  var box=document.getElementById("setupQrBox");
+  var img=document.getElementById("setupQrImg");
+  if(img)img.innerHTML="";
+  if(box)box.hidden=true;
+}
+function renderSetupQr(link){
+  var svg=setupQrSvg(link);
+  if(!svg){clearSetupQr();return false;}
+  document.getElementById("setupQrImg").innerHTML=svg;
+  document.getElementById("setupQrBox").hidden=false;
+  return true;
+}
 
 /* ================= one-click setup link =================
    The link carries the MW key + GitHub repo/token in the URL fragment
@@ -8609,6 +9028,7 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   var box=document.getElementById("setupLinkBox");
   document.getElementById("setupLinkText").value=link;
   box.classList.add("show");
+  clearSetupQr();
   var included=[];
   if(mwKey) included.push("MW key");
   if(mwColKey) included.push("MW Collegiate key");
@@ -8630,6 +9050,23 @@ document.getElementById("copySetupLink").addEventListener("click",function(){
     catch(e){ toast(tr("长按链接手动复制")); }
   }
 });
+function clearSetupLink(){
+  clearSetupQr();
+  document.getElementById("setupLinkText").value="";
+  document.getElementById("setupLinkBox").classList.remove("show");
+}
+document.getElementById("hideSetupLink").addEventListener("click",function(){
+  clearSetupLink();
+  renderSetupState(tr("已隐藏，链接已从界面清除。需要时重新生成。"),false,true);
+});
+document.getElementById("showSetupQr").addEventListener("click",function(){
+  var box=document.getElementById("setupQrBox");
+  if(!box.hidden){ clearSetupQr(); return; }
+  var link=document.getElementById("setupLinkText").value;
+  if(!link) return;
+  if(!renderSetupQr(link)) toast(tr("链接太长，二维码放不下，改用复制链接"));
+});
+document.getElementById("hideSetupQr").addEventListener("click",clearSetupQr);
 // Returns a confirmation message if a setup link was applied, "" if the
 // page was opened normally, or null if the link was invalid.
 function applySetupLink(){
@@ -8645,10 +9082,14 @@ function applySetupLink(){
   var applied=[];
   if(typeof data.mwKey==="string" && data.mwKey.trim() && data.mwKey.length<=200){
     state.settings.mwKey=data.mwKey.trim();
+    state.settings.mwKeyUpdatedAt=Date.now();
+    state.settings.mwKeyClearedAt=0;
     applied.push("MW key");
   }
   if(typeof data.mwCollegiateKey==="string" && data.mwCollegiateKey.trim() && data.mwCollegiateKey.length<=200){
     state.settings.mwCollegiateKey=data.mwCollegiateKey.trim();
+    state.settings.mwCollegiateKeyUpdatedAt=Date.now();
+    state.settings.mwCollegiateKeyClearedAt=0;
     applied.push("MW Collegiate key");
   }
   var g=data.github;
@@ -8714,9 +9155,11 @@ function applyLanguage(lang,persist){
 }
 document.getElementById("langZh").addEventListener("click",function(){
   applyLanguage("zh",true);
+  state.settings.langUpdatedAt=Date.now(); saveLocal(); scheduleSettingsSync();
 });
 document.getElementById("langEn").addEventListener("click",function(){
   applyLanguage("en",true);
+  state.settings.langUpdatedAt=Date.now(); saveLocal(); scheduleSettingsSync();
 });
 
 /* ================= init ================= */
@@ -8739,6 +9182,7 @@ if(setupApplied){
 }
 renderSyncStatus();
 ghSync(false); // pull + merge on open, so a new phone restores itself
+settingsSync(0); // MW keys restore from settings.json once token is in
 </script>
 <script>
 "use strict";
@@ -12708,6 +13152,143 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
         eq(putSha,"sha-big","raw合并后推送应带原sha");
         assert(!syncMeta().dirty&&!syncMeta().lastError,
                "raw同步成功后dirty/错误没清");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["设置同步二维码：内容即setup链接、关闭/离开设置清除、恢复流程不变",function(){
+    showPage("settings");
+    var savedMw=state.settings.mwKey, savedGh=state.settings.github;
+    function cleanup(){
+      clearSetupLink(); renderSetupState("");
+      state.settings.mwKey=savedMw; state.settings.github=savedGh;
+      mwKeyEditing=false; ghTokenEditing=false;
+      renderKeyState(); renderGhForm();
+    }
+    try{
+      state.settings.mwKey="mw-qr-test-key";
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"ghp-qr-test-token"};
+      mwKeyEditing=false; ghTokenEditing=false;
+      renderKeyState(); renderGhForm();
+      document.getElementById("genSetupLink").click();
+      var link=document.getElementById("setupLinkText").value;
+      assert(link.indexOf("#setup=")>0,"setup链接没生成");
+      document.getElementById("showSetupQr").click();
+      var box=document.getElementById("setupQrBox"),
+          img=document.getElementById("setupQrImg");
+      assert(!box.hidden,"二维码没显示");
+      var svg=img.querySelector("svg");
+      assert(svg,"二维码SVG没生成");
+      var q=qrMatrix(link);
+      assert(q,"setup链接超出二维码容量");
+      eq(svg.getAttribute("viewBox"),"0 0 "+(q.size+8)+" "+(q.size+8),
+         "二维码尺寸与链接矩阵不一致");
+      var dark=0;
+      q.modules.forEach(function(r){r.forEach(function(c){dark+=c;});});
+      eq((svg.querySelector("path").getAttribute("d").match(/M/g)||[]).length,
+         dark,"二维码模块数与链接矩阵不一致，内容不是这条链接");
+      assert(box.textContent.indexOf("等于密码")>=0,"二维码旁没有密码提醒");
+      document.getElementById("hideSetupQr").click();
+      assert(box.hidden&&img.innerHTML==="","关闭后二维码没清除");
+      document.getElementById("showSetupQr").click();
+      assert(!box.hidden,"二维码没重新打开");
+      showPage("lookup");
+      assert(box.hidden&&img.innerHTML===""&&
+             document.getElementById("setupLinkText").value==="",
+             "离开设置页没清除二维码和链接");
+      showPage("settings");
+      /* 扫码打开 = 打开这条链接：恢复流程不变，fragment 立刻清除 */
+      state.settings.mwKey=""; state.settings.github={repo:"",path:"",token:""};
+      location.hash="#setup="+link.split("#setup=")[1];
+      var applied=applySetupLink();
+      assert(applied&&applied.indexOf("已通过一键链接")>=0,
+             "扫码链接恢复流程变了");
+      eq(state.settings.mwKey,"mw-qr-test-key","扫码恢复没填回MW key");
+      eq(state.settings.github.token,"ghp-qr-test-token","扫码恢复没填回令牌");
+      assert(location.hash.indexOf("setup=")<0,"恢复后fragment没清除");
+      cleanup();
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["设置同步settings.json：新设备填令牌自动恢复MW key、空不覆盖、令牌不进仓库",function(){
+    var saved={mwKey:state.settings.mwKey,
+               mwKeyUpdatedAt:state.settings.mwKeyUpdatedAt,
+               mwKeyClearedAt:state.settings.mwKeyClearedAt,
+               mwCollegiateKey:state.settings.mwCollegiateKey,
+               mwCollegiateKeyUpdatedAt:state.settings.mwCollegiateKeyUpdatedAt,
+               mwCollegiateKeyClearedAt:state.settings.mwCollegiateKeyClearedAt,
+               langUpdatedAt:state.settings.langUpdatedAt,
+               github:state.settings.github};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      Object.keys(saved).forEach(function(k){ state.settings[k]=saved[k]; });
+      clearTimeout(settingsSyncTimer);
+      settingsSyncing=false; settingsSyncQueued=false;
+      saveLocal(); renderKeyState(); renderColKeyState(); renderGhForm();
+    }
+    /* 空值不覆盖 + 明确清除墓碑传播（纯合并） */
+    var m1=mergeSettingsSection(
+      {mwKey:"",mwKeyUpdatedAt:0,mwKeyClearedAt:0,mwCollegiateKey:"",
+       mwCollegiateKeyUpdatedAt:0,mwCollegiateKeyClearedAt:0,
+       lang:"zh",langUpdatedAt:0},
+      {mwKey:"remote-key",mwKeyUpdatedAt:100,mwKeyClearedAt:0,
+       mwCollegiateKey:"",mwCollegiateKeyUpdatedAt:0,
+       mwCollegiateKeyClearedAt:0,lang:"zh",langUpdatedAt:5});
+    eq(m1.mwKey,"remote-key","新设备空设置把远端MW key冲掉了");
+    var m2=mergeSettingsSection(
+      {mwKey:"",mwKeyUpdatedAt:200,mwKeyClearedAt:200,mwCollegiateKey:"",
+       mwCollegiateKeyUpdatedAt:0,mwCollegiateKeyClearedAt:0,
+       lang:"zh",langUpdatedAt:0},
+      {mwKey:"remote-key",mwKeyUpdatedAt:100,mwKeyClearedAt:0,
+       mwCollegiateKey:"",mwCollegiateKeyUpdatedAt:0,
+       mwCollegiateKeyClearedAt:0,lang:"zh",langUpdatedAt:5});
+    eq(m2.mwKey,"","明确清除的key被远端旧值复活了");
+    var now=Date.now(), puts=[];
+    var remoteFile={v:1,
+      wordReview:{mwKey:"remote-mw-key",mwKeyUpdatedAt:now,mwKeyClearedAt:0,
+        mwCollegiateKey:"remote-col-key",mwCollegiateKeyUpdatedAt:now,
+        mwCollegiateKeyClearedAt:0,lang:"zh",langUpdatedAt:5},
+      shorthand:{lang:"zh",langUpdatedAt:7}};
+    window.fetch=function(url,opts){
+      assert(String(url).indexOf("settings.json")>=0,
+             "设置同步没走settings.json："+url);
+      if(opts&&opts.method==="PUT"){
+        puts.push(JSON.parse(opts.body));
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve({content:{sha:"s2"}});}});
+      }
+      return Promise.resolve({ok:true,status:200,
+        json:function(){return Promise.resolve(
+          {sha:"s1",content:b64encodeUtf8(JSON.stringify(remoteFile))});}});
+    };
+    try{
+      /* 新设备：只有GitHub令牌，MW key为空 -> 自动恢复，不回写 */
+      state.settings.mwKey=""; state.settings.mwKeyUpdatedAt=0;
+      state.settings.mwKeyClearedAt=0;
+      state.settings.mwCollegiateKey="";
+      state.settings.mwCollegiateKeyUpdatedAt=0;
+      state.settings.mwCollegiateKeyClearedAt=0;
+      state.settings.langUpdatedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"ghp-settings-test-token"};
+      return settingsSync(0).then(function(){
+        eq(state.settings.mwKey,"remote-mw-key","新设备没自动恢复MW key");
+        eq(state.settings.mwCollegiateKey,"remote-col-key",
+           "新设备没自动恢复Collegiate key");
+        eq(puts.length,0,"恢复后不该无谓回写settings.json");
+        /* 本机改key -> 推送更新，令牌绝不进仓库文件，速记section保留 */
+        state.settings.mwKey="local-new-key";
+        state.settings.mwKeyUpdatedAt=now+1000;
+        return settingsSync(0);
+      }).then(function(){
+        eq(puts.length,1,"本机改key后没推送settings.json");
+        var body=b64decodeUtf8(puts[0].content);
+        assert(body.indexOf("local-new-key")>=0,"推送的settings.json没有新key");
+        assert(body.indexOf("ghp-settings-test-token")<0,
+               "GitHub令牌进了仓库文件！");
+        var parsed=JSON.parse(body);
+        eq(parsed.shorthand.langUpdatedAt,7,"速记section被覆盖了");
         cleanup();
       },function(e){ cleanup(); throw e; });
     }catch(e){ cleanup(); throw e; }
