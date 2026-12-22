@@ -262,7 +262,12 @@
   .photo-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .photo-summary .picked{font-size:15px;line-height:1.5;flex:1;min-width:150px}
   .photo-summary .picked b{color:var(--accent)}
-  .hist-import-row{display:flex;justify-content:flex-end;margin:0 0 10px}
+  .hist-import-row{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+  .hist-sync-state{flex:1;min-width:0;font-size:13px;line-height:1.45;color:var(--muted);
+    text-align:left;border:0!important;background:none!important;padding:4px 0!important;
+    font-weight:600!important;min-height:36px}
+  .hist-sync-state.ok{color:var(--good)}
+  .hist-sync-state.err{color:var(--bad)}
   .hist-import-row button{border:1px solid var(--line);background:var(--card);color:var(--accent);
     border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
   .import-modes{display:flex;gap:8px;margin-top:10px}
@@ -954,6 +959,7 @@
     <div id="histAnalysis" hidden></div>
     <div id="histWordsBox">
       <div class="hist-import-row">
+        <button id="histSyncState" class="hist-sync-state" type="button"></button>
         <button id="histImportBtn" data-i18n>导入单词表</button>
       </div>
       <div class="photo-panel" id="histImportPanel" aria-live="polite"></div>
@@ -1756,6 +1762,19 @@ var I18N_EN={
   "网络问题":"network problem",
   "。记录还完整保存在这台手机里，联网后会自动再试。":". Your records are still complete on this phone and will retry automatically when back online.",
   "同步失败，看看设置里的提示":"Sync failed — see the note in Settings.",
+  "主屏幕图标":"Home-screen icon",
+  "Safari 浏览器":"Safari browser",
+  "当前打开方式：":"Opened via: ",
+  "。这个打开方式里有同步令牌，同步已开启。":". This opening mode has the sync token; sync is on.",
+  "。这个打开方式里没有同步令牌，同步未开启，记录只存在这边，不会和另一边一致。在已连同步的那边（Safari 或主屏幕图标）设置里生成一键设置链接，再在这边打开链接即可恢复，不用手打令牌。":". This opening mode has no sync token, so sync is off and records stay only here — they will not match the other side. Generate a one-click setup link in Settings on the side that is connected (Safari or the home-screen icon), then open that link here to restore sync without typing the token.",
+  "上次同步 ":"Last synced ",
+  "有修改还没同步，正在自动同步…":"Changes not synced yet — syncing automatically…",
+  "同步失败，点这里看设置":"Sync failed — tap for Settings",
+  "未连同步，记录只在这边，点这里恢复":"Sync not connected; records stay here — tap to fix",
+  "已同步 · ":"Synced · ",
+  "已导入 ":"Imported ",
+  " 个词，但当前打开方式没连同步，只存在这边。去设置用一键链接恢复同步后会自动合并。":" words, but this opening mode has no sync, so they stay only here. Restore sync with the one-click link in Settings and they will merge automatically.",
+  " 个词，正在同步到 GitHub":" words — syncing to GitHub",
   "仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。":"Repository format is wrong; use owner/repo, e.g. alvas/word-review-data.",
   "还没粘贴新令牌，原令牌还在。不改令牌点「取消」，再点「保存并同步」。":"No new token pasted yet; the saved token is still there. To keep it, tap \"Cancel\", then \"Save & sync\".",
   "还没粘贴令牌。按下面「第一次用」的步骤生成一个，粘贴进来。":"No token pasted yet. Follow the \"First time?\" steps below to generate one and paste it here.",
@@ -1924,8 +1943,19 @@ function saveLocal(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
 }
 function save(){
+  // Every data change marks the local copy dirty first, so a change
+  // made while a sync is in flight (or right before the app is
+  // backgrounded/killed) is never silently dropped: the dirty flag
+  // persists and the next open/foreground sync pushes it.
+  try{
+    state.settings=state.settings||{};
+    var m=state.settings.syncMeta=state.settings.syncMeta||{};
+    m.dirty=true; m.dirtyAt=Date.now();
+  }catch(e){}
+  if(typeof ghDirtyGen!=="undefined") ghDirtyGen++;
   saveLocal();
   scheduleSync();
+  if(typeof renderSyncStatus==="function") renderSyncStatus();
 }
 /* One-time repair of a known bad record: 蛀牙 was once saved as
    "mind to intro" from a garbage fuzzy translation-memory match
@@ -3696,7 +3726,9 @@ function renderImportPreview(){
     refreshBadge(); renderRecent();
     hidePhotoPanel(true);
     if(host==="records") renderHistory();
-    toast(tr("已导入 ")+r.added+tr(" 个词，进记录和闪卡了"));
+    toast(ghConfigured()
+      ? tr("已导入 ")+r.added+tr(" 个词，正在同步到 GitHub")
+      : tr("已导入 ")+r.added+tr(" 个词，但当前打开方式没连同步，只存在这边。去设置用一键链接恢复同步后会自动合并。"));
   });
   panel.querySelector("#photoRetake").addEventListener("click",function(){
     if(host==="records") renderRecordsImport(photoMode);
@@ -7840,7 +7872,7 @@ clearAllBtn.addEventListener("click",function(){
    file in the user's own private GitHub repo via the Contents API.
    The MW API key and the GitHub token live only in this device's
    localStorage and are never part of the synced payload. */
-var ghSyncing=false, ghTimer=null;
+var ghSyncing=false, ghTimer=null, ghSyncQueued=false, ghDirtyGen=0, ghFailToasted=false;
 function ghConfig(){
   var g=(state.settings && state.settings.github) || {};
   return {
@@ -7863,12 +7895,56 @@ function renderGhState(msg,isErr,isOk){
   // switch re-renders it; one-off sync reports keep their wording.
   el.dataset.defaultMsg = msg ? "" : "1";
   if(!msg){
-    msg = ghConfigured()
-      ? tr("已连接 ")+ghConfig().repo+tr("，查词和复习后会自动同步。")
-      : tr("还没有连接。仓库已默认填好 ")+ghConfig().repo+tr("，粘贴令牌后点「保存并同步」就行。");
+    var meta=syncMeta();
+    msg = tr("当前打开方式：")+openingModeName()+
+      (ghConfigured()
+        ? tr("。这个打开方式里有同步令牌，同步已开启。")+
+          (meta.lastError ? " "+tr("同步失败：")+meta.lastError
+           : meta.dirty ? " "+tr("有修改还没同步，正在自动同步…")
+           : meta.lastSyncAt ? " "+tr("上次同步 ")+syncTimeText(meta.lastSyncAt)
+           : "")
+        : tr("。这个打开方式里没有同步令牌，同步未开启，记录只存在这边，不会和另一边一致。在已连同步的那边（Safari 或主屏幕图标）设置里生成一键设置链接，再在这边打开链接即可恢复，不用手打令牌。"));
+    if(meta.lastError && ghConfigured()) isErr=true;
   }
   el.textContent=msg;
   el.className="sync-state"+(isErr?" err":(isOk?" ok":""));
+}
+function syncMeta(){
+  state.settings=state.settings||{};
+  return state.settings.syncMeta=state.settings.syncMeta||{};
+}
+function openingModeName(){
+  var standalone=false;
+  try{
+    standalone = navigator.standalone===true ||
+      (window.matchMedia && matchMedia("(display-mode: standalone)").matches);
+  }catch(e){}
+  return tr(standalone ? "主屏幕图标" : "Safari 浏览器");
+}
+function syncTimeText(ts){
+  var d=new Date(ts), today=new Date();
+  var hm=d.toLocaleTimeString("zh-CN",{hour:"2-digit",minute:"2-digit"});
+  return d.toDateString()===today.toDateString() ? hm
+    : (d.getMonth()+1)+"/"+d.getDate()+" "+hm;
+}
+/* Small always-visible sync line on the records page (tap -> Settings).
+   Sync used to fail silently: no token in this opening mode meant
+   scheduleSync() returned without a word, so an import in Safari
+   never reached the home-screen copy (2026-12-22). Now the state is
+   on screen where he looks for the imported words. */
+function renderSyncStatus(){
+  var el=document.getElementById("histSyncState");
+  if(el){
+    var meta=syncMeta(), txt, cls="hist-sync-state";
+    if(!ghConfigured()){ txt=tr("未连同步，记录只在这边，点这里恢复"); cls+=" err"; }
+    else if(meta.lastError){ txt=tr("同步失败，点这里看设置"); cls+=" err"; }
+    else if(meta.dirty || ghSyncing){ txt=tr("有修改还没同步，正在自动同步…"); }
+    else if(meta.lastSyncAt){ txt=tr("已同步 · ")+syncTimeText(meta.lastSyncAt); cls+=" ok"; }
+    else txt=tr("已连接 ")+ghConfig().repo;
+    el.textContent=txt; el.className=cls;
+  }
+  var gh=document.getElementById("ghState");
+  if(gh && gh.dataset.defaultMsg) renderGhState();
 }
 var ghTokenEditing=false;
 function renderGhTokenState(){
@@ -7917,19 +7993,52 @@ function wordKey(w){ return String(w.input||"").trim().toLowerCase(); }
 // Merge remote records into local state. Per word, the newer version wins;
 // a deletion tombstone newer than the word removes it everywhere.
 // Returns how many words were newly restored from GitHub.
+/* Merge two copies of the same word: the newer copy wins the
+   schedule/meaning, but GRE tags, import source/date, meanings and
+   counters are unioned/maxed so a plain lookup on the other side
+   can never strip an imported word's GRE identity (2026-12-22). */
+function mergeWordPair(a,b){
+  var winner=wordStamp(b)>wordStamp(a)?b:a, other=winner===b?a:b;
+  var w={}; Object.keys(winner).forEach(function(k){ w[k]=winner[k]; });
+  var tags={};
+  (a.tags||[]).concat(b.tags||[]).forEach(function(t){ tags[t]=1; });
+  if(Object.keys(tags).length) w.tags=Object.keys(tags);
+  var greSrc=/^gre-/;
+  if(greSrc.test(other.source||"") && !greSrc.test(w.source||""))
+    w.source=other.source;
+  if(!w.importDate && other.importDate) w.importDate=other.importDate;
+  if(other.importDate && w.importDate && other.importDate<w.importDate)
+    w.importDate=other.importDate;
+  if(!w.pos && other.pos) w.pos=other.pos;
+  var meanings={};
+  (a.meanings||[]).concat(b.meanings||[]).forEach(function(m){ meanings[m]=1; });
+  if(Object.keys(meanings).length) w.meanings=Object.keys(meanings);
+  ["count","reviews","correct","wrong","testCount","lapses"].forEach(function(k){
+    w[k]=Math.max(a[k]||0,b[k]||0);
+  });
+  w.createdAt=Math.min(a.createdAt||Infinity,b.createdAt||Infinity);
+  if(!isFinite(w.createdAt)) w.createdAt=winner.createdAt||0;
+  w.lastAt=Math.max(a.lastAt||0,b.lastAt||0);
+  w.updatedAt=Math.max(wordStamp(a),wordStamp(b));
+  return w;
+}
 function mergeRemote(remote){
   var tomb={};
   [state.deleted||{}, remote.deleted||{}].forEach(function(d){
     Object.keys(d).forEach(function(k){ tomb[k]=Math.max(tomb[k]||0, d[k]||0); });
   });
   var byKey={}, hadLocal={};
-  state.words.forEach(function(w){ byKey[wordKey(w)]=w; hadLocal[wordKey(w)]=1; });
+  state.words.forEach(function(w){
+    var k=wordKey(w);
+    byKey[k]=byKey[k] ? mergeWordPair(byKey[k],w) : w;
+    hadLocal[k]=1;
+  });
   var restoredKeys={};
   (remote.words||[]).forEach(function(rw){
     if(!rw || !rw.input) return;
     var k=wordKey(rw), local=byKey[k];
     if(!local){ byKey[k]=rw; restoredKeys[k]=1; }
-    else if(wordStamp(rw) > wordStamp(local)){ byKey[k]=rw; }
+    else byKey[k]=mergeWordPair(local,rw);
   });
   var words=[], restored=0;
   Object.keys(byKey).forEach(function(k){
@@ -7953,8 +8062,11 @@ function syncCore(){
                           eventsClearedAt:state.eventsClearedAt||0 });
 }
 function ghSync(manual,retried){
-  if(!ghConfigured() || ghSyncing) return Promise.resolve();
+  if(!ghConfigured()){ renderSyncStatus(); return Promise.resolve(); }
+  if(ghSyncing){ ghSyncQueued=true; return Promise.resolve(); }
   ghSyncing=true;
+  var genAtStart=ghDirtyGen;
+  renderSyncStatus();
   renderGhState(tr("正在和 GitHub 同步…"));
   var c=ghConfig();
   var api="https://api.github.com/repos/"+c.repo+"/contents/"+
@@ -8012,6 +8124,14 @@ function ghSync(manual,retried){
         });
     })
     .then(function(){
+      var meta=syncMeta();
+      meta.lastSyncAt=Date.now(); meta.lastError="";
+      // Only clear dirty if nothing changed while this sync ran;
+      // a change mid-sync queues another round instead of vanishing.
+      if(ghDirtyGen===genAtStart) meta.dirty=false;
+      else ghSyncQueued=true;
+      ghFailToasted=false;
+      saveLocal();
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
       renderGhState(tr("已同步到 ")+c.repo+tr("（")+c.path+tr("）· ")+t,false,true);
       if(restored>0) toast(tr("已从 GitHub 恢复 ")+restored+tr(" 条记录"));
@@ -8022,16 +8142,28 @@ function ghSync(manual,retried){
         ghSyncing=false;
         return ghSync(manual,true); // someone else pushed; re-pull, merge, retry once
       }
-      renderGhState(tr("同步失败：")+(err && err.message ? err.message : tr("网络问题"))+
+      var meta=syncMeta();
+      meta.lastError=(err && err.message) ? err.message : tr("网络问题");
+      meta.dirty=true;
+      saveLocal();
+      renderGhState(tr("同步失败：")+meta.lastError+
                     tr("。记录还完整保存在这台手机里，联网后会自动再试。"),true);
-      if(manual) toast(tr("同步失败，看看设置里的提示"));
+      // Never fail silently (2026-12-22): toast once per failure
+      // streak even for automatic syncs; the records-page line and
+      // Settings keep showing it until a sync succeeds.
+      if(manual || !ghFailToasted) toast(tr("同步失败，看看设置里的提示"));
+      ghFailToasted=true;
     })
-    .then(function(){ ghSyncing=false; });
+    .then(function(){
+      ghSyncing=false;
+      renderSyncStatus();
+      if(ghSyncQueued){ ghSyncQueued=false; return ghSync(false); }
+    });
 }
 function scheduleSync(){
-  if(!ghConfigured()) return;
+  if(!ghConfigured()){ renderSyncStatus(); return; }
   clearTimeout(ghTimer);
-  ghTimer=setTimeout(function(){ ghSync(false); },1500);
+  ghTimer=setTimeout(function(){ ghSync(false); },1200);
 }
 document.getElementById("saveGh").addEventListener("click",function(){
   var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
@@ -8085,7 +8217,16 @@ window.addEventListener("online",function(){ ghSync(false); });
 document.addEventListener("visibilitychange",function(){
   if(document.visibilityState==="hidden" && ghConfigured()){
     clearTimeout(ghTimer); ghSync(false);
+  }else if(document.visibilityState==="visible"){
+    // Back in foreground (e.g. switching from Safari to the
+    // home-screen icon): pull + merge so both copies converge
+    // without a manual refresh (2026-12-22).
+    ghSync(false);
   }
+});
+window.addEventListener("pageshow",function(){ ghSync(false); });
+document.getElementById("histSyncState").addEventListener("click",function(){
+  showPage("settings");
 });
 
 /* ================= one-click setup link =================
@@ -8215,6 +8356,7 @@ function applyLanguage(lang,persist){
   renderGhTokenState();
   var ghStateEl=document.getElementById("ghState");
   if(ghStateEl && ghStateEl.dataset.defaultMsg) renderGhState();
+  renderSyncStatus();
   renderRecent();
   renderHistory();
   if(reviewMode==="daily" && dailySession) renderDaily();
@@ -8264,7 +8406,8 @@ if(setupApplied){
   renderSetupState(tr("这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。"),true);
   toast(tr("一键设置链接无效"));
 }
-if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restores itself
+renderSyncStatus();
+ghSync(false); // pull + merge on open, so a new phone restores itself
 </script>
 <script>
 "use strict";
@@ -10629,7 +10772,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
              "English 按钮没高亮");
       var ghState=document.getElementById("ghState");
       assert(!ghState.dataset.defaultMsg ||
-             /^(Not connected|Connected)/.test(ghState.textContent),
+             /^(Not connected|Connected|Opened via)/.test(ghState.textContent),
              "GitHub 同步默认提示没变英文："+ghState.textContent);
       // Dynamic renders follow the language too.
       state.words.push(mkWord("lang-test","husk","外壳"));
@@ -11248,6 +11391,122 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
            "粘贴入口不该回到拍照面板");
     importEntries=[]; photoMode="word"; importPanelHost="photo";
     hidePhotoPanel(true);
+  }],
+  ["数据一致性：导入触发同步、打开合并保留GRE标签、同步失败可见、无令牌明确提示",function(){
+    // 2026-12-22: imported in Safari, invisible from the home-screen
+    // icon. Causes guarded here: (1) no token in this opening mode
+    // made scheduleSync() return silently; (2) a change during an
+    // in-flight sync was dropped; (3) merge let a newer plain copy
+    // strip GRE tags; (4) sync failure showed nothing outside 设置.
+    var now=Date.now();
+    var savedGh=state.settings.github, savedMeta=state.settings.syncMeta;
+    var origFetch=window.fetch, calls=[], putBodies=[];
+    function cleanup(){
+      window.fetch=origFetch;
+      state.settings.github=savedGh; state.settings.syncMeta=savedMeta;
+      clearTimeout(ghTimer); ghSyncQueued=false;
+      renderSyncStatus(); renderGhForm();
+    }
+    try{
+      // (3) merge keeps GRE identity + counters from both copies
+      state.words=[mkWord("g1","panacea","万灵药",
+        {source:"gre-page",tags:["GRE","第1页"],importDate:"2026-12-22",
+         count:1,createdAt:now-1000,lastAt:now-1000,updatedAt:now-1000})];
+      state.events=[]; state.deleted={};
+      var restored=mergeRemote({words:[
+        mkWord("r1","panacea","万能药",{count:2,createdAt:now-5000,
+          lastAt:now,updatedAt:now}),
+        mkWord("r2","armada","舰队",{source:"gre-page",
+          tags:["GRE","第1页"],importDate:"2026-12-22",
+          createdAt:now,lastAt:now,updatedAt:now})],
+        deleted:{},events:[],eventsClearedAt:0});
+      eq(restored,1,"打开合并没恢复新词");
+      var pan=state.words.filter(function(w){return w.input==="panacea";})[0];
+      assert(pan.tags&&pan.tags.indexOf("GRE")>=0,"合并把GRE标签丢了");
+      eq(pan.source,"gre-page","合并把GRE来源丢了");
+      eq(pan.importDate,"2026-12-22","合并把导入日期丢了");
+      eq(pan.count,2,"合并计数应取较大值");
+      assert(isGreImport(pan),"合并后应仍算GRE导入");
+      // (1)+(4) no token: status line + settings say so, naming mode
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,token:""};
+      state.settings.syncMeta={};
+      renderSyncStatus(); renderGhState();
+      assert(document.getElementById("histSyncState").textContent
+             .indexOf("未连同步")>=0,"记录页没提示未连同步");
+      var ghTxt=document.getElementById("ghState").textContent;
+      assert(ghTxt.indexOf("当前打开方式")>=0&&
+             ghTxt.indexOf("没有同步令牌")>=0&&
+             ghTxt.indexOf("一键设置链接")>=0,
+             "设置没说明当前打开方式无令牌/恢复办法: "+ghTxt);
+      // import marks dirty even without a token (pushes once restored)
+      importWordList([{word:"coda",pos:"n.",zh:"乐曲的尾声"}],now,
+                     {source:"gre-page",tag:"第1页"});
+      assert(syncMeta().dirty,"导入没标记待同步");
+      // (2) configured: import/save triggers a push; a change made
+      // while syncing queues another round instead of vanishing.
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      var releaseFirst;
+      window.fetch=function(url,opts){
+        calls.push((opts&&opts.method)||"GET");
+        if(opts&&opts.method==="PUT") putBodies.push(opts.body);
+        if(calls.length===1)
+          return new Promise(function(res){ releaseFirst=function(){
+            res({ok:true,status:200,json:function(){return Promise.resolve(
+              {sha:"s1",content:b64encodeUtf8(JSON.stringify(
+                {words:[],deleted:{},events:[],eventsClearedAt:0}))});}});
+          };});
+        if((opts&&opts.method)==="PUT")
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve({});}});
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve({sha:"s2",
+            content:b64encodeUtf8(syncCore())});}});
+      };
+      var p1=ghSync(false);
+      save(); // change during in-flight sync
+      releaseFirst();
+      return p1.then(function(){ return tick(); }).then(function(){
+        assert(calls.filter(function(m){return m==="PUT";}).length>=1,
+               "导入/变更没触发同步推送: "+calls.join(","));
+        assert(!syncMeta().dirty,"同步成功后dirty没清");
+        assert(syncMeta().lastSyncAt>0,"没记录上次同步时间");
+        assert(document.getElementById("histSyncState").textContent
+               .indexOf("已同步")>=0,"记录页没显示已同步");
+        // Full cross-storage scenario: A imported + pushed; B (the
+        // other opening mode, empty local copy) opens, pulls the
+        // pushed payload and merges — GRE words visible, tags and
+        // progress intact. This is the exact 2026-12-22 failure.
+        assert(putBodies.length>=1,"A存储没有推送内容");
+        var payload=JSON.parse(b64decodeUtf8(
+          JSON.parse(putBodies[putBodies.length-1]).content));
+        var aWords=state.words;
+        state.words=[]; state.events=[]; state.deleted={};
+        var restoredB=mergeRemote(payload);
+        assert(restoredB>=3,"B存储打开没恢复A导入的词: "+restoredB);
+        ["panacea","armada","coda"].forEach(function(k){
+          var w=state.words.filter(function(x){return x.input===k;})[0];
+          assert(w,"B存储看不到 "+k);
+          assert(isGreImport(w),"B存储里 "+k+" 的GRE标签丢了");
+          assert(w.due>now,"B存储里 "+k+" 的复习进度丢了");
+        });
+        state.words=aWords;
+        // failure is visible + dirty retained for retry
+        window.fetch=function(){
+          return Promise.resolve({ok:false,status:401,
+            json:function(){return Promise.resolve({});}});
+        };
+        ghFailToasted=false;
+        return ghSync(false);
+      }).then(function(){
+        assert(syncMeta().dirty,"同步失败应保留待同步标记");
+        assert(syncMeta().lastError,"同步失败没记录原因");
+        assert(document.getElementById("histSyncState").textContent
+               .indexOf("同步失败")>=0,"记录页没显示同步失败");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
   }],
   ];
 
