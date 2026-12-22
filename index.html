@@ -262,6 +262,29 @@
   .photo-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .photo-summary .picked{font-size:15px;line-height:1.5;flex:1;min-width:150px}
   .photo-summary .picked b{color:var(--accent)}
+  .photo-modes{display:flex;gap:8px;margin-top:10px}
+  .photo-modes button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line);
+    background:var(--card);color:var(--muted);font-weight:700;font-size:15px}
+  .photo-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .import-row{display:flex;gap:8px;align-items:flex-start;background:var(--card);
+    border:1px solid var(--line);border-radius:12px;padding:9px 10px;margin-top:8px}
+  .import-row.suspect{border-color:var(--bad)}
+  .import-row input[type=checkbox]{width:22px;height:22px;flex:none;margin-top:6px}
+  .import-fields{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .import-line1{display:flex;gap:6px}
+  .import-fields input{border:1px solid var(--line);border-radius:9px;background:var(--bg,var(--card));
+    color:var(--ink);padding:7px 9px;font-size:16px;min-width:0}
+  .import-word{flex:1;font-weight:750}
+  .import-pos{width:64px;flex:none}
+  .import-zh{width:100%;box-sizing:border-box}
+  .import-badge{font-size:12px;font-weight:700;color:var(--warn);white-space:nowrap}
+  .import-badge.bad{color:var(--bad)}
+  .import-del{flex:none;border:0;background:none;color:var(--muted);font-size:16px;
+    width:36px;height:36px;border-radius:50%}
+  .hist-tags{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+  .hist-tags button{border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
+  .hist-tags button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .photo-summary button{
     background:var(--card);color:var(--accent);border:1px solid var(--line);border-radius:999px;
     font-weight:700;font-size:14.5px;padding:0 17px;min-height:42px;
@@ -947,6 +970,7 @@
           <option value="count" data-i18n>查得最多</option>
         </select>
       </div>
+      <div class="hist-tags" id="histTagRow" hidden></div>
       <div id="histList"></div>
       <div class="hist-more" id="histMore" hidden>
         <span id="histMoreText"></span>
@@ -1261,6 +1285,32 @@ var I18N_EN={
   "<span>也可能是：</span>":"<span>Could also be:</span>",
   "<button class=\"photo-close\" id=\"photoClose\" aria-label=\"关闭\">✕</button></div>":"<button class=\"photo-close\" id=\"photoClose\" aria-label=\"Close\">✕</button></div>",
   "拍照查词":"Look up from a photo",
+  "查一个词":"One word",
+  "导入单词表":"Import word list",
+  "拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。":"Photograph one page of a word list (English + Chinese meanings); preview and confirm before adding them to your records. ",
+  "正在识别单词表（英文和中文）…":"Recognizing the word list (English and Chinese)…",
+  "正在准备中英文识别，第一次会久一点…":"Preparing English+Chinese recognition; the first time takes a bit longer…",
+  "导入预览":"Import preview",
+  "识别出 ":"Recognized ",
+  " 条。勾选要导入的，错字可以直接改；拼写可疑和已在记录的默认不勾。":" entries. Check the ones to import; fix typos inline. Suspect spellings and words already in records start unchecked.",
+  "全选":"Select all",
+  "导入 ":"Import ",
+  " 个":" items",
+  "已在记录":"Already in records",
+  "已导入过（":"Already imported (",
+  "这一页已经导入过了":"This page has already been imported",
+  "，重复的词不会再次添加。":" — duplicate words won't be added again.",
+  "拼写可疑，请核对":"Suspect spelling — please check",
+  "删除这一条":"Delete this entry",
+  "这一页没识别出单词表词条。把整页拍正、拍满，光线均匀再试；":"No word-list entries recognized on this page. Photograph the whole page straight-on with even light and try again; ",
+  "也可以切到「查一个词」逐个查。":"or switch to \"One word\" to look words up one by one.",
+  "已导入 ":"Imported ",
+  " 个词，进记录和闪卡了":" words — now in Records and Cards",
+  "，更新 ":"; updated ",
+  " 条释义":" meanings",
+  "今日导入":"Imported today",
+  "全部":"All",
+  "GRE 拍照导入":"GRE photo import",
   "<div class=\"photo-hint\">拍下或选一张有英文的照片，识别出的单词会列出来，":"<div class=\"photo-hint\">Take or pick a photo with English text; the recognized words will be listed — ",
   "点你要查的那个就行。简单词会自动过滤，列表不会很长。":"tap the one you want to look up. Simple words are filtered out, so the list stays short. ",
   "照片只在这台设备上识别，不会上传。</div>":"The photo is recognized on this device only and is never uploaded.</div>",
@@ -2467,6 +2517,12 @@ var photoBtn=document.getElementById("photoBtn"),
 var photoBusy=false, photoGen=0, photoPreviewUrl="", photoRetryPass=false,
     photoPrimary=[], photoSecondary=[], photoSelected="",
     photoShowSecondary=false;
+/* 拍照导入单词表 (2026-12-22, GRE 小红书): photoMode "word" is the
+   original one-word lookup; "import" OCRs a whole word-list page
+   (English + Chinese) into preview entries the user confirms before
+   they join the records / SRS pool. */
+var photoMode="word", importEntries=[];
+var ocrZhWorker=null, ocrZhWorkerPromise=null;
 var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
     ocrProgressHandler=null;
 
@@ -2764,7 +2820,7 @@ function hidePhotoPanel(clearResults){
   photoPanel.classList.remove("show");
   if(clearResults){
     photoPrimary=[]; photoSecondary=[]; photoSelected="";
-    photoShowSecondary=false;
+    photoShowSecondary=false; importEntries=[];
     if(photoPreviewUrl){ URL.revokeObjectURL(photoPreviewUrl); photoPreviewUrl=""; }
   }
 }
@@ -2780,16 +2836,30 @@ function attachPhotoClose(){
   });
 }
 function renderPhotoChooser(){
+  var isImport=photoMode==="import";
   showPhotoPanel(
     photoHead(tr("拍照查词"))+
-    tr('<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，')+
-    tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
-    tr('照片只在这台设备上识别，不会上传。</div>')+
+    '<div class="photo-modes">'+
+      '<button id="photoModeWord" class="'+(isImport?"":"on")+'">'+tr("查一个词")+'</button>'+
+      '<button id="photoModeImport" class="'+(isImport?"on":"")+'">'+tr("导入单词表")+'</button>'+
+    '</div>'+
+    (isImport
+      ? '<div class="photo-hint">'+tr("拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。")+
+        tr('照片只在这台设备上识别，不会上传。</div>')
+      : tr('<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，')+
+        tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
+        tr('照片只在这台设备上识别，不会上传。</div>'))+
     '<div class="photo-choices">'+
       '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
       '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
     '</div>');
   attachPhotoClose();
+  document.getElementById("photoModeWord").addEventListener("click",function(){
+    photoMode="word"; renderPhotoChooser();
+  });
+  document.getElementById("photoModeImport").addEventListener("click",function(){
+    photoMode="import"; renderPhotoChooser();
+  });
   document.getElementById("photoCamera").addEventListener("click",function(){
     cameraInput.click();
   });
@@ -2925,6 +2995,291 @@ function pickOcrWord(word){
   doTranslate("photo");
 }
 
+/* ---------- 拍照导入单词表：解析 / 预览 / 批量导入 ----------
+   Book page format (新东方 GRE 逆序小红书): one entry per line —
+   [*]word [IPA] pos. 中文释义 — with the meaning sometimes wrapping
+   to a second line, a 页眉 (GRE 考试核心词汇), a big letter heading
+   and a page number to filter out. parseWordListText is a pure
+   function over OCR text so it is unit-testable with the sample
+   page; the OCR itself needs eng+chi_sim (the one-word lookup
+   worker is English-only). */
+function parseWordListText(text){
+  var POS="(?:n|v|vt|vi|adj|adv|a|ad|prep|conj|pron|interj|num|art|aux|pl|abbr)";
+  var entries=[], seen={};
+  String(text||"").split(/\r?\n/).forEach(function(rawLine){
+    var line=String(rawLine||"")
+      .replace(/[，]/g,",").replace(/[；]/g,";").replace(/[：]/g,":")
+      .replace(/[（]/g,"(").replace(/[）]/g,")")
+      .replace(/\s+/g," ").trim();
+    if(!line) return;
+    if(/GRE|核心词汇|考试核心/.test(line)) return;      // 页眉
+    if(/^[A-Z]$/.test(line)) return;                    // 字母标题
+    if(/^\d{1,4}$/.test(line)) return;                  // 页码
+    if(/^[一-鿿]$/.test(line)) return;                  // 页边竖排单字
+    var m=line.match(new RegExp(
+      "^[\\*·•\\s]*([A-Za-z][A-Za-z\\-']{1,30})\\s+"+       // word
+      "(?:[\\[【(][^\\]】)]*[\\]】)]\\s*)?"+                 // [IPA] dropped
+      "(?:("+POS+")\\.?\\s*)?"+                             // pos.
+      "(.*[一-鿿].*)$"));                                  // 中文释义
+    if(m){
+      var word=m[1].toLowerCase(), rest=m[3].trim();
+      var posM=m[2] ? [null,m[2]] :
+               rest.match(new RegExp("^("+POS+")\\.\\s*(.*)$"));
+      var zh=rest.replace(new RegExp("^"+POS+"\\.\\s*"),"").trim();
+      zh=zh.replace(/^[,;:、\s]+/,"").replace(/[\s]+$/,"");
+      if(!/[一-鿿]/.test(zh)) return;
+      if(seen[word]) return;
+      seen[word]=1;
+      entries.push({ word:word, pos:posM?posM[1]+".":"", zh:zh,
+                     checked:true, suspect:false, existing:false });
+      return;
+    }
+    /* Wrapped meaning: a Chinese-only line continues the previous
+       entry (cornucopia's second line). Header-ish lines were
+       filtered above; a stray Chinese line before any entry is
+       dropped. */
+    if(entries.length && /[一-鿿]/.test(line) &&
+       !/^[A-Za-z]/.test(line)){
+      var cont=line.replace(/^[,;:、\s]+/,"");
+      if(cont) entries[entries.length-1].zh+=cont;
+    }
+  });
+  return entries;
+}
+/* Spelling guard for imported words, same Datamuse check the photo
+   word list uses: a word no dictionary knows is likely an OCR
+   misread (rn/m, l/I, 0/o), so it is flagged 拼写可疑 and starts
+   unchecked — never silently imported. Network trouble flags
+   nothing (the preview is still there to eyeball). */
+function validateImportEntries(entries){
+  entries.forEach(function(e){
+    var found=null;
+    state.words.forEach(function(w){
+      if(w.input.trim().toLowerCase()===e.word) found=w;
+    });
+    e.existing=!!found;
+    e.existingDate=found ? (found.importDate||"") : "";
+    if(e.existing) e.checked=false;
+    if(!/[aeiouy]/.test(e.word) || /(.)\1\1/.test(e.word)){
+      e.suspect=true; e.checked=false;
+    }
+  });
+  var checks=entries.filter(function(e){ return !e.suspect; });
+  if(!checks.length || navigator.onLine===false)
+    return Promise.resolve(entries);
+  return Promise.all(checks.map(function(e){
+    var timedOut=new Promise(function(resolve){
+      setTimeout(function(){ resolve(true); },3500);
+    });
+    var lookup=fetchJSON("https://api.datamuse.com/words?sp="+
+                         encodeURIComponent(e.word)+"&max=3")
+      .then(function(data){
+        return (data||[]).some(function(d){
+          return d && d.word===e.word && (d.score||0)>1000;
+        });
+      })
+      .catch(function(){ return true; });
+    return Promise.race([lookup,timedOut]).then(function(isReal){
+      if(!isReal){ e.suspect=true; e.checked=false; }
+    });
+  })).then(function(){ return entries; });
+}
+function importDateStr(now){
+  var d=new Date(now||Date.now());
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+
+         String(d.getDate()).padStart(2,"0");
+}
+/* Batch-add confirmed entries to the records. New words join the
+   SRS pool at stage 0 due tomorrow, tagged GRE/拍照导入+date so
+   记录 can show today's list; they are today's fresh words, so
+   每日训练/闪卡/考试 pick them up today (see pickReviewSet /
+   dailyPool fresh handling). A checked entry that already exists
+   updates its meaning to the book's (his choice in the preview)
+   without resetting its review progress or logging a forgetting
+   event — importing is not re-looking-up. */
+function importWordList(entries,now){
+  now=now||Date.now();
+  var added=0, updated=0, dateStr=importDateStr(now);
+  entries.forEach(function(e){
+    var word=String(e.word||"").trim().toLowerCase();
+    var zh=String(e.zh||"").trim();
+    if(!word || !zh) return;
+    var existing=null;
+    state.words.forEach(function(w){
+      if(w.input.trim().toLowerCase()===word) existing=w;
+    });
+    if(existing){
+      /* Re-photographing a page must not re-add its words or reset
+         their SRS progress (2026-12-22): existing words are skipped
+         entirely, whatever the preview checkbox said. */
+      updated++;
+      return;
+    }
+    if(state.deleted) delete state.deleted[word];
+    state.words.push({
+      id:"w"+now.toString(36)+Math.random().toString(36).slice(2,7),
+      input:word, translation:zh, dir:"en-zh", kind:"word",
+      meanings:[], en:word, zh:zh, pos:e.pos||"",
+      source:"gre-photo", tags:["GRE","拍照导入"], importDate:dateStr,
+      createdAt:now, lastAt:now, updatedAt:now, count:1,
+      stage:0, due:addDays(now,INTERVALS[0]),
+      reviews:0, correct:0, wrong:0,
+      ef:2.5, lapses:0, lastReviewAt:0, lastTestAt:0,
+      lastDirection:"", testCount:0
+    });
+    added++;
+  });
+  if(added||updated) save();
+  return { added:added, updated:updated };
+}
+function renderImportPreview(){
+  var checked=importEntries.filter(function(e){
+    return e.checked && !e.existing;
+  }).length;
+  var allExisting=importEntries.length>0 &&
+    importEntries.every(function(e){ return e.existing; });
+  showPhotoPanel(
+    photoHead(tr("导入预览"))+
+    (allExisting
+      ? '<div class="photo-hint"><b>'+tr("这一页已经导入过了")+'</b>'+
+        tr("，重复的词不会再次添加。")+'</div>'
+      : "")+
+    '<div class="photo-hint">'+tr("识别出 ")+importEntries.length+tr(" 条。勾选要导入的，错字可以直接改；拼写可疑和已在记录的默认不勾。")+'</div>'+
+    importEntries.map(function(e,i){
+      return '<div class="import-row'+(e.suspect?" suspect":"")+'" data-import-row="'+i+'">'+
+        '<input type="checkbox" data-import-check="'+i+'"'+
+          ((e.checked&&!e.existing)?" checked":"")+(e.existing?" disabled":"")+' />'+
+        '<div class="import-fields">'+
+          '<div class="import-line1">'+
+            '<input class="import-word" data-import-word="'+i+'" value="'+esc(e.word)+'" autocomplete="off" autocapitalize="off" spellcheck="false" />'+
+            '<input class="import-pos" data-import-pos="'+i+'" value="'+esc(e.pos)+'" autocomplete="off" autocapitalize="off" spellcheck="false" />'+
+          '</div>'+
+          '<input class="import-zh" data-import-zh="'+i+'" value="'+esc(e.zh)+'" autocomplete="off" />'+
+          (e.existing?'<span class="import-badge">'+
+            (e.existingDate?tr("已导入过（")+esc(e.existingDate)+"）":tr("已在记录"))+
+            '</span>':"")+
+          (e.suspect?'<span class="import-badge bad">'+tr("拼写可疑，请核对")+'</span>':"")+
+        '</div>'+
+        '<button class="import-del" data-import-del="'+i+'" aria-label="'+tr("删除这一条")+'">✕</button>'+
+      '</div>';
+    }).join("")+
+    '<div class="photo-actions">'+
+      '<button id="importSelectAll">'+tr("全选")+'</button>'+
+      '<button class="photo-primary" id="importConfirm">'+tr("导入 ")+checked+tr(" 个")+'</button>'+
+    '</div>'+
+    '<div class="photo-actions">'+
+      tr('<button id="photoRetake">换一张照片</button>')+
+      tr('<button id="photoDone">关闭</button></div>'));
+  attachPhotoClose();
+  function syncFromDom(){
+    importEntries.forEach(function(e,i){
+      var c=photoPanel.querySelector('[data-import-check="'+i+'"]'),
+          w=photoPanel.querySelector('[data-import-word="'+i+'"]'),
+          p=photoPanel.querySelector('[data-import-pos="'+i+'"]'),
+          z=photoPanel.querySelector('[data-import-zh="'+i+'"]');
+      if(c) e.checked=c.checked;
+      if(w) e.word=w.value.trim().toLowerCase();
+      if(p) e.pos=p.value.trim();
+      if(z) e.zh=z.value.trim();
+    });
+  }
+  photoPanel.querySelectorAll("[data-import-check]").forEach(function(c){
+    c.addEventListener("change",function(){
+      syncFromDom();
+      var n=importEntries.filter(function(e){
+        return e.checked && !e.existing;
+      }).length;
+      document.getElementById("importConfirm").textContent=
+        tr("导入 ")+n+tr(" 个");
+    });
+  });
+  photoPanel.querySelectorAll("[data-import-del]").forEach(function(b){
+    b.addEventListener("click",function(){
+      syncFromDom();
+      importEntries.splice(Number(b.dataset.importDel),1);
+      if(importEntries.length) renderImportPreview();
+      else renderPhotoChooser();
+    });
+  });
+  document.getElementById("importSelectAll").addEventListener("click",function(){
+    syncFromDom();
+    var selectable=importEntries.filter(function(e){ return !e.existing; });
+    var all=selectable.length>0 &&
+      selectable.every(function(e){ return e.checked; });
+    selectable.forEach(function(e){ e.checked=!all; });
+    renderImportPreview();
+  });
+  document.getElementById("importConfirm").addEventListener("click",function(){
+    syncFromDom();
+    var chosen=importEntries.filter(function(e){
+      return e.checked && !e.existing && e.word && e.zh;
+    });
+    if(!chosen.length) return;
+    var r=importWordList(chosen);
+    importEntries=[];
+    refreshBadge(); renderRecent();
+    hidePhotoPanel(true);
+    toast(tr("已导入 ")+r.added+tr(" 个词，进记录和闪卡了"));
+  });
+  document.getElementById("photoRetake").addEventListener("click",renderPhotoChooser);
+  document.getElementById("photoDone").addEventListener("click",function(){
+    hidePhotoPanel(true);
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
+function getOcrZhWorker(){
+  if(ocrZhWorker) return Promise.resolve(ocrZhWorker);
+  if(ocrZhWorkerPromise) return ocrZhWorkerPromise;
+  ocrZhWorkerPromise=loadTesseract().then(function(Tesseract){
+    return Tesseract.createWorker(["eng","chi_sim"],1,{
+      logger:function(m){ if(ocrProgressHandler) ocrProgressHandler(m); },
+      errorHandler:function(){}
+    });
+  }).then(function(worker){
+    ocrZhWorker=worker;
+    return worker.setParameters({
+      tessedit_pageseg_mode:"6", user_defined_dpi:"300"
+    }).catch(function(){}).then(function(){ return worker; });
+  }).catch(function(err){
+    ocrZhWorkerPromise=null;
+    throw err;
+  });
+  return ocrZhWorkerPromise;
+}
+/* Import OCR: uniform-block segmentation (psm 6) over the page;
+   if too few entries parse, retry on the Sauvola dark-text view
+   (shadow / low contrast) and keep whichever parsed more. */
+function runImportOcr(worker,canvas,gen){
+  var views=[
+    function(){ return canvas; },
+    function(){ return makeOcrVariantCanvas(canvas,"dark-text"); },
+    function(){ return makeOcrVariantCanvas(canvas,"gray"); }
+  ];
+  var best=[];
+  function step(i){
+    if(gen!==photoGen) return Promise.resolve(null);
+    photoRetryPass=i>0;
+    setPhotoProgress(photoRetryPass
+      ? tr("没识别清楚，正在换一种方式再识别…")
+      : tr("正在识别单词表（英文和中文）…"),0);
+    var img;
+    try{ img=views[i](); }catch(e){ img=canvas; }
+    return worker.setParameters({
+      tessedit_pageseg_mode:"6", user_defined_dpi:"300"
+    }).catch(function(){}).then(function(){
+      return worker.recognize(img);
+    }).then(function(result){
+      if(gen!==photoGen) return null;
+      var text=(result.data && result.data.text) || "";
+      var entries=parseWordListText(text);
+      if(entries.length>best.length) best=entries;
+      if(best.length<5 && i<views.length-1) return step(i+1);
+      return best;
+    });
+  }
+  return step(0);
+}
+
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve(window.Tesseract);
   if(tesseractPromise) return tesseractPromise;
@@ -2976,6 +3331,13 @@ function cancelPhotoOcr(){
     try{ worker.terminate(); }catch(e){}
   }else{
     ocrWorkerPromise=null;
+  }
+  if(ocrZhWorker){
+    var zhWorker=ocrZhWorker;
+    ocrZhWorker=null; ocrZhWorkerPromise=null;
+    try{ zhWorker.terminate(); }catch(e){}
+  }else{
+    ocrZhWorkerPromise=null;
   }
 }
 function prepareOcrCanvas(file){
@@ -3082,29 +3444,51 @@ function handlePhotoFile(file){
     if(m.status==="recognizing text"){
       setPhotoProgress(photoRetryPass
         ? tr("没识别清楚，正在换一种方式再识别…")
-        : tr("正在识别照片里的单词…"),(m.progress||0)*100);
+        : photoMode==="import"
+          ? tr("正在识别单词表（英文和中文）…")
+          : tr("正在识别照片里的单词…"),(m.progress||0)*100);
     }else if(m.status==="loading language traineddata" ||
              m.status==="initializing api" ||
              m.status==="initializing tesseract"){
-      setPhotoProgress(tr("正在准备英文识别，第一次会久一点…"),null);
+      setPhotoProgress(photoMode==="import"
+        ? tr("正在准备中英文识别，第一次会久一点…")
+        : tr("正在准备英文识别，第一次会久一点…"),null);
     }else if(m.status==="loading tesseract core"){
       setPhotoProgress(tr("正在加载识别引擎…"),null);
     }
   };
+  var isImport=photoMode==="import";
   prepareOcrCanvas(file).then(function(canvas){
     if(gen!==photoGen) return null;
+    if(isImport){
+      return getOcrZhWorker().then(function(worker){
+        if(gen!==photoGen) return null;
+        return runImportOcr(worker,canvas,gen);
+      });
+    }
     return getOcrWorker().then(function(worker){
       if(gen!==photoGen) return null;
       return runOcrPasses(worker,canvas,gen);
     });
   }).then(function(words){
     if(gen!==photoGen || !words) return null;
+    if(isImport) return validateImportEntries(words);
     setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
     return validateOcrWords(filterOcrWords(words));
   }).then(function(filtered){
     if(gen!==photoGen || !filtered) return;
     photoBusy=false;
     ocrProgressHandler=null;
+    if(isImport){
+      importEntries=filtered;
+      if(!importEntries.length){
+        renderPhotoError(tr("这一页没识别出单词表词条。把整页拍正、拍满，光线均匀再试；")+
+          tr("也可以切到「查一个词」逐个查。"));
+        return;
+      }
+      renderImportPreview();
+      return;
+    }
     photoPrimary=filtered.primary;
     photoSecondary=filtered.secondary;
     renderPhotoResults();
@@ -3124,7 +3508,8 @@ photoBtn.addEventListener("click",function(){
   if(photoBusy){ photoPanel.scrollIntoView({block:"nearest"}); return; }
   if(voiceActive) cancelVoice(false);
   else hideVoicePanel();
-  if(photoPrimary.length || photoSecondary.length) renderPhotoResults();
+  if(importEntries.length) renderImportPreview();
+  else if(photoPrimary.length || photoSecondary.length) renderPhotoResults();
   else renderPhotoChooser();
 });
 [cameraInput,albumInput].forEach(function(input){
@@ -4789,7 +5174,10 @@ function pickReviewSet(words,now,limit,opts){
       else { it.cat="mastered"; heldMastered.push(it); }
       return;
     }
-    if(failedToday || isWeakWith(w,evs,now)) it.cat="weak";
+    var importedToday=w.source==="gre-photo" &&
+      startOfDay(w.createdAt||0)===today && !last;
+    it.importedToday=!!importedToday;
+    if(failedToday || importedToday || isWeakWith(w,evs,now)) it.cat="weak";
     else if(!last || now-last>=14*DAY) it.cat="blind";
     else if(w.due<end) it.cat="due";
     else it.cat="normal";
@@ -4798,6 +5186,7 @@ function pickReviewSet(words,now,limit,opts){
   function overdueDays(w){ return Math.max(0,Math.round((today-startOfDay(w.due))/DAY)); }
   buckets.weak.sort(function(a,b){
     return ((b.consol?1:0)-(a.consol?1:0)) ||
+           ((b.importedToday?1:0)-(a.importedToday?1:0)) ||
            (weakness(b.w)-weakness(a.w)) ||
            (overdueDays(b.w)-overdueDays(a.w)) ||
            (lastTestedAt(a.w)-lastTestedAt(b.w));
@@ -4959,7 +5348,10 @@ function dailyPool(words,now,limit,force,events){
     }
     return (score(b)-score(a)) || (startOfDay(a.due)-startOfDay(b.due));
   });
-  buckets.fresh.sort(function(a,b){ return (b.lastAt||0)-(a.lastAt||0); });
+  buckets.fresh.sort(function(a,b){
+    var ai=a.source==="gre-photo"?1:0, bi=b.source==="gre-photo"?1:0;
+    return (bi-ai) || ((b.lastAt||0)-(a.lastAt||0));
+  });
   buckets.weak.sort(function(a,b){
     return (weakness(b)-weakness(a)) || ((a.stage||0)-(b.stage||0)) ||
            ((a.lastReviewAt||0)-(b.lastReviewAt||0));
@@ -4991,7 +5383,10 @@ function dailyPool(words,now,limit,force,events){
   }
   // Reserve a few slots for today's new lookups even on a heavy due
   // day: encoding them today beats meeting them cold tomorrow.
-  var freshReserve=Math.min(5,buckets.fresh.length,limit);
+  var importedFresh=buckets.fresh.filter(function(w){
+    return w.source==="gre-photo";
+  }).length;
+  var freshReserve=Math.min(importedFresh>5?10:5,buckets.fresh.length,limit);
   take("due",limit-freshReserve);
   take("fresh",freshReserve);
   take("due",limit); take("weak",limit); take("soon",limit);
@@ -6610,7 +7005,7 @@ document.getElementById("histAnalysisTab").addEventListener("click",function(){
    记忆分析 needs no such treatment: its lists are already bounded
    (sessions paged 7 at a time, weakest top 10, recent 8). */
 var HIST_BATCH=30, histShown=HIST_BATCH, histFilterKey=null,
-    histCurrentWords=[];
+    histCurrentWords=[], histTagFilter="all";
 function updateHistStats(){
   document.getElementById("statTotal").textContent=state.words.length;
   document.getElementById("statDue").textContent=dueWords().length;
@@ -6627,7 +7022,9 @@ function histRowHtml(w){
   return '<div class="word-row" data-id="'+w.id+'">'+
     '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
       '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
-      '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
+      '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+
+      (w.source==="gre-photo"?'<i class="kind-tag">GRE</i> ':"")+
+      tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
       tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
     '</button>'+
     '<button class="del-btn" data-del="'+w.id+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
@@ -6727,10 +7124,35 @@ function renderHistory(){
   /* A new search text or sort order starts again from the first
      batch; anything else (delete, sync merge, language switch,
      coming back to the tab) keeps however many are already loaded. */
-  var key=q+"\u0000"+sort;
+  var key=q+"\u0000"+sort+"\u0000"+histTagFilter;
   if(key!==histFilterKey){ histFilterKey=key; histShown=HIST_BATCH; }
+  /* GRE 拍照导入 filter chips: 全部 / 今日导入 / GRE — today's
+     imported page as its own list. Only shown once something has
+     been imported, so the records page stays as before otherwise. */
+  var tagRow=document.getElementById("histTagRow");
+  var hasImported=state.words.some(function(w){ return w.source==="gre-photo"; });
+  tagRow.hidden=!hasImported;
+  if(hasImported){
+    var todayStr=importDateStr(Date.now());
+    tagRow.innerHTML=[["all",tr("全部")],["today",tr("今日导入")],["gre","GRE"]]
+      .map(function(t){
+        return '<button data-hist-tag="'+t[0]+'" class="'+
+          (histTagFilter===t[0]?"on":"")+'">'+t[1]+'</button>';
+      }).join("");
+    tagRow.querySelectorAll("[data-hist-tag]").forEach(function(b){
+      b.addEventListener("click",function(){
+        histTagFilter=b.dataset.histTag; renderHistory();
+      });
+    });
+  }else histTagFilter="all";
   var words=state.words.filter(function(w){
-    return !q || w.en.toLowerCase().indexOf(q)>=0 || w.zh.indexOf(q)>=0;
+    if(histTagFilter==="gre" && w.source!=="gre-photo") return false;
+    if(histTagFilter==="today" &&
+       !(w.source==="gre-photo" && w.importDate===importDateStr(Date.now())))
+      return false;
+    return !q || w.en.toLowerCase().indexOf(q)>=0 || w.zh.indexOf(q)>=0 ||
+      (w.importDate||"").indexOf(q)>=0 ||
+      (w.tags||[]).join(" ").toLowerCase().indexOf(q)>=0;
   });
   words.sort(function(a,b){
     if(sort==="due") return a.due-b.due;
@@ -9917,6 +10339,101 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(!normalPicked.items.some(function(it){
       return it.w.id==="yesterdayeasy"; }),
       "昨天刚答对的简单词没降权，又被重复测了");
+  }],
+  ["拍照导入单词表：GRE样本页解析22条、续行合并、页眉页码过滤",function(){
+    var sample=[
+      "GRE 考试核心词汇","A",
+      "*armada [ɑ:'mɑ:də] n. 舰队",
+      "*agenda [ə'dʒendə] n. 议程",
+      "*coda ['kəʊdə] n. 乐曲的尾声",
+      "panacea [,pænə'siə] n. 万灵药",
+      "nausea ['nɔ:sjə] n. 作呕,恶心",
+      "*apocrypha [ə'pɒkrifə] n. 伪经,伪书",
+      "acrophobia [,ækrəʊ'fəʊbjə] n. 恐高症",
+      "*encyclopedia [en,saikləʊ'pi:diə] n. 百科全书",
+      "*nostalgia [nɒs'tældʒiə] n. 怀旧之情;思乡病",
+      "*hemophilia [,hi:mə'filiə] n. 血友病,出血不止",
+      "*anemia [ə'ni:miə] n. 贫血,贫血症",
+      "*mania ['meiniə] n. 癫狂;狂热",
+      "monomania [,mɒnəʊ'meinjə] n. 偏狂症,狂热病",
+      "gardenia [gɑ:'di:ni] n. 栀子花",
+      "*insignia [in'signiə] n. 徽章,袖章",
+      "insomnia [in'sɒmniə] n.失眠症",
+      "*paranoia [,pærə'nɔiə] n. 偏执狂;多疑症",
+      "*cornucopia [,kɔ:nju'kəʊpjə] n. 象征丰收的羊角(羊",
+      "角装od饰物内装满花、果、谷物等以示富饶)",
+      "*utopia [ju:'təʊpjə] n. 理想国,理想的完美境界",
+      "*myopia [mai'əʊpjə] n. 近视;缺乏远见",
+      "*aria ['ɑ:riə] n. 独唱曲,咏叹调",
+      "criteria [krai'tiəriə] n. 评判标准","1"
+    ].join("\n");
+    var r=parseWordListText(sample);
+    eq(r.length,22,"样本页应解析22条");
+    eq(r[0].word,"armada","第一条不是armada");
+    eq(r[0].zh,"舰队","armada释义不对");
+    eq(r[3].word,"panacea","panacea不对");
+    eq(r[3].zh,"万灵药","panacea释义不对");
+    var ins=r.filter(function(e){return e.word==="insomnia";})[0];
+    eq(ins.pos,"n.","insomnia词性没抓到");
+    eq(ins.zh,"失眠症","insomnia释义不对");
+    var cor=r.filter(function(e){return e.word==="cornucopia";})[0];
+    assert(cor.zh.indexOf("象征丰收的羊角")===0 &&
+           cor.zh.indexOf("以示富饶")>0,"cornucopia续行没合并："+cor.zh);
+    eq(r[21].word,"criteria","最后一条不是criteria");
+    assert(r.every(function(e){return e.pos==="n.";}),"词性应全是n.");
+  }],
+  ["拍照导入：拼写可疑标注、重复词已导入过标注、整页已导入提示、只加新词不重置进度",function(){
+    var now=Date.now(), origSave=save; save=function(){};
+    try{
+      state.words=[mkWord("old1","panacea","万灵药",
+        {stage:3,reviews:5,correct:4,count:3,source:"gre-photo",
+         tags:["GRE","拍照导入"],importDate:"2026-12-20",
+         due:addDays(now,9),createdAt:now-2*86400000,lastAt:now-2*86400000})];
+      state.events=[]; state.deleted={};
+      var entries=parseWordListText(
+        "panacea [x] n. 万灵药\narmada [x] n. 舰队\nxqzwk [x] n. 假词");
+      return validateImportEntries(entries).then(function(es){
+        var pan=es[0], arm=es[1], fake=es[2];
+        assert(pan.existing,"已在记录的词没标注");
+        eq(pan.existingDate,"2026-12-20","已导入日期不对");
+        assert(!pan.checked,"已导入的词默认应不勾");
+        assert(fake.suspect&&!fake.checked,"无元音假词应标拼写可疑且不勾");
+        // Preview: existing row disabled + 已导入过（日期）
+        importEntries=es; photoMode="import"; renderImportPreview();
+        var panel=document.getElementById("photoPanel");
+        assert(panel.textContent.indexOf("已导入过（2026-12-20）")>=0,
+               "预览没显示已导入过日期");
+        assert(panel.querySelector('[data-import-check="0"]').disabled,
+               "已导入词的勾选框应禁用");
+        // Whole page already imported -> banner
+        importEntries=[pan]; renderImportPreview();
+        assert(panel.textContent.indexOf("这一页已经导入过了")>=0,
+               "整页已导入没提示");
+        // Import adds only new words; existing progress untouched
+        var before=JSON.stringify(state.words[0]);
+        var r=importWordList([pan,arm],now);
+        eq(r.added,1,"只应新增1个");
+        eq(state.words.length,2,"重复词被再次添加了");
+        eq(JSON.stringify(state.words[0]),before,
+           "已有词的SRS进度/释义被重置了");
+        var added=state.words[1];
+        eq(added.source,"gre-photo","新词没标来源");
+        eq(added.importDate,importDateStr(now),"新词导入日期不对");
+        eq(added.zh,"舰队","新词释义应是书上的");
+        // Today's imports enter flash pool first (weak bucket)
+        var pool=[added].concat([0,1,2,3,4,5,6,7,8,9].map(function(i){
+          return mkWord("n"+i,"normal"+i,"义"+i,
+            {stage:2,correct:3,reviews:3,createdAt:now-30*86400000,
+             lastAt:now-30*86400000,due:addDays(now,5),
+             lastTestAt:now-10*86400000,lastReviewAt:now-10*86400000});
+        }));
+        var picked=pickReviewSet(pool,now,10,{events:[]});
+        assert(picked.items.some(function(it){
+          return it.w.id===added.id&&it.cat==="weak"; }),
+          "今日导入词没优先进闪卡弱项桶");
+        importEntries=[]; hidePhotoPanel(true);
+      });
+    }finally{ save=origSave; }
   }],
   ];
 
