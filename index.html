@@ -264,7 +264,11 @@
   .photo-summary .picked b{color:var(--accent)}
   .photo-modes{display:flex;gap:8px;margin-top:10px}
   .photo-modes button{flex:1;min-height:54px;border-radius:14px;border:2px solid var(--line);
-    background:var(--card);color:var(--muted);font-weight:800;font-size:16.5px;padding:6px 8px}
+    background:var(--card);color:var(--muted);font-weight:800;font-size:15.5px;padding:6px 4px}
+  .paste-import{width:100%;box-sizing:border-box;margin-top:10px;min-height:168px;resize:vertical;
+    border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);
+    padding:11px 12px;font-size:16px;line-height:1.55;font-family:inherit}
+  .paste-import:focus{outline:2px solid var(--accent);outline-offset:1px}
   .photo-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);
     box-shadow:0 2px 10px rgba(0,0,0,.18)}
   .import-row{display:flex;gap:8px;align-items:flex-start;background:var(--card);
@@ -1288,6 +1292,16 @@ var I18N_EN={
   "拍照查词":"Look up from a photo",
   "查一个词":"One word",
   "导入单词表":"Import word list",
+  "拍照导入":"Photo import",
+  "粘贴导入":"Paste import",
+  "把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。":"Paste the word-list text, one word per line; preview and confirm before adding them to your records. ",
+  "每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。":"Any line format works: word | n. | meaning, word n. meaning, or word - meaning.",
+  "粘贴单词表，每行一个词…":"Paste the word list, one word per line…",
+  "解析并预览":"Parse and preview",
+  "清空":"Clear",
+  "没解析出词条。每行一个词，例如：armada | n. | 舰队":"No entries parsed. One word per line, e.g. armada | n. | 舰队",
+  "返回粘贴":"Back to paste",
+  "已导入":"Imported",
   "拍单词表整页会自动识别并进入导入预览，不用先切换。":"A whole word-list page is detected automatically and goes to the import preview — no need to switch first.",
   "请靠近拍满整页，字越大识别越准。":"Move closer and fill the frame with the page — bigger text reads much better.",
   "字太小或太远，没识别出足够的词条。":"The text looks too small or too far away — not enough entries were recognized.",
@@ -2532,7 +2546,7 @@ var photoBusy=false, photoGen=0, photoPreviewUrl="", photoRetryPass=false,
    original one-word lookup; "import" OCRs a whole word-list page
    (English + Chinese) into preview entries the user confirms before
    they join the records / SRS pool. */
-var photoMode="word", importEntries=[];
+var photoMode="word", importEntries=[], pasteImportText="";
 var ocrZhWorker=null, ocrZhWorkerPromise=null;
 var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
     ocrProgressHandler=null;
@@ -2943,14 +2957,26 @@ function attachPhotoClose(){
   });
 }
 function renderPhotoChooser(){
-  var isImport=photoMode==="import";
+  var isImport=photoMode==="import", isPaste=photoMode==="paste";
   showPhotoPanel(
     photoHead(tr("拍照查词"))+
     '<div class="photo-modes">'+
-      '<button id="photoModeWord" class="'+(isImport?"":"on")+'">'+tr("查一个词")+'</button>'+
-      '<button id="photoModeImport" class="'+(isImport?"on":"")+'">'+tr("导入单词表")+'</button>'+
+      '<button id="photoModeWord" class="'+((isImport||isPaste)?"":"on")+'">'+tr("查一个词")+'</button>'+
+      '<button id="photoModeImport" class="'+(isImport?"on":"")+'">'+tr("拍照导入")+'</button>'+
+      '<button id="photoModePaste" class="'+(isPaste?"on":"")+'">'+tr("粘贴导入")+'</button>'+
     '</div>'+
-    (isImport
+    (isPaste
+      ? '<div class="photo-hint">'+tr("把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。")+
+        tr("每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。")+'</div>'+
+        '<textarea class="paste-import" id="pasteImportText" rows="8" '+
+          'placeholder="'+esc(tr("粘贴单词表，每行一个词…"))+'\narmada | n. | 舰队\npanacea | n. | 万灵药" '+
+          'autocomplete="off" autocapitalize="off" spellcheck="false">'+esc(pasteImportText)+'</textarea>'+
+        '<div class="photo-status" id="pasteImportError" hidden></div>'+
+        '<div class="photo-actions">'+
+          '<button id="pasteImportClear">'+tr("清空")+'</button>'+
+          '<button class="photo-primary" id="pasteImportGo">'+tr("解析并预览")+'</button>'+
+        '</div>'
+      : isImport
       ? '<div class="photo-hint">'+tr("拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。")+
         tr("请靠近拍满整页，字越大识别越准。")+
         tr('照片只在这台设备上识别，不会上传。</div>')
@@ -2958,10 +2984,11 @@ function renderPhotoChooser(){
         tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
         tr("拍单词表整页会自动识别并进入导入预览，不用先切换。")+
         tr('照片只在这台设备上识别，不会上传。</div>'))+
+    (isPaste ? '' :
     '<div class="photo-choices">'+
       '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
       '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
-    '</div>');
+    '</div>'));
   attachPhotoClose();
   document.getElementById("photoModeWord").addEventListener("click",function(){
     photoMode="word"; renderPhotoChooser();
@@ -2969,12 +2996,38 @@ function renderPhotoChooser(){
   document.getElementById("photoModeImport").addEventListener("click",function(){
     photoMode="import"; renderPhotoChooser();
   });
-  document.getElementById("photoCamera").addEventListener("click",function(){
-    cameraInput.click();
+  document.getElementById("photoModePaste").addEventListener("click",function(){
+    photoMode="paste"; renderPhotoChooser();
   });
-  document.getElementById("photoAlbum").addEventListener("click",function(){
-    albumInput.click();
-  });
+  if(isPaste){
+    var ta=document.getElementById("pasteImportText");
+    ta.addEventListener("input",function(){ pasteImportText=ta.value; });
+    document.getElementById("pasteImportClear").addEventListener("click",function(){
+      pasteImportText=""; ta.value="";
+      var err=document.getElementById("pasteImportError");
+      if(err) err.hidden=true;
+    });
+    document.getElementById("pasteImportGo").addEventListener("click",function(){
+      pasteImportText=ta.value;
+      var entries=parsePastedWordList(pasteImportText);
+      if(!entries.length){
+        var err=document.getElementById("pasteImportError");
+        err.textContent=tr("没解析出词条。每行一个词，例如：armada | n. | 舰队");
+        err.hidden=false;
+        return;
+      }
+      validateImportEntries(entries).then(function(es){
+        importEntries=es; renderImportPreview();
+      });
+    });
+  }else{
+    document.getElementById("photoCamera").addEventListener("click",function(){
+      cameraInput.click();
+    });
+    document.getElementById("photoAlbum").addEventListener("click",function(){
+      albumInput.click();
+    });
+  }
   photoPanel.scrollIntoView({block:"nearest"});
 }
 function renderPhotoProgress(statusText){
@@ -3216,6 +3269,76 @@ function parseWordListText(text){
   });
   return entries;
 }
+
+/* Paste import (2026-12-22): photo OCR of the GRE book page was not
+   reliable on his phone, so the page photo goes to Muse in chat and
+   the extracted list comes back as text he pastes here. Tolerant
+   per-line formats: "word | n. | 中文", "word | 中文", tab-separated,
+   "word n. 中文", "word - 中文", "word: 中文", book lines with [IPA],
+   markdown bullets/numbering. POS optional. Pure function. */
+function parsePastedWordList(text){
+  var POS="(?:n|v|vt|vi|adj|adv|a|ad|prep|conj|pron|interj|num|art|aux|pl|abbr|phr)";
+  var entries=[], seen={};
+  function cleanZh(zh){
+    return String(zh||"").replace(new RegExp("^"+POS+"\\.?\\s+"),"")
+      .replace(/^[,;:、\s]+/,"").replace(/\s+$/,"").trim();
+  }
+  function push(word,pos,zh){
+    word=String(word||"").trim().toLowerCase().replace(/\s+/g," ");
+    zh=cleanZh(zh);
+    if(!/^[a-z][a-z\-' ]{0,40}$/.test(word) || !zh) return false;
+    if(seen[word]) return true;
+    seen[word]=1;
+    entries.push({ word:word, pos:pos?pos.replace(/\.$/,"")+".":"",
+                   zh:zh, checked:true, suspect:false, existing:false });
+    return true;
+  }
+  String(text||"").replace(/```[a-z]*/gi,"").split(/\r?\n/).forEach(function(raw){
+    var line=String(raw||"").trim()
+      .replace(/^[>*·•\-–—]\s+/,"")
+      .replace(/^\d{1,3}[.)、]\s*/,"")
+      .replace(/^\*+\s*/,"").trim();
+    if(!line) return;
+    if(/GRE|核心词汇|考试核心/.test(line) && !/[|:\t]/.test(line)) return;
+    if(/^[A-Z]$/.test(line) || /^\d{1,4}$/.test(line)) return;
+    var m, parts;
+    // Separator formats: | or tab (word [| pos] | meaning)
+    if(/[|\t]/.test(line)){
+      parts=line.split(/\s*[|\t]\s*/).filter(function(x){return x!=="";});
+      if(parts.length>=2){
+        var wm=parts[0].match(/^([A-Za-z][A-Za-z\-' ]*?)(?:\s*[\[【(][^\]】)]*[\]】)])?$/);
+        if(wm){
+          var pos="", zhParts=parts.slice(1);
+          var pm=zhParts[0].match(new RegExp("^("+POS+")\\.?$"));
+          if(pm && zhParts.length>1){ pos=pm[1]; zhParts=zhParts.slice(1); }
+          if(push(wm[1],pos,zhParts.join(" "))) return;
+        }
+      }
+    }
+    // word - meaning / word — meaning / word: meaning
+    m=line.match(/^([A-Za-z][A-Za-z\-' ]*?)\s*(?:[-–—:]|：)\s*(.+)$/);
+    if(m && /[一-鿿]/.test(m[2])){
+      var rest=m[2].trim(), pos2="";
+      var pm2=rest.match(new RegExp("^("+POS+")\\.\\s*(.*)$"));
+      if(pm2){ pos2=pm2[1]; rest=pm2[2]; }
+      if(push(m[1],pos2,rest)) return;
+    }
+    // Book / space format: word [IPA] [pos.] 中文 (reuse photo parser)
+    var book=parseWordListText(line);
+    if(book.length){
+      book.forEach(function(e){ push(e.word,e.pos,e.zh); });
+      return;
+    }
+    // word 中文 (no POS)
+    m=line.match(/^([A-Za-z][A-Za-z\-']{1,30})\s+(.*[一-鿿].*)$/);
+    if(m) push(m[1],"",m[2]);
+  });
+  return entries;
+}
+function isGreImport(w){
+  return !!w && (w.source==="gre-photo" || w.source==="gre-paste" ||
+    (w.tags||[]).indexOf("GRE")>=0);
+}
 /* Spelling guard for imported words, same Datamuse check the photo
    word list uses: a word no dictionary knows is likely an OCR
    misread (rn/m, l/I, 0/o), so it is flagged 拼写可疑 and starts
@@ -3267,8 +3390,8 @@ function importDateStr(now){
    updates its meaning to the book's (his choice in the preview)
    without resetting its review progress or logging a forgetting
    event — importing is not re-looking-up. */
-function importWordList(entries,now){
-  now=now||Date.now();
+function importWordList(entries,now,opts){
+  now=now||Date.now(); opts=opts||{};
   var added=0, updated=0, dateStr=importDateStr(now);
   entries.forEach(function(e){
     var word=String(e.word||"").trim().toLowerCase();
@@ -3290,7 +3413,7 @@ function importWordList(entries,now){
       id:"w"+now.toString(36)+Math.random().toString(36).slice(2,7),
       input:word, translation:zh, dir:"en-zh", kind:"word",
       meanings:[], en:word, zh:zh, pos:e.pos||"",
-      source:"gre-photo", tags:["GRE","拍照导入"], importDate:dateStr,
+      source:opts.source||"gre-photo", tags:["GRE",opts.tag||"拍照导入"], importDate:dateStr,
       createdAt:now, lastAt:now, updatedAt:now, count:1,
       stage:0, due:addDays(now,INTERVALS[0]),
       reviews:0, correct:0, wrong:0,
@@ -3338,7 +3461,9 @@ function renderImportPreview(){
       '<button class="photo-primary" id="importConfirm">'+tr("导入 ")+checked+tr(" 个")+'</button>'+
     '</div>'+
     '<div class="photo-actions">'+
-      tr('<button id="photoRetake">换一张照片</button>')+
+      (photoMode==="paste"
+        ? '<button id="photoRetake">'+tr("返回粘贴")+'</button>'
+        : tr('<button id="photoRetake">换一张照片</button>'))+
       tr('<button id="photoDone">关闭</button></div>'));
   attachPhotoClose();
   function syncFromDom(){
@@ -3385,8 +3510,10 @@ function renderImportPreview(){
       return e.checked && !e.existing && e.word && e.zh;
     });
     if(!chosen.length) return;
-    var r=importWordList(chosen);
+    var r=importWordList(chosen,Date.now(),
+      photoMode==="paste" ? {source:"gre-paste",tag:"粘贴导入"} : null);
     importEntries=[];
+    if(photoMode==="paste") pasteImportText="";
     refreshBadge(); renderRecent();
     hidePhotoPanel(true);
     toast(tr("已导入 ")+r.added+tr(" 个词，进记录和闪卡了"));
@@ -5397,7 +5524,7 @@ function pickReviewSet(words,now,limit,opts){
       else { it.cat="mastered"; heldMastered.push(it); }
       return;
     }
-    var importedToday=w.source==="gre-photo" &&
+    var importedToday=isGreImport(w) &&
       startOfDay(w.createdAt||0)===today && !last;
     it.importedToday=!!importedToday;
     if(failedToday || importedToday || isWeakWith(w,evs,now)) it.cat="weak";
@@ -5572,7 +5699,7 @@ function dailyPool(words,now,limit,force,events){
     return (score(b)-score(a)) || (startOfDay(a.due)-startOfDay(b.due));
   });
   buckets.fresh.sort(function(a,b){
-    var ai=a.source==="gre-photo"?1:0, bi=b.source==="gre-photo"?1:0;
+    var ai=isGreImport(a)?1:0, bi=isGreImport(b)?1:0;
     return (bi-ai) || ((b.lastAt||0)-(a.lastAt||0));
   });
   buckets.weak.sort(function(a,b){
@@ -5607,7 +5734,7 @@ function dailyPool(words,now,limit,force,events){
   // Reserve a few slots for today's new lookups even on a heavy due
   // day: encoding them today beats meeting them cold tomorrow.
   var importedFresh=buckets.fresh.filter(function(w){
-    return w.source==="gre-photo";
+    return isGreImport(w);
   }).length;
   var freshReserve=Math.min(importedFresh>5?10:5,buckets.fresh.length,limit);
   take("due",limit-freshReserve);
@@ -7246,7 +7373,7 @@ function histRowHtml(w){
     '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
       '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
       '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+
-      (w.source==="gre-photo"?'<i class="kind-tag">GRE</i> ':"")+
+      (isGreImport(w)?'<i class="kind-tag">GRE</i> ':"")+
       tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
       tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
     '</button>'+
@@ -7353,7 +7480,7 @@ function renderHistory(){
      imported page as its own list. Only shown once something has
      been imported, so the records page stays as before otherwise. */
   var tagRow=document.getElementById("histTagRow");
-  var hasImported=state.words.some(function(w){ return w.source==="gre-photo"; });
+  var hasImported=state.words.some(function(w){ return isGreImport(w); });
   tagRow.hidden=!hasImported;
   if(hasImported){
     var todayStr=importDateStr(Date.now());
@@ -7369,9 +7496,9 @@ function renderHistory(){
     });
   }else histTagFilter="all";
   var words=state.words.filter(function(w){
-    if(histTagFilter==="gre" && w.source!=="gre-photo") return false;
+    if(histTagFilter==="gre" && !isGreImport(w)) return false;
     if(histTagFilter==="today" &&
-       !(w.source==="gre-photo" && w.importDate===importDateStr(Date.now())))
+       !(isGreImport(w) && w.importDate===importDateStr(Date.now())))
       return false;
     return !q || w.en.toLowerCase().indexOf(q)>=0 || w.zh.indexOf(q)>=0 ||
       (w.importDate||"").indexOf(q)>=0 ||
@@ -10742,6 +10869,76 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       assert(r.entries.some(function(e){return e.word==="armada";}),
              "最佳一趟的词条丢了");
     },function(e){ photoMode=savedMode; photoGen=savedGen2; throw e; });
+  }],
+  ["粘贴导入单词表：多种格式解析、去重标注、进预览、标GRE粘贴导入",function(){
+    var now=Date.now(), origSave=save; save=function(){};
+    try{
+      var text=[
+        "armada | n. | 舰队",
+        "panacea | 万灵药",
+        "agenda\tn.\t议程",
+        "coda n. 乐曲的尾声",
+        "nausea - 作呕,恶心",
+        "mania: 癫狂;狂热",
+        "1. utopia | n. | 理想国",
+        "- myopia 近视;缺乏远见",
+        "*aria ['ɑ:riə] n. 独唱曲,咏叹调",
+        "armada | n. | 舰队",
+        "GRE 考试核心词汇","A","1",""
+      ].join("\n");
+      var r=parsePastedWordList(text);
+      eq(r.length,9,"粘贴应解析9条（重复armada只算一条）: "+
+         r.map(function(e){return e.word;}).join(","));
+      eq(r[0].word,"armada","第一条不是armada");
+      eq(r[0].pos,"n.","armada词性不对");
+      eq(r[0].zh,"舰队","armada释义不对");
+      eq(r[1].zh,"万灵药","无词性分隔格式释义不对");
+      eq(r[2].pos,"n.","tab格式词性不对");
+      eq(r[3].zh,"乐曲的尾声","空格格式释义不对");
+      eq(r[4].zh,"作呕,恶心","破折号格式释义不对");
+      eq(r[5].zh,"癫狂;狂热","冒号格式释义不对");
+      eq(r[8].word,"aria","书页格式没解析");
+      // Existing word: flagged, unchecked, not re-added; new paste
+      // words tagged GRE/粘贴导入 and counted as GRE imports.
+      state.words=[mkWord("old1","panacea","万灵药",
+        {stage:3,reviews:5,correct:4,count:3,source:"gre-photo",
+         tags:["GRE","拍照导入"],importDate:"2026-12-20",
+         due:addDays(now,9),createdAt:now-2*86400000,lastAt:now-2*86400000})];
+      state.events=[]; state.deleted={};
+      return validateImportEntries(r).then(function(es){
+        var pan=es.filter(function(e){return e.word==="panacea";})[0];
+        assert(pan.existing&&!pan.checked,"已导入词应标注且默认不勾");
+        eq(pan.existingDate,"2026-12-20","已导入日期不对");
+        importEntries=es; photoMode="paste"; renderImportPreview();
+        var panel=document.getElementById("photoPanel");
+        assert(panel.textContent.indexOf("已导入过（2026-12-20）")>=0,
+               "粘贴预览没显示已导入过");
+        assert(document.getElementById("photoRetake").textContent
+               .indexOf("返回粘贴")>=0,"粘贴预览应能返回粘贴");
+        var before=JSON.stringify(state.words[0]);
+        var chosen=es.filter(function(e){return e.checked&&!e.existing;});
+        var res=importWordList(chosen,now,{source:"gre-paste",tag:"粘贴导入"});
+        assert(res.added>=7,"粘贴新词应批量导入，实际"+res.added);
+        eq(JSON.stringify(state.words[0]),before,"已有词进度被重置了");
+        var arm=state.words.filter(function(w){return w.input==="armada";})[0];
+        assert(arm,"armada没进记录");
+        eq(arm.source,"gre-paste","粘贴导入来源不对");
+        assert(arm.tags.indexOf("GRE")>=0&&arm.tags.indexOf("粘贴导入")>=0,
+               "粘贴导入标签不对");
+        eq(arm.importDate,importDateStr(now),"粘贴导入日期不对");
+        assert(isGreImport(arm),"粘贴导入应算GRE导入（进闪卡/筛选）");
+        // Paste entry point renders textarea + parse button, no autofocus
+        photoMode="paste"; pasteImportText="armada | n. | 舰队";
+        renderPhotoChooser();
+        assert(document.getElementById("photoModePaste"),"没有粘贴导入入口");
+        var ta=document.getElementById("pasteImportText");
+        assert(ta,"没有粘贴文本框");
+        eq(ta.value,"armada | n. | 舰队","返回粘贴应保留文本");
+        assert(document.getElementById("pasteImportGo"),"没有解析并预览按钮");
+        pasteImportText=""; importEntries=[]; photoMode="word";
+        hidePhotoPanel(true);
+      });
+    }finally{ save=origSave; }
   }],
   ];
 
