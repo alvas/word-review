@@ -1081,7 +1081,7 @@
         <summary data-i18n>第一次用？仓库和令牌这样准备（只需一次）</summary>
         <ol>
           <li data-i18n>仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。</li>
-          <li data-i18n>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。</li>
+          <li data-i18n>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。这样令牌即使泄露，也只能动这一个私有仓库，影响最小。</li>
           <li data-i18n>回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。</li>
           <li data-i18n>令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。</li>
         </ol>
@@ -1875,7 +1875,7 @@ var I18N_EN={
   "立即同步":"Sync now",
   "第一次用？仓库和令牌这样准备（只需一次）":"First time? Set up the repo and token (once)",
   "仓库 <code>alvas/word-review-data</code> 已经建好并默认填在上面，不用新建，也不用重填。":"The repository <code>alvas/word-review-data</code> already exists and is filled in above; no need to create or retype it.",
-  "打开 <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。":"Open <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">Generate a token</a> (fine-grained token): under Repository access choose <strong>Only select repositories</strong> and tick only <code>alvas/word-review-data</code>; under Permissions set <strong>Contents</strong> to <strong>Read and write</strong>; pick a long expiry (e.g. 1 year), click Generate token and copy it.",
+  "打开 <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">生成访问令牌</a>（Fine-grained token）：Repository access 选 <strong>Only select repositories</strong>，只勾 <code>alvas/word-review-data</code>；Permissions 里把 <strong>Contents</strong> 设为 <strong>Read and write</strong>；过期时间选长一点（比如 1 年），点 Generate token 并复制。这样令牌即使泄露，也只能动这一个私有仓库，影响最小。":"Open <a href=\"https://github.com/settings/personal-access-tokens/new\" target=\"_blank\" rel=\"noopener\">Generate a token</a> (fine-grained token): under Repository access choose <strong>Only select repositories</strong> and tick only <code>alvas/word-review-data</code>; under Permissions set <strong>Contents</strong> to <strong>Read and write</strong>; pick a long expiry (e.g. 1 year), click Generate token and copy it. That way, even if the token leaks, it can only touch this one private repository — minimal impact.",
   "回到这里，粘贴令牌，点「保存并同步」。看到「已同步」就好了，之后查词和复习都会自动同步，不用再管。":"Come back here, paste the token, and tap \"Save & sync\". Once you see \"Synced\", lookups and review sync automatically from then on.",
   "令牌到期后同步会报错，到 GitHub 重新生成一个，点令牌旁的「编辑」粘贴新令牌，再点「保存并同步」即可，记录不会丢。":"When the token expires, sync will report an error. Generate a new one on GitHub, tap \"Edit\" next to the token, paste the new token, then tap \"Save & sync\" — your records won't be lost.",
   "一键设置链接（换浏览器不用再粘贴）":"One-click setup link (no re-pasting in a new browser)",
@@ -1883,6 +1883,7 @@ var I18N_EN={
   "生成一键设置链接":"Generate setup link",
   "一键设置链接":"One-click setup link",
   "复制链接":"Copy link",
+  "令牌无效或已过期，设置同步已停止。去 GitHub 重新生成 fine-grained token（只授权这个仓库、Contents 读写），点令牌旁「编辑」粘贴新令牌。":"Token invalid or expired — settings sync stopped. Generate a new fine-grained token on GitHub (only this repository, Contents read/write) and paste it via Edit next to the token.",
   "MW key 已从私有仓库恢复":"MW keys restored from your private repository",
   "已隐藏，链接已从界面清除。需要时重新生成。":"Hidden — the link was cleared from the screen. Regenerate it when needed.",
   "二维码":"QR code",
@@ -7697,7 +7698,7 @@ function histRowHtml(w){
   }).join("");
   var isDue=w.due<todayEnd;
   var isSentence=recordKind(w)==="sentence";
-  return '<div class="word-row" data-id="'+w.id+'">'+
+  return '<div class="word-row" data-id="'+esc(w.id)+'">'+
     '<button class="word-main'+(isSentence?" sentence":"")+'" data-relookup="'+esc(w.input)+'">'+
       '<div class="pair">'+esc(w.en)+' <span class="zh">'+(isSentence?"":"· ")+esc(w.zh)+'</span></div>'+
       '<div class="sub">'+(isSentence?tr('<i class="kind-tag">句</i>'):'')+
@@ -7705,8 +7706,8 @@ function histRowHtml(w){
       tr('查过 ')+w.count+tr(' 次 · <span class="due-tag')+(isDue?" today":"")+'">'+esc(dueLabel(w))+'</span>'+
       tr('<span class="dots" title="记忆阶段">')+dots+'</span></div>'+
     '</button>'+
-    '<button class="del-btn" data-del="'+w.id+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
-    '<div class="del-confirm"><button data-del-yes="'+w.id+tr('" class="yes-del">确认删除</button>')+
+    '<button class="del-btn" data-del="'+esc(w.id)+tr('" aria-label="删除这条">')+ICONS.trash+'</button>'+
+    '<div class="del-confirm"><button data-del-yes="'+esc(w.id)+tr('" class="yes-del">确认删除</button>')+
     tr('<button data-del-no>取消</button></div>')+
   '</div>';
 }
@@ -8615,6 +8616,7 @@ function settingsSync(attempt){
   return fetch(api,{ headers:headers, cache:"no-store" })
     .then(function(r){
       if(r.status===404) return null;
+      if(r.status===401||r.status===403) throw new Error("settings-auth");
       if(!r.ok) throw new Error("settings-http-"+r.status);
       return r.json();
     })
@@ -8650,6 +8652,7 @@ function settingsSync(attempt){
                          body:JSON.stringify(body) })
         .then(function(r){
           if(r.status===409||r.status===422) throw new Error("conflict");
+          if(r.status===401||r.status===403) throw new Error("settings-auth");
           if(!r.ok) throw new Error("settings-http-"+r.status);
           if(restored) toast(tr("MW key 已从私有仓库恢复"));
         });
@@ -8659,8 +8662,10 @@ function settingsSync(attempt){
         settingsSyncing=false;
         return settingsSync(attempt+1);
       }
-      /* Settings sync failure never blocks records sync; it retries
-         on next open / next key change. Local keys stay intact. */
+      if(err && err.message==="settings-auth")
+        renderGhState(tr("令牌无效或已过期，设置同步已停止。去 GitHub 重新生成 fine-grained token（只授权这个仓库、Contents 读写），点令牌旁「编辑」粘贴新令牌。"),true);
+      /* Other settings sync failures never block records sync; they
+         retry on next open / next key change. Local keys stay intact. */
     })
     .then(function(){
       settingsSyncing=false;
@@ -13289,6 +13294,39 @@ settingsSync(0); // MW keys restore from settings.json once token is in
                "GitHub令牌进了仓库文件！");
         var parsed=JSON.parse(body);
         eq(parsed.shorthand.langUpdatedAt,7,"速记section被覆盖了");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["安全护栏：导出无secret、远端内容转义防XSS、setup fragment清除",function(){
+    var savedMw=state.settings.mwKey, savedGh=state.settings.github;
+    var origCreate=URL.createObjectURL, origRevoke=URL.revokeObjectURL;
+    var captured=null;
+    URL.createObjectURL=function(blob){ captured=blob; return "blob:test"; };
+    URL.revokeObjectURL=function(){};
+    function cleanup(){
+      URL.createObjectURL=origCreate; URL.revokeObjectURL=origRevoke;
+      state.settings.mwKey=savedMw; state.settings.github=savedGh;
+      renderKeyState(); renderGhForm();
+    }
+    try{
+      state.settings.mwKey="mw-top-secret-xyz";
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"ghp-top-secret-xyz"};
+      document.getElementById("exportBtn").click();
+      assert(captured,"导出没生成文件");
+      return captured.text().then(function(text){
+        assert(text.indexOf("mw-top-secret-xyz")<0,"导出备份含MW key！");
+        assert(text.indexOf("ghp-top-secret-xyz")<0,"导出备份含GitHub令牌！");
+        var payload='"><img src=x onerror=alert(1)>';
+        var html=histRowHtml({id:payload,input:payload,en:payload,zh:payload,
+                              count:1,stage:0,due:0});
+        assert(html.indexOf("<img")<0,"记录id/词条未转义，可注入HTML");
+        assert(html.indexOf("&lt;img")>=0,"XSS样本没被转义");
+        location.hash="#setup=not-valid-base64!!!";
+        eq(applySetupLink(),null,"无效setup链接应被拒绝");
+        assert(location.hash.indexOf("setup=")<0,
+               "无效setup链接的fragment没清除");
         cleanup();
       },function(e){ cleanup(); throw e; });
     }catch(e){ cleanup(); throw e; }
