@@ -262,15 +262,17 @@
   .photo-summary{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
   .photo-summary .picked{font-size:15px;line-height:1.5;flex:1;min-width:150px}
   .photo-summary .picked b{color:var(--accent)}
-  .photo-modes{display:flex;gap:8px;margin-top:10px}
-  .photo-modes button{flex:1;min-height:54px;border-radius:14px;border:2px solid var(--line);
-    background:var(--card);color:var(--muted);font-weight:800;font-size:15.5px;padding:6px 4px}
+  .hist-import-row{display:flex;justify-content:flex-end;margin:0 0 10px}
+  .hist-import-row button{border:1px solid var(--line);background:var(--card);color:var(--accent);
+    border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
+  .import-modes{display:flex;gap:8px;margin-top:10px}
+  .import-modes button{border:1px solid var(--line);background:var(--card);color:var(--muted);
+    border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
+  .import-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .paste-import{width:100%;box-sizing:border-box;margin-top:10px;min-height:168px;resize:vertical;
     border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);
     padding:11px 12px;font-size:16px;line-height:1.55;font-family:inherit}
   .paste-import:focus{outline:2px solid var(--accent);outline-offset:1px}
-  .photo-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);
-    box-shadow:0 2px 10px rgba(0,0,0,.18)}
   .import-row{display:flex;gap:8px;align-items:flex-start;background:var(--card);
     border:1px solid var(--line);border-radius:12px;padding:9px 10px;margin-top:8px}
   .import-row.suspect{border-color:var(--bad)}
@@ -964,6 +966,10 @@
     </div>
     <div id="histAnalysis" hidden></div>
     <div id="histWordsBox">
+      <div class="hist-import-row">
+        <button id="histImportBtn" data-i18n>导入单词表</button>
+      </div>
+      <div class="photo-panel" id="histImportPanel" aria-live="polite"></div>
       <div class="search-row">
         <div class="search-zone">
           <input id="histSearch" type="search" placeholder="搜索英文或中文…" data-i18n-attr="placeholder" autocomplete="off" enterkeyhint="search" />
@@ -2560,6 +2566,11 @@ var photoBusy=false, photoGen=0, photoPreviewUrl="", photoRetryPass=false,
    (English + Chinese) into preview entries the user confirms before
    they join the records / SRS pool. */
 var photoMode="word", importEntries=[], pasteImportText="";
+/* Paste/page import lives on the records page since 2026-12-22
+   (he asked for the photo panel to stay simple: just take a photo
+   and recognize the words in it, no mode buttons). importPanelHost
+   says which panel the import form/preview renders into. */
+var importPanelHost="photo";
 var grePagesCache=null, grePageInput="", importPageNo="";
 var ocrZhWorker=null, ocrZhWorkerPromise=null;
 var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
@@ -2947,12 +2958,21 @@ function validateOcrWords(result){
   });
 }
 
-function showPhotoPanel(html,isError){
-  photoPanel.className="photo-panel show"+(isError?" error":"");
-  photoPanel.innerHTML=html;
+function importPanelEl(){
+  return importPanelHost==="records"
+    ? document.getElementById("histImportPanel") : photoPanel;
+}
+function showPhotoPanel(html,isError,target){
+  var panel=target==="records"
+    ? document.getElementById("histImportPanel") : photoPanel;
+  panel.className="photo-panel show"+(isError?" error":"");
+  panel.innerHTML=html;
+  return panel;
 }
 function hidePhotoPanel(clearResults){
   photoPanel.classList.remove("show");
+  var hp=document.getElementById("histImportPanel");
+  if(hp) hp.classList.remove("show");
   if(clearResults){
     photoPrimary=[]; photoSecondary=[]; photoSelected="";
     photoShowSecondary=false; importEntries=[];
@@ -2963,23 +2983,51 @@ function photoHead(title){
   return '<div class="photo-head"><span>'+esc(title)+'</span>'+
     tr('<button class="photo-close" id="photoClose" aria-label="关闭">✕</button></div>');
 }
-function attachPhotoClose(){
-  var b=document.getElementById("photoClose");
+function attachPhotoClose(panel){
+  var b=(panel||photoPanel).querySelector("#photoClose");
   if(b) b.addEventListener("click",function(){
     if(photoBusy) cancelPhotoOcr();
     hidePhotoPanel(true);
   });
 }
-function renderPhotoChooser(){
-  var isImport=photoMode==="import", isPaste=photoMode==="paste",
-      isPage=photoMode==="page";
+function renderPhotoChooser(keepImport){
+  /* Simple by his 2026-12-22 ask: title, one short line, 拍照 /
+     从相册选. No mode buttons — a word-list page is auto-detected
+     after the photo and goes to the import preview; anything else
+     lists the words to tap. Paste/page import moved to 记录. */
+  importPanelHost="photo";
+  if(!keepImport) photoMode="word";
   showPhotoPanel(
     photoHead(tr("拍照查词"))+
-    '<div class="photo-modes">'+
-      '<button id="photoModeWord" class="'+((isImport||isPaste||isPage)?"":"on")+'">'+tr("查一个词")+'</button>'+
-      '<button id="photoModeImport" class="'+(isImport?"on":"")+'">'+tr("拍照导入")+'</button>'+
-      '<button id="photoModePaste" class="'+(isPaste?"on":"")+'">'+tr("粘贴导入")+'</button>'+
-      '<button id="photoModePage" class="'+(isPage?"on":"")+'">'+tr("按页导入")+'</button>'+
+    '<div class="photo-hint">'+
+      tr("拍下或选一张有英文的照片，识别出的单词会列出来，")+
+      tr("点你要查的那个就行。简单词会自动过滤，列表不会很长。")+
+    '</div>'+
+    '<div class="photo-choices">'+
+      '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
+      '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
+    '</div>');
+  attachPhotoClose();
+  document.getElementById("photoCamera").addEventListener("click",function(){
+    cameraInput.click();
+  });
+  document.getElementById("photoAlbum").addEventListener("click",function(){
+    albumInput.click();
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
+/* Records-page import entry: paste a list Muse extracted from a
+   page photo, or fetch an accumulated page by number from the
+   private repo. Small entry, two small options, same preview. */
+function renderRecordsImport(mode){
+  importPanelHost="records";
+  photoMode=(mode==="page")?"page":"paste";
+  var isPage=photoMode==="page";
+  var panel=showPhotoPanel(
+    photoHead(tr("导入单词表"))+
+    '<div class="import-modes">'+
+      '<button id="importModePaste" class="'+(isPage?"":"on")+'">'+tr("粘贴导入")+'</button>'+
+      '<button id="importModePage" class="'+(isPage?"on":"")+'">'+tr("按页导入")+'</button>'+
     '</div>'+
     (isPage
       ? '<div class="photo-hint">'+tr("书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。")+'</div>'+
@@ -2992,8 +3040,7 @@ function renderPhotoChooser(){
         '</div>'+
         '<div class="photo-status" id="grePageError" hidden></div>'+
         '<div id="grePageChips"></div>'
-      : isPaste
-      ? '<div class="photo-hint">'+tr("把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。")+
+      : '<div class="photo-hint">'+tr("把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。")+
         tr("每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。")+'</div>'+
         '<textarea class="paste-import" id="pasteImportText" rows="8" '+
           'placeholder="'+esc(tr("粘贴单词表，每行一个词…"))+'\narmada | n. | 舰队\npanacea | n. | 万灵药" '+
@@ -3002,35 +3049,17 @@ function renderPhotoChooser(){
         '<div class="photo-actions">'+
           '<button id="pasteImportClear">'+tr("清空")+'</button>'+
           '<button class="photo-primary" id="pasteImportGo">'+tr("解析并预览")+'</button>'+
-        '</div>'
-      : isImport
-      ? '<div class="photo-hint">'+tr("拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。")+
-        tr("请靠近拍满整页，字越大识别越准。")+
-        tr('照片只在这台设备上识别，不会上传。</div>')
-      : tr('<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，')+
-        tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
-        tr("拍单词表整页会自动识别并进入导入预览，不用先切换。")+
-        tr('照片只在这台设备上识别，不会上传。</div>'))+
-    ((isPaste||isPage) ? '' :
-    '<div class="photo-choices">'+
-      '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
-      '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
-    '</div>'));
-  attachPhotoClose();
-  document.getElementById("photoModeWord").addEventListener("click",function(){
-    photoMode="word"; renderPhotoChooser();
+        '</div>'),
+    false,"records");
+  attachPhotoClose(panel);
+  panel.querySelector("#importModePaste").addEventListener("click",function(){
+    renderRecordsImport("paste");
   });
-  document.getElementById("photoModeImport").addEventListener("click",function(){
-    photoMode="import"; renderPhotoChooser();
-  });
-  document.getElementById("photoModePaste").addEventListener("click",function(){
-    photoMode="paste"; renderPhotoChooser();
-  });
-  document.getElementById("photoModePage").addEventListener("click",function(){
-    photoMode="page"; renderPhotoChooser();
+  panel.querySelector("#importModePage").addEventListener("click",function(){
+    renderRecordsImport("page");
   });
   if(isPage){
-    var pageInput=document.getElementById("grePageNo");
+    var pageInput=panel.querySelector("#grePageNo");
     pageInput.addEventListener("input",function(){
       grePageInput=pageInput.value;
     });
@@ -3040,24 +3069,23 @@ function renderPhotoChooser(){
         grePageInput=pageInput.value; importGrePage(grePageInput);
       }
     });
-    document.getElementById("grePageGo").addEventListener("click",function(){
+    panel.querySelector("#grePageGo").addEventListener("click",function(){
       grePageInput=pageInput.value; importGrePage(grePageInput);
     });
-    // Show which pages the list already has (progress at a glance).
     if(grePagesCache) renderGrePageChips(grePagesCache);
     else fetchGrePages(false).then(renderGrePageChips).catch(function(e){
       var err=document.getElementById("grePageError");
       if(err && e && e.message){ err.textContent=e.message; err.hidden=false; }
     });
-  }else if(isPaste){
-    var ta=document.getElementById("pasteImportText");
+  }else{
+    var ta=panel.querySelector("#pasteImportText");
     ta.addEventListener("input",function(){ pasteImportText=ta.value; });
-    document.getElementById("pasteImportClear").addEventListener("click",function(){
+    panel.querySelector("#pasteImportClear").addEventListener("click",function(){
       pasteImportText=""; ta.value="";
       var err=document.getElementById("pasteImportError");
       if(err) err.hidden=true;
     });
-    document.getElementById("pasteImportGo").addEventListener("click",function(){
+    panel.querySelector("#pasteImportGo").addEventListener("click",function(){
       pasteImportText=ta.value;
       var entries=parsePastedWordList(pasteImportText);
       if(!entries.length){
@@ -3070,16 +3098,14 @@ function renderPhotoChooser(){
         importEntries=es; renderImportPreview();
       });
     });
-  }else{
-    document.getElementById("photoCamera").addEventListener("click",function(){
-      cameraInput.click();
-    });
-    document.getElementById("photoAlbum").addEventListener("click",function(){
-      albumInput.click();
-    });
   }
-  photoPanel.scrollIntoView({block:"nearest"});
+  panel.scrollIntoView({block:"nearest"});
 }
+document.getElementById("histImportBtn").addEventListener("click",function(){
+  var panel=document.getElementById("histImportPanel");
+  if(panel.classList.contains("show")){ hidePhotoPanel(true); return; }
+  renderRecordsImport(photoMode==="page"?"page":"paste");
+});
 function renderPhotoProgress(statusText){
   showPhotoPanel(
     photoHead(tr("正在识别照片"))+
@@ -3158,7 +3184,7 @@ function renderPhotoTooSmall(entries){
       tr('<button id="photoErrorClose">关闭</button></div>'),true);
   attachPhotoClose();
   document.getElementById("photoRetakeCloser").addEventListener("click",function(){
-    photoMode="import"; renderPhotoChooser();
+    photoMode="import"; renderPhotoChooser(true);
   });
   var few=document.getElementById("photoPreviewFew");
   if(few) few.addEventListener("click",function(){
@@ -3591,6 +3617,10 @@ function importWordList(entries,now,opts){
   return { added:added, updated:updated };
 }
 function renderImportPreview(){
+  var host=(importPanelHost==="records" &&
+            (photoMode==="paste"||photoMode==="page")) ? "records" : "photo";
+  var panel=host==="records"
+    ? document.getElementById("histImportPanel") : photoPanel;
   var checked=importEntries.filter(function(e){
     return e.checked && !e.existing;
   }).length;
@@ -3631,21 +3661,21 @@ function renderImportPreview(){
         : photoMode==="page"
         ? '<button id="photoRetake">'+tr("返回选页")+'</button>'
         : tr('<button id="photoRetake">换一张照片</button>'))+
-      tr('<button id="photoDone">关闭</button></div>'));
-  attachPhotoClose();
+      tr('<button id="photoDone">关闭</button></div>'),false,host);
+  attachPhotoClose(panel);
   function syncFromDom(){
     importEntries.forEach(function(e,i){
-      var c=photoPanel.querySelector('[data-import-check="'+i+'"]'),
-          w=photoPanel.querySelector('[data-import-word="'+i+'"]'),
-          p=photoPanel.querySelector('[data-import-pos="'+i+'"]'),
-          z=photoPanel.querySelector('[data-import-zh="'+i+'"]');
+      var c=panel.querySelector('[data-import-check="'+i+'"]'),
+          w=panel.querySelector('[data-import-word="'+i+'"]'),
+          p=panel.querySelector('[data-import-pos="'+i+'"]'),
+          z=panel.querySelector('[data-import-zh="'+i+'"]');
       if(c) e.checked=c.checked;
       if(w) e.word=w.value.trim().toLowerCase();
       if(p) e.pos=p.value.trim();
       if(z) e.zh=z.value.trim();
     });
   }
-  photoPanel.querySelectorAll("[data-import-check]").forEach(function(c){
+  panel.querySelectorAll("[data-import-check]").forEach(function(c){
     c.addEventListener("change",function(){
       syncFromDom();
       var n=importEntries.filter(function(e){
@@ -3655,12 +3685,13 @@ function renderImportPreview(){
         tr("导入 ")+n+tr(" 个");
     });
   });
-  photoPanel.querySelectorAll("[data-import-del]").forEach(function(b){
+  panel.querySelectorAll("[data-import-del]").forEach(function(b){
     b.addEventListener("click",function(){
       syncFromDom();
       importEntries.splice(Number(b.dataset.importDel),1);
       if(importEntries.length) renderImportPreview();
-      else renderPhotoChooser();
+      else if(host==="records") renderRecordsImport(photoMode);
+      else renderPhotoChooser(true);
     });
   });
   document.getElementById("importSelectAll").addEventListener("click",function(){
@@ -3685,13 +3716,17 @@ function renderImportPreview(){
     if(photoMode==="paste") pasteImportText="";
     refreshBadge(); renderRecent();
     hidePhotoPanel(true);
+    if(host==="records") renderHistory();
     toast(tr("已导入 ")+r.added+tr(" 个词，进记录和闪卡了"));
   });
-  document.getElementById("photoRetake").addEventListener("click",renderPhotoChooser);
-  document.getElementById("photoDone").addEventListener("click",function(){
+  panel.querySelector("#photoRetake").addEventListener("click",function(){
+    if(host==="records") renderRecordsImport(photoMode);
+    else renderPhotoChooser(true);
+  });
+  panel.querySelector("#photoDone").addEventListener("click",function(){
     hidePhotoPanel(true);
   });
-  photoPanel.scrollIntoView({block:"nearest"});
+  panel.scrollIntoView({block:"nearest"});
 }
 function getOcrZhWorker(){
   if(ocrZhWorker) return Promise.resolve(ocrZhWorker);
@@ -3912,6 +3947,7 @@ function runOcrPasses(worker,canvas,gen){
   return step(0);
 }
 function handlePhotoFile(file){
+  importPanelHost="photo";
   if(!file) return;
   if(voiceActive) cancelVoice(false);
   else hideVoicePanel();
@@ -4027,6 +4063,7 @@ photoBtn.addEventListener("click",function(){
   if(photoBusy){ photoPanel.scrollIntoView({block:"nearest"}); return; }
   if(voiceActive) cancelVoice(false);
   else hideVoicePanel();
+  importPanelHost="photo";
   if(importEntries.length) renderImportPreview();
   else if(photoPrimary.length || photoSecondary.length) renderPhotoResults();
   else renderPhotoChooser();
@@ -11078,8 +11115,9 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         var pan=es.filter(function(e){return e.word==="panacea";})[0];
         assert(pan.existing&&!pan.checked,"已导入词应标注且默认不勾");
         eq(pan.existingDate,"2026-12-20","已导入日期不对");
-        importEntries=es; photoMode="paste"; renderImportPreview();
-        var panel=document.getElementById("photoPanel");
+        importEntries=es; photoMode="paste"; importPanelHost="records";
+        renderImportPreview();
+        var panel=document.getElementById("histImportPanel");
         assert(panel.textContent.indexOf("已导入过（2026-12-20）")>=0,
                "粘贴预览没显示已导入过");
         assert(document.getElementById("photoRetake").textContent
@@ -11097,15 +11135,15 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         eq(arm.importDate,importDateStr(now),"粘贴导入日期不对");
         assert(isGreImport(arm),"粘贴导入应算GRE导入（进闪卡/筛选）");
         // Paste entry point renders textarea + parse button, no autofocus
-        photoMode="paste"; pasteImportText="armada | n. | 舰队";
-        renderPhotoChooser();
-        assert(document.getElementById("photoModePaste"),"没有粘贴导入入口");
+        pasteImportText="armada | n. | 舰队";
+        renderRecordsImport("paste");
+        assert(document.getElementById("importModePaste"),"记录页没有粘贴导入入口");
         var ta=document.getElementById("pasteImportText");
         assert(ta,"没有粘贴文本框");
         eq(ta.value,"armada | n. | 舰队","返回粘贴应保留文本");
         assert(document.getElementById("pasteImportGo"),"没有解析并预览按钮");
         pasteImportText=""; importEntries=[]; photoMode="word";
-        hidePhotoPanel(true);
+        importPanelHost="photo"; hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
   }],
@@ -11146,7 +11184,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         var pan=es.filter(function(e){return e.word==="panacea";})[0];
         assert(pan.existing&&!pan.checked,"已导入词应标注且默认不勾");
         importEntries=es; photoMode="page"; importPageNo="1";
-        renderImportPreview();
+        importPanelHost="records"; renderImportPreview();
         assert(document.getElementById("photoRetake").textContent
                .indexOf("返回选页")>=0,"按页预览应能返回选页");
         var before=JSON.stringify(state.words[0]);
@@ -11162,9 +11200,9 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
                arm.tags.indexOf("第1页")>=0,"按页导入标签不对");
         assert(isGreImport(arm),"按页导入应算GRE导入");
         // Page entry point renders page input + fetch button + chips.
-        grePagesCache=parsed; grePageInput="1"; photoMode="page";
-        renderPhotoChooser();
-        assert(document.getElementById("photoModePage"),"没有按页导入入口");
+        grePagesCache=parsed; grePageInput="1";
+        renderRecordsImport("page");
+        assert(document.getElementById("importModePage"),"记录页没有按页导入入口");
         assert(document.getElementById("grePageNo"),"没有页号输入框");
         assert(document.getElementById("grePageGo"),"没有取这一页按钮");
         var chips=document.getElementById("grePageChips");
@@ -11172,10 +11210,51 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
                chips.textContent.indexOf("第 3 页")>=0,
                "已有页chips没显示");
         grePagesCache=null; grePageInput=""; importPageNo="";
-        importEntries=[]; photoMode="word";
+        importEntries=[]; photoMode="word"; importPanelHost="photo";
         hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
+  }],
+  ["拍照查词简化：面板无模式按钮、自动判断、导入入口在记录页",function(){
+    // Photo panel: title + one short line + 拍照/从相册选 only.
+    photoMode="paste"; renderPhotoChooser();
+    eq(photoMode,"word","拍照面板应回到简单查词模式");
+    var panel=document.getElementById("photoPanel");
+    assert(panel.textContent.indexOf("拍照查词")>=0,"拍照面板标题不对");
+    assert(document.getElementById("photoCamera"),"没有拍照按钮");
+    assert(document.getElementById("photoAlbum"),"没有从相册选按钮");
+    ["photoModeWord","photoModeImport","photoModePaste","photoModePage"]
+      .forEach(function(id){
+        assert(!document.getElementById(id),"拍照面板不该有模式按钮 "+id);
+      });
+    ["查一个词","拍照导入","粘贴导入","按页导入"].forEach(function(t){
+      assert(panel.textContent.indexOf(t)<0,"拍照面板不该出现「"+t+"」");
+    });
+    // Auto-decision unchanged: >=5 entries -> import preview,
+    // fewer -> word chips (no mode to pick first).
+    eq(photoImportDecision(5,"word"),"import","5条词条应自动进导入预览");
+    eq(photoImportDecision(22,"word"),"import","整页应自动进导入预览");
+    eq(photoImportDecision(3,"word"),"words","少词条应列单词点选");
+    // Import entry lives on the records page, small, two options.
+    assert(document.getElementById("histImportBtn"),"记录页没有导入单词表入口");
+    renderRecordsImport("paste");
+    var hp=document.getElementById("histImportPanel");
+    assert(hp.classList.contains("show"),"记录页导入面板没打开");
+    assert(document.getElementById("importModePaste"),"记录页没有粘贴选项");
+    assert(document.getElementById("importModePage"),"记录页没有按页选项");
+    assert(document.getElementById("pasteImportText"),"记录页没有粘贴文本框");
+    document.getElementById("importModePage").click();
+    eq(photoMode,"page","点按页应切到按页导入");
+    assert(document.getElementById("grePageNo"),"按页没有页号输入框");
+    document.getElementById("importModePaste").click();
+    eq(photoMode,"paste","点粘贴应切回粘贴导入");
+    // Photo panel stays simple afterwards.
+    renderPhotoChooser();
+    assert(!document.getElementById("photoPanel")
+             .querySelector("#importModePaste"),
+           "粘贴入口不该回到拍照面板");
+    importEntries=[]; photoMode="word"; importPanelHost="photo";
+    hidePhotoPanel(true);
   }],
   ];
 
