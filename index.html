@@ -341,16 +341,21 @@
   .result .phonetic:empty{display:none}
   .result .en-speak{width:34px;height:34px}
   .result .en-speak svg{width:17px;height:17px}
-  .meanings{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  .pos-label{color:var(--accent);font-weight:700;font-size:14.5px;margin:10px 0 2px}
+  .meanings{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .pos-label{color:var(--accent);font-weight:700;font-size:14.5px;margin:8px 0 6px}
+  .pos-label:first-child{margin-top:0}
   .pos-label span{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
+  /* 译法 chips 横向流式排列 (2026-12-22 dread 截图: 一行一个大字占满整屏):
+     short terms share a line, long ones take their natural width and wrap. */
+  .meaning-chips{display:flex;flex-wrap:wrap;gap:8px}
   .meaning-row{
-    display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%;text-align:left;
-    background:none;border:0;border-radius:12px;padding:8px 10px;min-height:44px;
+    display:inline-flex;align-items:center;gap:6px 10px;flex-wrap:wrap;width:auto;max-width:100%;
+    text-align:left;background:var(--card);border:1px solid var(--line);
+    border-radius:999px;padding:6px 13px;min-height:38px;color:var(--ink);
   }
   .meaning-row:active{background:var(--accent-soft)}
-  .meaning-row.selected{background:var(--accent-soft)}
-  .meaning-row .term{font-size:19px;font-weight:650;word-break:break-word}
+  .meaning-row.selected{background:var(--accent-soft);border-color:var(--accent)}
+  .meaning-row .term{font-size:17.5px;font-weight:600;word-break:break-word;line-height:1.35}
   }
   .result .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
   .chip{background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;padding:7px 13px;font-size:15px;min-height:36px}
@@ -4692,7 +4697,7 @@ function renderResult(word){
           var posZh=uiLang==="en" ? "" : (POS_ZH[g.pos.toLowerCase()]||"");
           var label=posZh ? esc(posZh)+'<span>'+esc(g.pos)+'</span>' : esc(g.pos);
           return (g.pos?'<div class="pos-label">'+label+'</div>':'')+
-            g.items.map(function(it){
+            '<div class="meaning-chips">'+g.items.map(function(it){
               var selected=it.term===r.translation;
               /* Multi-word English term: words look up individually,
                  用这个 adopts the whole term (row itself is no longer
@@ -4708,7 +4713,7 @@ function renderResult(word){
               return '<button class="meaning-row'+(selected?" selected":"")+'" data-alt="'+esc(it.term)+'">'+
                 '<span class="term">'+esc(it.term)+'</span>'+
               '</button>';
-            }).join("");
+            }).join("")+'</div>';
         }).join("")+'</div>';
     }
   }
@@ -9306,6 +9311,36 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
     eq(box.querySelector(".to-text").textContent,"欢唱","切换后大字译文没更新");
     assert(box.querySelector('.meaning-row.selected[data-alt="欢唱"]'),
            "切换后选中高亮没跟过去");
+  }],
+  ["译法列表紧凑chips：横向流式排列、点选切换、选中高亮",function(){
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"dread",translation:"恐惧",
+                mainText:"恐惧",dir:"en-zh",kind:"word",alternatives:[],
+                groups:[{pos:"verb",items:["恐惧","畏惧","怕","惧","畏葸","畏忌","恐","惶"]
+                          .map(function(t){return {term:t,reverse:[]};})},
+                        {pos:"noun",items:[{term:"a very long dread of heights and falling",reverse:[]}]}],
+                translit:"Kǒngjù"};
+    phoneticCache["dread"]="";
+    var dw=mkWord("test-result","dread","恐惧"); state.words.push(dw);
+    renderResult(dw);
+    var box=document.getElementById("result");
+    var wraps=box.querySelectorAll(".meaning-chips");
+    eq(wraps.length,2,"每个词性组应有一个 chips 容器");
+    eq(wraps[0].querySelectorAll(".meaning-row").length,8,"动词译法 chips 数量不对");
+    var cs=getComputedStyle(wraps[0]);
+    eq(cs.display,"flex","chips 容器不是 flex");
+    eq(cs.flexWrap,"wrap","chips 容器不能换行");
+    var row=box.querySelector('.meaning-row[data-alt="畏惧"]');
+    assert(row,"畏惧 chip 没了");
+    assert(getComputedStyle(row).width!=="100%" ||
+           row.offsetWidth<wraps[0].offsetWidth,"chip 仍占整行宽度");
+    assert(box.querySelector('.meaning-row.selected[data-alt="恐惧"]'),
+           "选中 chip 高亮没了");
+    row.click();
+    eq(lastResult.translation,"畏惧","点 chip 没切换复习意思");
+    assert(box.querySelector('.meaning-row.selected[data-alt="畏惧"]'),
+           "切换后选中高亮没跟过去");
+    assert(box.querySelector(".pos-label"),"词性标题行没了");
   }],
   ["多词英文结果逐词可点：大号译词/译法列表分词点查，用这个仍换译法",function(){
     showPage("lookup");
