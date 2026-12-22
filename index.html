@@ -989,7 +989,7 @@
 
     <div class="card setting-card">
       <h3 data-i18n>记忆曲线复习节奏</h3>
-      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。每日训练或闪卡时忘了卡片上的词，点卡片上的「查词」直接跳去查询，进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
+      <p data-i18n>每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；闪卡一组最多 20 张、考试 10 题，不随词库变长，按记忆数据选题：弱项约四成、到期约三成、久未测约两成、已掌握抽查至多一成（距上次测满 30 天才抽查），不拿熟词凑数，今天在任一模式测过的词今天不再重复（答错巩固除外），到期积压分轮消化；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。每日训练或闪卡时忘了卡片上的词，点卡片上的「查词」直接跳去查询，进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：</p>
       <div class="curve" id="curveBox"></div>
     </div>
 
@@ -1413,6 +1413,10 @@ var I18N_EN={
   " 条，不记得 ":", Forgot ",
   " 条。":". ",
   "不记得的明天会再出现。 ":"Forgotten ones come back tomorrow. ",
+  "还有 ":"Another ",
+  " 个到期词留到下一轮或明天。 ":" due words are left for the next round or tomorrow. ",
+  "<div class=\"card empty\"><div class=\"big\">今天这一批已经练过了</div>":"<div class=\"card empty\"><div class=\"big\">Today's batch is done</div>",
+  "<p>今天测过的词今天不再重复出现，熟词也降频抽查。查几个新词，或明天再来，都会有新的一组。</p>":"<p>Words tested today are not repeated today, and mastered words are only spot-checked now and then. Look up a few new words, or come back tomorrow for a fresh set.</p>",
   "<button class=\"primary-btn\" id=\"flashAgain\">再来一轮</button>":"<button class=\"primary-btn\" id=\"flashAgain\">Another round</button>",
   "<button class=\"ghost-btn\" id=\"flashToQuiz\">去考试</button></div></div>":"<button class=\"ghost-btn\" id=\"flashToQuiz\">Exam</button></div></div>",
   "<div class=\"card empty\"><div class=\"big\">还没有单词可以练闪卡</div>":"<div class=\"card empty\"><div class=\"big\">No words for Cards yet</div>",
@@ -1727,7 +1731,7 @@ var I18N_EN={
   "编辑":"Edit",
   "保存":"Save",
   "记忆曲线复习节奏":"Memory-curve review rhythm",
-  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。每日训练或闪卡时忘了卡片上的词，点卡片上的「查词」直接跳去查询，进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Forgot the word on a Daily or Cards card? Tap \"Look up\" on the card to jump straight to Search; progress is not reset, and tapping Review afterwards resumes the same card. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
+  "每日训练自动混排到期、今日新查和薄弱词（最多 20 条）。先想再翻卡，按<strong>忘了 / 模糊 / 记得 / 很熟</strong>评分决定下次间隔，看答案后也可以左滑（忘了/不记得）右滑（记得）；难词出现更勤，提前练不会虚涨间隔。闪卡只练单词和短语、不出句子，和考试一样随时可开，不用到期；闪卡一组最多 20 张、考试 10 题，不随词库变长，按记忆数据选题：弱项约四成、到期约三成、久未测约两成、已掌握抽查至多一成（距上次测满 30 天才抽查），不拿熟词凑数，今天在任一模式测过的词今天不再重复（答错巩固除外），到期积压分轮消化；每次的时间和结果都记入「记录 → 记忆分析」，同日重测单独标记，不虚涨记得率。训练、闪卡、考试都双向出题：英→中想意思，中→英想拼写（考试自己打字或语音输入判分，大小写、标点和符号不用管、可以省略），方向记入遗忘分析。每日训练或闪卡时忘了卡片上的词，点卡片上的「查词」直接跳去查询，进度不重置，查完点底部「复习」回来接着练同一张卡。查过的词又查一遍，说明没记住，每次手动重查都记一次遗忘（10 分钟内重复提交、点开记录查看不算）并拉回明天复习，间隔天数一起记，数据进记忆分析。基础阶梯：":"Daily mixes due items, today's new lookups and weak words automatically (up to 20). Think first, then flip the card; grading <strong>Forgot / Fuzzy / Got it / Easy</strong> sets the next interval, and after seeing the answer you can also swipe left (forgot) or right (got it). Hard words come back more often, and practicing early never inflates the interval. Cards cover words and phrases only, never sentences, and like the Exam can start anytime, without waiting for items to come due; a Cards round is at most 20 and an Exam 10 questions however large the word list grows, picked from your memory data — about 40% weak, 30% due, 20% long-untested, and at most 10% mastered spot-checks (only 30+ days after their last test), never padded with mastered words, and words tested today in any mode are not repeated today (except one consolidation after a miss), with any due backlog spread over rounds; every session's time and results go into \"Records → Memory analysis\", with same-day retests marked separately so recall isn't inflated. Daily, Cards and Exam all go both ways: EN→ZH recall the meaning, ZH→EN recall the spelling (in the exam you type it or use voice input; case, punctuation and symbols don't matter and can be omitted), and the direction is logged for forgetting analysis. Forgot the word on a Daily or Cards card? Tap \"Look up\" on the card to jump straight to Search; progress is not reset, and tapping Review afterwards resumes the same card. Looking up a word you already looked up means it wasn't remembered: every manual re-lookup logs one forgetting event (repeat submissions within 10 minutes and opening a record to view it don't count), pulls the word back to tomorrow, and records the gap in days for Memory analysis. The base ladder:",
   "GitHub 同步（换手机不丢记录）":"GitHub sync (keep records on a new phone)",
   "记录自动同步到私有仓库 <strong>alvas/word-review-data</strong>（已预填）。换手机只需粘贴令牌即可恢复；key 和令牌只存在这台设备，不会上传，保存后掩码隐藏、不可复制，点「编辑」才能更换。":"Records sync automatically to the private repository <strong>alvas/word-review-data</strong> (pre-filled). On a new phone, just paste the token to restore them. The key and token stay on this device and are never uploaded; once saved they are masked and cannot be copied — tap \"Edit\" to change them.",
   "私有仓库（用户名/仓库名）":"Private repository (owner/repo)",
@@ -4642,6 +4646,17 @@ function logMemoryEvent(w,grade,meta,before,after,now){
      }) ? "repeat" : "first");
   state.events=state.events||[];
   state.events.push(ev);
+  // Consecutive-correct streak (first attempts only; same-session
+  // retries and record views never build or break it). This is the
+  // "连续答对" half of the mastered definition in pickReviewSet:
+  // a wrong answer or a counted re-lookup (grade 0) exits mastered
+  // immediately, however high the stage was. Legacy words without
+  // a streak start from their stage/correct history.
+  if(meta.attempt!=="retry"){
+    var baseStreak=(typeof w.streak==="number") ? w.streak :
+      ((before.stage>=4&&before.correct>=3) ? 3 : 0);
+    w.streak=grade>=2 ? baseStreak+1 : 0;
+  }
   w.lastTestAt=now;
   if(meta.direction) w.lastDirection=meta.direction;
   if(meta.attempt!=="retry") w.testCount=(w.testCount||0)+1;
@@ -4677,38 +4692,272 @@ function weakness(w){
          ((w.stage||0)===0?0.5:0);
 }
 
+/* ---------- targeted set building （闪卡/考试选题， 2026-12-21) ----------
+   Qingyun's feedback: as the word list grows, flashcards grew
+   linearly with it and the same easy words came back every day,
+   while words never tested stayed invisible. Sets are now capped
+   (flash <=20, exam 10, daily <=20) however large the list gets,
+   and picked by memory/forgetting data in roughly this mix:
+     weak ~40%  (often forgotten / re-looked-up, low stage)
+     due  ~30%  (due/overdue, not already counted weak/blind)
+     blind ~20% (never tested, or not tested for >=14 days)
+     mastered spot-check <=10%, only when last tested >=30 days ago
+   A short category is topped up from the next priority
+   (weak > due > blind > ordinary not-yet-due), never by padding
+   with mastered words — a set simply comes out a few cards short.
+   The one exception is a genuinely small word list (<= the cap):
+   then everything is dealt, as before. Words tested today in ANY
+   mode are held out of today's new flash/exam rounds (answering
+   wrong/fuzzy today is the exception: one consolidation slot),
+   so 再来一轮 / 再考一次 deals a different batch; a due backlog
+   is digested over several rounds/days, most urgent first.
+   Mastered = stage >=4 (the 30-day rung) + >=3 correct + ease
+   >=2.2 + a streak of >=3 first-attempt correct + no lapse or
+   counted re-lookup in the last 30 days. Answering wrong or
+   re-looking-up resets stage/streak (gradeWord/logMemoryEvent),
+   so a mastered word that slips falls straight back to weak. */
+var FLASH_LIMIT=20, QUIZ_LIMIT=10;
+function lastTestedAt(w){
+  return Math.max(w.lastTestAt||0,w.lastReviewAt||0);
+}
+function reviewKey(w){ return String(w.input||"").trim().toLowerCase(); }
+function eventIndexByKey(events){
+  var byKey={};
+  (events||[]).forEach(function(e){
+    if(e && e.key){ (byKey[e.key]=byKey[e.key]||[]).push(e); }
+  });
+  return byKey;
+}
+function effectiveStreak(w,evs,now){
+  if(typeof w.streak==="number") return w.streak;
+  var trailing=0, i, e;
+  for(i=(evs||[]).length-1;i>=0;i--){
+    e=evs[i];
+    if(e.attempt==="retry") continue;
+    if(e.grade>=2) trailing++; else break;
+  }
+  if(trailing>=3) return trailing;
+  var recentBad=(evs||[]).some(function(x){
+    return x.attempt!=="retry" && x.grade<2 && x.ts>now-30*86400000;
+  });
+  if(recentBad) return trailing;
+  // Pre-logging history: a high stage with several correct answers
+  // and no recent failure in the log counts as a proven streak.
+  return ((w.stage||0)>=4&&(w.correct||0)>=3) ? 3 : trailing;
+}
+function isMasteredWith(w,evs,now){
+  if((w.stage||0)<4 || (w.correct||0)<3 || (w.ef||2.5)<2.2) return false;
+  if(effectiveStreak(w,evs,now)<3) return false;
+  var recentLapse=(evs||[]).some(function(e){
+    return e.attempt!=="retry" && e.grade===0 &&
+           e.ts>now-30*86400000;
+  });
+  return !recentLapse;
+}
+function isMasteredWord(w,now,events){
+  now=now||Date.now();
+  return isMasteredWith(w,eventIndexByKey(events)[reviewKey(w)]||[],now);
+}
+function isWeakWith(w,evs,now){
+  if(isMasteredWith(w,evs,now)) return false;
+  var wrong=w.wrong||0, lapses=w.lapses||0, count=w.count||1;
+  return weakness(w)>=4 || wrong+lapses>=3 ||
+         (count>=4&&(w.stage||0)<=3) ||
+         (lapses>=2&&(w.stage||0)<=2) ||
+         (wrong>=2&&(w.stage||0)<=2);
+}
+function pickReviewSet(words,now,limit,opts){
+  opts=opts||{}; now=now||Date.now(); limit=limit||FLASH_LIMIT;
+  var DAY=86400000, today=startOfDay(now), end=today+DAY;
+  var evByKey=eventIndexByKey(opts.events);
+  var buckets={weak:[],due:[],blind:[],normal:[],mastered:[]};
+  var heldToday=[], heldMastered=[], dueTotal=0;
+  words.forEach(function(w){
+    var evs=evByKey[reviewKey(w)]||[];
+    var last=lastTestedAt(w), testedToday=last>=today;
+    if(w.due<end) dueTotal++;
+    var failedToday=evs.some(function(e){
+      return e.ts>=today && e.attempt!=="retry" && e.grade<=1;
+    });
+    var mastered=isMasteredWith(w,evs,now);
+    var it={w:w,cat:"",consol:!!failedToday,mastered:mastered};
+    if(testedToday && !failedToday){ it.cat="today"; heldToday.push(it); return; }
+    if(mastered){
+      // Spot-check only after a real 30-day gap; before that a
+      // mastered word is simply not dealt (no padding with it).
+      if(!testedToday && now-last>=30*DAY){ it.cat="mastered"; buckets.mastered.push(it); }
+      else { it.cat="mastered"; heldMastered.push(it); }
+      return;
+    }
+    if(failedToday || isWeakWith(w,evs,now)) it.cat="weak";
+    else if(!last || now-last>=14*DAY) it.cat="blind";
+    else if(w.due<end) it.cat="due";
+    else it.cat="normal";
+    buckets[it.cat].push(it);
+  });
+  function overdueDays(w){ return Math.max(0,Math.round((today-startOfDay(w.due))/DAY)); }
+  buckets.weak.sort(function(a,b){
+    return ((b.consol?1:0)-(a.consol?1:0)) ||
+           (weakness(b.w)-weakness(a.w)) ||
+           (overdueDays(b.w)-overdueDays(a.w)) ||
+           (lastTestedAt(a.w)-lastTestedAt(b.w));
+  });
+  buckets.due.sort(function(a,b){
+    return (startOfDay(a.w.due)-startOfDay(b.w.due)) ||
+           (weakness(b.w)-weakness(a.w)) ||
+           (lastTestedAt(a.w)-lastTestedAt(b.w));
+  });
+  buckets.blind.sort(function(a,b){
+    function freshToday(it){
+      return !lastTestedAt(it.w) && startOfDay(it.w.createdAt||0)===today;
+    }
+    function untestedFor(it){
+      var last=lastTestedAt(it.w);
+      return now-(last||it.w.createdAt||now);
+    }
+    return ((freshToday(b)?1:0)-(freshToday(a)?1:0)) ||
+           (untestedFor(b)-untestedFor(a)) ||
+           (weakness(b.w)-weakness(a.w));
+  });
+  buckets.normal.sort(function(a,b){
+    // Answered correctly yesterday and already at a mid stage:
+    // deprioritised behind everything else ordinary — re-testing
+    // it today teaches nothing.
+    function yesterdayEasy(it){
+      var last=lastTestedAt(it.w);
+      return (last>=today-DAY && last<today && (it.w.stage||0)>=2) ? 1 : 0;
+    }
+    return (yesterdayEasy(a)-yesterdayEasy(b)) ||
+           (a.w.due-b.w.due) || ((a.w.stage||0)-(b.w.stage||0)) ||
+           (weakness(b.w)-weakness(a.w)) ||
+           (lastTestedAt(a.w)-lastTestedAt(b.w));
+  });
+  buckets.mastered.sort(function(a,b){
+    return (lastTestedAt(a.w)-lastTestedAt(b.w)) || (a.w.due-b.w.due);
+  });
+  heldToday.sort(function(a,b){
+    return ((a.mastered?1:0)-(b.mastered?1:0)) ||
+           (weakness(b.w)-weakness(a.w)) ||
+           (lastTestedAt(a.w)-lastTestedAt(b.w));
+  });
+  heldMastered.sort(function(a,b){
+    return lastTestedAt(a.w)-lastTestedAt(b.w);
+  });
+  var smallPool=words.length<=limit;
+  var masteredCap=smallPool ? limit : Math.floor(limit*0.1);
+  var picked=[], queues={weak:[],due:[],blind:[],normal:[],mastered:[],today:[]};
+  function take(cat,n){
+    while(n>0 && picked.length<limit && buckets[cat].length){
+      var it=buckets[cat].shift();
+      picked.push(it); queues[cat].push(it); n--;
+    }
+  }
+  take("weak",Math.round(limit*0.4));
+  take("due",Math.round(limit*0.3));
+  take("blind",Math.round(limit*0.2));
+  take("mastered",masteredCap);
+  // Top up from the next priority; mastered stays capped and
+  // today-tested stays held, so the set may end a few short.
+  take("weak",limit); take("due",limit);
+  take("blind",limit); take("normal",limit);
+  var minItems=opts.minItems||0;
+  if(picked.length<limit && (smallPool || picked.length<minItems)){
+    var target=smallPool ? Math.min(limit,words.length) : minItems;
+    var held=heldToday.concat(heldMastered);
+    while(picked.length<target && held.length){
+      var hit=held.shift();
+      picked.push(hit); queues[hit.cat].push(hit);
+    }
+    take("mastered",target-picked.length); // small pool / min exam only
+  }
+  // Interleave categories so a round mixes weak/due/blind instead
+  // of blocking, and stopping early still covered every kind.
+  var pattern=["weak","due","blind","weak","due","normal",
+               "weak","blind","due","mastered","today"];
+  var items=[], pi=0, guard=0;
+  while(items.length<picked.length && guard++<picked.length*pattern.length+pattern.length){
+    var cat=pattern[pi++%pattern.length];
+    if(queues[cat].length) items.push(queues[cat].shift());
+  }
+  var pickedByCat={}, duePicked=0;
+  picked.forEach(function(it){
+    pickedByCat[it.cat]=(pickedByCat[it.cat]||0)+1;
+    if(it.w.due<end) duePicked++;
+  });
+  var dueBacklog=words.filter(function(w){
+    return w.due<end && lastTestedAt(w)<today &&
+           !picked.some(function(it){ return it.w===w; });
+  }).length;
+  return { items:items,
+           counts:{ total:words.length, dueTotal:dueTotal,
+                    duePicked:duePicked, dueBacklog:dueBacklog,
+                    weak:buckets.weak.length+(pickedByCat.weak||0),
+                    due:buckets.due.length+(pickedByCat.due||0),
+                    blind:buckets.blind.length+(pickedByCat.blind||0),
+                    normal:buckets.normal.length+(pickedByCat.normal||0),
+                    mastered:buckets.mastered.length+(pickedByCat.mastered||0),
+                    heldToday:heldToday.length,
+                    heldMastered:heldMastered.length,
+                    pickedByCat:pickedByCat } };
+}
+
 /* ---------- 每日训练 session building ----------
    One tap, any time: build a session of at most DAILY_LIMIT cards
    from everything ever looked up, most urgent first —
      due/overdue  >  looked up today (encode while fresh)
      > weak (often forgotten / re-looked-up)  >  due within 3 days
      > least-consolidated rest (only to reach a worthwhile session)
-   Cards already graded today are not served again today (except in
-   a forced extra round): re-testing minutes later measures
-   short-term memory, not retention. Categories are interleaved so
-   words, sentences and directions mix instead of blocking. */
+   Cards already tested today in any mode are not served again
+   today (except a forced extra round, or one consolidation slot
+   after answering wrong/fuzzy today): re-testing minutes later
+   measures short-term memory, not retention. Mastered words
+   (see pickReviewSet) only enter when actually due — the rest
+   fill never pads a set with them; a forced 提前再练一组 keeps
+   the old behaviour (today's words and mastered words may fill,
+   mastered last), because that round is explicitly asked for.
+   Categories are interleaved so words, sentences and directions
+   mix instead of blocking. */
 var DAILY_LIMIT=20;
 var CAT_LABEL={due:"到期复习",fresh:"今日新查",weak:"薄弱词",soon:"快到期",rest:"提前复习"};
-function dailyPool(words,now,limit,force){
+function dailyPool(words,now,limit,force,events){
   now=now||Date.now(); limit=limit||DAILY_LIMIT;
   var today=startOfDay(now), end=today+86400000;
+  var evByKey=eventIndexByKey(events);
   var buckets={due:[],fresh:[],weak:[],soon:[],rest:[]};
+  var dueTotal=0, weakTotal=0;
   words.forEach(function(w){
-    var reviewedToday=(w.lastReviewAt||0)>=today;
+    if(w.due<end) dueTotal++;
+    var evs=evByKey[reviewKey(w)]||[];
+    var testedToday=lastTestedAt(w)>=today;
+    var failedToday=evs.some(function(e){
+      return e.ts>=today && e.attempt!=="retry" && e.grade<=1;
+    });
+    if(testedToday && !force && !failedToday) return;
+    var mastered=isMasteredWith(w,evs,now);
+    if(isWeakWith(w,evs,now)) weakTotal++;
     var cat;
-    if(w.due<end) cat="due";
-    else if(reviewedToday && !force) return;
+    if(failedToday && !force) cat="weak"; // one consolidation slot
+    else if(w.due<end) cat="due"; // mastered words enter when due
+    else if(mastered && !force) return; //降频：不拿熟词凑数
     else if(startOfDay(w.createdAt||0)===today ||
             (!(w.reviews>0) && startOfDay(w.lastAt||0)===today)) cat="fresh";
-    else if(((w.wrong||0)>0||(w.lapses||0)>0||(w.count||1)>=3) &&
-            (w.stage||0)<=4) cat="weak";
-    else if(w.due<today+4*86400000) cat="soon";
+    else if(!mastered &&
+            (isWeakWith(w,evs,now) ||
+             (((w.wrong||0)>0||(w.lapses||0)>0||(w.count||1)>=3) &&
+              (w.stage||0)<=4))) cat="weak";
+    else if(w.due<today+4*86400000 && !mastered) cat="soon";
     else cat="rest";
     buckets[cat].push(w);
   });
   buckets.due.sort(function(a,b){
-    return (startOfDay(a.due)-startOfDay(b.due)) ||
-           (weakness(b)-weakness(a));
+    // Overdue days capped, weakness weighted: a repeatedly
+    // forgotten word outranks a merely long-overdue untouched one.
+    function score(w){
+      var overdue=Math.min(14,Math.max(0,
+        Math.round((today-startOfDay(w.due))/86400000)));
+      return overdue+weakness(w)*2;
+    }
+    return (score(b)-score(a)) || (startOfDay(a.due)-startOfDay(b.due));
   });
   buckets.fresh.sort(function(a,b){ return (b.lastAt||0)-(a.lastAt||0); });
   buckets.weak.sort(function(a,b){
@@ -4719,11 +4968,20 @@ function dailyPool(words,now,limit,force){
     return (a.due-b.due) || (weakness(b)-weakness(a));
   });
   buckets.rest.sort(function(a,b){
-    return ((a.stage||0)-(b.stage||0)) || (weakness(b)-weakness(a)) ||
-           ((a.lastReviewAt||0)-(b.lastReviewAt||0)) || (a.due-b.due);
+    // Yesterday-correct mid-stage words sink; mastered words (only
+    // reachable in a forced round) go last of all.
+    function sink(w){
+      var last=lastTestedAt(w);
+      var mastered=isMasteredWith(w,evByKey[reviewKey(w)]||[],now);
+      return (mastered?2:0)+
+        ((last>=today-86400000&&last<today&&(w.stage||0)>=2)?1:0);
+    }
+    return (sink(a)-sink(b)) || (a.due-b.due) ||
+           ((a.stage||0)-(b.stage||0)) || (weakness(b)-weakness(a)) ||
+           (lastTestedAt(a)-lastTestedAt(b));
   });
-  var counts={due:buckets.due.length,fresh:buckets.fresh.length,
-              weak:buckets.weak.length,soon:buckets.soon.length,
+  var counts={due:dueTotal,fresh:buckets.fresh.length,
+              weak:weakTotal,soon:buckets.soon.length,
               total:words.length};
   var picked={due:[],fresh:[],weak:[],soon:[],rest:[]}, total=0;
   function take(cat,n){
@@ -4798,7 +5056,7 @@ function reviewProgHtml(pct,labelHtml){
     labelHtml+'</div>';
 }
 function startDaily(force){
-  var pool=dailyPool(state.words,Date.now(),DAILY_LIMIT,!!force);
+  var pool=dailyPool(state.words,Date.now(),DAILY_LIMIT,!!force,state.events);
   dailySession={
     queue:pool.items.map(function(it){return it.w.id;}),
     cats:{}, dirs:{}, graded:{}, retried:{},
@@ -4931,7 +5189,7 @@ function renderDaily(){
     var next=state.words.slice().sort(function(a,b){return a.due-b.due;})[0];
     var finished=s && s.total>0;
     body.innerHTML=dailyProgHtml(
-        s?s.counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false).counts,
+        s?s.counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false,state.events).counts,
         s?s.done:0, s?s.total:0)+
       '<div class="card empty"><div class="big">'+
       (finished?tr("这一组练完了"):tr("今天这一组已经练完了"))+'</div>'+
@@ -5055,12 +5313,13 @@ function gradeDaily(grade){
       logPracticeEvent(w,grade,meta,Date.now());
     }
   }
-  // 忘了 / 模糊 come back once or twice later in this same session
-  // (a short learning step while it is still warm); passing the
-  // retry does NOT re-grade — remembering after 2 minutes is not
-  // evidence for a longer interval, tomorrow's review is.
+  // 忘了 / 模糊 come back once later in this same session (a short
+  // learning step while it is still warm; at most one reappearance
+  // per word per round, 2026-12-21); passing the retry does NOT
+  // re-grade — remembering after 2 minutes is not evidence for a
+  // longer interval, tomorrow's review is.
   var tries=s.retried[id]||0;
-  var maxRetries=grade===0?2:1;
+  var maxRetries=1;
   if(grade<=1 && tries<maxRetries){
     s.retried[id]=tries+1;
     s.queue.splice(Math.min(s.queue.length,3),0,id);
@@ -5123,27 +5382,31 @@ function renderReviewHome(){
   else startQuiz();
 }
 
-/* 闪卡随时开练，不等到期：due words first (shuffled), then the rest
-   by soonest due, so stopping early still covered the urgent ones.
-   Every judgement is logged with its time; early/repeat successes
-   only log, early forgetting pulls the word back to tomorrow
-   (shouldMoveSchedule). 闪卡不出句子 (2026-12-16 request): sentence
-   records are excluded here and stay in 每日训练 / 考试. */
+/* 闪卡随时开练，不等到期 — but a round is capped at FLASH_LIMIT
+   and picked by pickReviewSet (weak/due/blind/mastered-spot-check
+   mix, today-tested held out), so it never grows with the word
+   list and 再来一轮 deals the next batch instead of the same easy
+   words again (2026-12-21 request). Every judgement is logged
+   with its time; early/repeat successes only log, early
+   forgetting pulls the word back to tomorrow (shouldMoveSchedule).
+   闪卡不出句子 (2026-12-16 request): sentence records are
+   excluded here and stay in 每日训练 / 考试. */
 function startFlash(){
-  var end=startOfDay(Date.now())+86400000;
   var flashWords=state.words.filter(function(w){
     return recordKind(w)!=="sentence"; });
-  var due=shuffle(flashWords.filter(function(w){return w.due<end;}));
-  var rest=flashWords.filter(function(w){return w.due>=end;})
-    .sort(function(a,b){
-      return (a.due-b.due) || (weakness(b)-weakness(a));
-    });
-  var pool=due.concat(rest);
+  var picked=pickReviewSet(flashWords,Date.now(),FLASH_LIMIT,
+                           {events:state.events});
+  var pool=picked.items.map(function(it){ return it.w; });
+  var cats={};
+  picked.items.forEach(function(it){ cats[it.w.id]=it.cat; });
   session={
     queue:pool.map(function(w){return w.id;}),
-    dirs:assignDirections(pool),
+    dirs:assignDirections(pool), cats:cats,
     total:pool.length, done:0, remembered:0, forgot:0,
-    dueCount:due.length, revealed:false, retried:{}, graded:{},
+    dueCount:picked.counts.duePicked,
+    dueBacklog:picked.counts.dueBacklog,
+    emptyReason:(flashWords.length && !pool.length) ? "today" : "",
+    revealed:false, retried:{}, graded:{},
     sessionId:newSessionId(), startedAt:Date.now(),
     eventSeq:0, seen:{}, shownKey:"", shownAt:0, revealedAt:0
   };
@@ -5153,11 +5416,15 @@ function renderFlash(){
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
     if(!session.total){
+      var todayDone=session.emptyReason==="today";
       body.innerHTML=reviewProgHtml(0,
           tr('<div class="progress-label"><span>闪卡 · ')+'0 / 0'+
           tr('</span><span>还剩 ')+'0'+tr(' 条</span></div>'))+
-        tr('<div class="card empty"><div class="big">还没有单词可以练闪卡</div>')+
-        tr('<p>闪卡只练单词和短语，不出句子。句子在「每日训练」里复习；先查几个单词，闪卡就能开练。</p>')+
+        (todayDone
+          ? tr('<div class="card empty"><div class="big">今天这一批已经练过了</div>')+
+            tr('<p>今天测过的词今天不再重复出现，熟词也降频抽查。查几个新词，或明天再来，都会有新的一组。</p>')
+          : tr('<div class="card empty"><div class="big">还没有单词可以练闪卡</div>')+
+            tr('<p>闪卡只练单词和短语，不出句子。句子在「每日训练」里复习；先查几个单词，闪卡就能开练。</p>'))+
         '<div class="daily-done-btns">'+
         tr('<button class="primary-btn" id="flashGoLookup">去查词</button>')+
         tr('<button class="ghost-btn" id="flashToDaily">去每日训练</button></div></div>');
@@ -5174,6 +5441,9 @@ function renderFlash(){
       tr('<div class="card empty"><div class="big">复习完成</div>')+
       tr('<p>这一轮 ')+session.total+tr(' 条：记得 ')+session.remembered+tr(' 条，不记得 ')+session.forgot+tr(' 条。')+
       tr('不记得的明天会再出现。 ')+
+      (session.dueBacklog
+        ? tr('还有 ')+session.dueBacklog+tr(' 个到期词留到下一轮或明天。 ')
+        : '')+
       esc(sessionTimeNote(session.startedAt,session.finishedAt))+'</p>'+
       '<div class="daily-done-btns">'+
       tr('<button class="primary-btn" id="flashAgain">再来一轮</button>')+
@@ -5201,7 +5471,7 @@ function renderFlash(){
   var phon=phoneticCache[String(w.en).trim().toLowerCase()]||"";
   body.innerHTML=reviewProgHtml(pct,
     tr('<div class="progress-label"><span>闪卡 · ')+session.done+' / '+session.total+
-    (session.dueCount?tr(' · 到期 ')+session.dueCount+tr(' 条在前'):tr(' · 没到期也能练'))+
+    (session.dueCount?tr(' · 到期 ')+session.dueCount+tr(' 条'):tr(' · 没到期也能练'))+
     tr('</span><span>还剩 ')+session.queue.length+tr(' 条</span></div>'))+
     '<div class="card flash'+(session.revealed?" revealed":"")+'" id="flashCard">'+
       tr('<div class="swipe-stamp yes" aria-hidden="true">记得</div>')+
@@ -5295,9 +5565,10 @@ function judgeFlash(remembered){
     session.remembered+=1; session.done+=1;
   }else{
     session.forgot+=1;
-    // reappear later in this session (once per word per extra pass)
+    // Reappear once later in this round for consolidation, never
+    // more (2026-12-21: 巩固每词每轮至多重现 1 次）.
     var tries=session.retried[id]||0;
-    if(tries<2){
+    if(tries<1){
       session.retried[id]=tries+1;
       var pos=Math.min(session.queue.length, 3);
       session.queue.splice(pos,0,id);
@@ -5329,16 +5600,15 @@ function startQuiz(){
     document.getElementById("goLookup2").addEventListener("click",function(){ showPage("lookup"); });
     return;
   }
-  var due=quizPool.filter(function(w){return dueWords().indexOf(w)>=0;});
-  // Anytime exam: due first; the rest rotate by least-recently tested
-  // so a second exam the same day mostly asks different words.
-  var rest=quizPool.filter(function(w){return due.indexOf(w)<0;})
-    .sort(function(a,b){
-      return ((a.lastTestAt||a.lastReviewAt||0)-
-              (b.lastTestAt||b.lastReviewAt||0)) ||
-             (weakness(b)-weakness(a));
-    });
-  var picked=shuffle(due).concat(rest).slice(0,Math.min(10,quizPool.length));
+  // Anytime exam, capped at QUIZ_LIMIT and picked by the same
+  // targeted mix as flashcards (weak/due/blind, mastered only as
+  // a <=10% spot-check after 30 days, today-tested held out so
+  // 再考一次 asks a different batch) instead of random due words.
+  // minItems keeps a viable 4-question exam when almost everything
+  // was already tested today.
+  var picked=pickReviewSet(quizPool,Date.now(),QUIZ_LIMIT,
+                           {events:state.events,minItems:4})
+    .items.map(function(it){ return it.w; });
   quiz={ ids:picked.map(function(w){return w.id;}),
          dirs:assignDirections(picked),
          idx:0, score:0, answered:false,
@@ -6259,7 +6529,7 @@ function startWeakTraining(){
   dailySession={
     queue:ids.slice(), cats:{}, dirs:{}, graded:{}, retried:{},
     total:ids.length, done:0, revealed:false,
-    counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false).counts,
+    counts:dailyPool(state.words,Date.now(),DAILY_LIMIT,false,state.events).counts,
     tally:[0,0,0,0], force:true,
     sessionId:newSessionId(), startedAt:Date.now(),
     eventSeq:0, shownKey:"", shownAt:0, revealedAt:0
@@ -9452,6 +9722,201 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       setMode(m);
       eq(headH("无词 "+m),dailyH,"无词时 "+m+" 顶部行高度变了");
     });
+  }],
+  ["选题封顶不随词库增长：500 词闪卡≤20、考试=10，弱项/到期/盲区/已掌握配比",function(){
+    // 2026-12-21: flashcards used to deal the whole word list, so
+    // rounds grew linearly and easy words repeated daily.
+    var now=Date.now(), DAY=86400000, words=[], i;
+    function add(id,extra){
+      words.push(mkWord(id,id,"义"+id,Object.assign(
+        {createdAt:now-60*DAY,lastAt:now-60*DAY},extra)));
+    }
+    for(i=0;i<150;i++) add("weak"+i,{stage:0,wrong:3,lapses:3,count:4,
+      correct:1,reviews:6,due:addDays(now,-2),lastTestAt:now-3*DAY,
+      lastReviewAt:now-3*DAY});
+    for(i=0;i<150;i++) add("due"+i,{stage:2,correct:3,reviews:3,
+      due:addDays(now,-1),lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY});
+    for(i=0;i<100;i++) add("blind"+i,{stage:1,correct:1,reviews:1,
+      due:addDays(now,10),lastTestAt:now-30*DAY,lastReviewAt:now-30*DAY});
+    for(i=0;i<50;i++) add("mastold"+i,{stage:5,correct:8,reviews:8,
+      streak:5,ef:2.6,due:addDays(now,20),lastTestAt:now-40*DAY,
+      lastReviewAt:now-40*DAY});
+    for(i=0;i<50;i++) add("mastrecent"+i,{stage:5,correct:8,reviews:8,
+      streak:5,ef:2.6,due:addDays(now,40),lastTestAt:now-5*DAY,
+      lastReviewAt:now-5*DAY});
+    eq(words.length,500,"场景应是 500 词");
+    var flash=pickReviewSet(words,now,FLASH_LIMIT,{events:[]});
+    eq(flash.items.length,20,"500 词闪卡应封顶 20 张");
+    eq(flash.counts.pickedByCat.weak,8,"弱项应约四成（8/20）");
+    eq(flash.counts.pickedByCat.due,6,"到期应约三成（6/20）");
+    eq(flash.counts.pickedByCat.blind,4,"盲区应约两成（4/20）");
+    eq(flash.counts.pickedByCat.mastered,2,"已掌握抽查应至多一成（2/20）");
+    assert(flash.counts.dueBacklog>0,"到期积压应留到下一轮/明天");
+    var quizSet=pickReviewSet(words,now,QUIZ_LIMIT,
+                              {events:[],minItems:4});
+    eq(quizSet.items.length,10,"500 词考试应封顶 10 题");
+    eq(quizSet.counts.pickedByCat.weak,4,"考试弱项应约四成（4/10）");
+    eq(quizSet.counts.pickedByCat.mastered,1,"考试已掌握应至多一成（1/10）");
+    // Same through the real entry points.
+    state.words=words; state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      startFlash();
+      eq(session.total,20,"闪卡入口没封顶 20");
+      eq(new Set(session.queue).size,20,"闪卡队列有重复词");
+      assert(session.dueBacklog>0,"闪卡没记到期积压");
+      startQuiz();
+      eq(quiz.ids.length,10,"考试入口没封顶 10");
+    }finally{ save=origSave; }
+  }],
+  ["已掌握降频：30 天内不抽查、答错/重查退出已掌握、每日 rest 不拿熟词凑数",function(){
+    var now=Date.now(), DAY=86400000, i, words=[];
+    function mastered(id,lastDays,dueDays){
+      return mkWord(id,id,"义"+id,{stage:5,correct:8,reviews:8,streak:5,
+        ef:2.6,createdAt:now-90*DAY,lastAt:now-90*DAY,
+        due:addDays(now,dueDays),lastTestAt:now-lastDays*DAY,
+        lastReviewAt:now-lastDays*DAY});
+    }
+    assert(isMasteredWord(mastered("m1",40,20),now,[]),
+           "30 天档+连续答对没判已掌握");
+    assert(!isMasteredWord(mastered("m2",40,20),now,
+      [{key:"m2",ts:now-DAY,attempt:"first",grade:0}]),
+      "近期 lapse 后还判已掌握");
+    var slipped=mastered("m3",40,20); slipped.streak=0;
+    assert(!isMasteredWord(slipped,now,[]),"连对断了还判已掌握");
+    for(i=0;i<30;i++) words.push(mkWord("wk"+i,"wk"+i,"义"+i,
+      {stage:0,wrong:3,lapses:3,count:4,correct:1,reviews:6,
+       createdAt:now-60*DAY,lastAt:now-60*DAY,due:addDays(now,-2),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    words.push(mastered("mastrecent",5,40));
+    words.push(mastered("mastold",40,20));
+    var picked=pickReviewSet(words,now,20,{events:[]});
+    assert(!picked.items.some(function(it){return it.w.id==="mastrecent";}),
+           "距上次测不满 30 天的已掌握词被抽查了");
+    assert(picked.items.filter(function(it){return it.cat==="mastered";})
+             .length<=2,"已掌握抽查超过一成");
+    // Daily: rest fill must not pad with mastered words; a forced
+    // 提前再练一组 keeps the old behaviour, mastered last.
+    var dailyWords=[];
+    for(i=0;i<3;i++) dailyWords.push(mkWord("norm"+i,"norm"+i,"义"+i,
+      {stage:1,correct:1,reviews:1,createdAt:now-30*DAY,
+       lastAt:now-30*DAY,due:addDays(now,20),
+       lastTestAt:now-5*DAY,lastReviewAt:now-5*DAY}));
+    for(i=0;i<10;i++) dailyWords.push(mastered("dmast"+i,5,40));
+    var pool=dailyPool(dailyWords,now,20,false,[]);
+    assert(!pool.items.some(function(it){return it.w.id.indexOf("dmast")===0;}),
+           "每日训练 rest 拿已掌握词凑数了");
+    var forced=dailyPool(dailyWords,now,20,true,[]);
+    assert(forced.items.some(function(it){return it.w.id.indexOf("dmast")===0;}),
+           "提前再练一组应保留原行为（可练已掌握）");
+    eq(forced.items[forced.items.length-1].w.id.indexOf("dmast"),0,
+       "提前练时已掌握应排最后");
+    // A mastered word that is actually due still enters daily.
+    var duePool=dailyPool([mastered("mdue",40,-1)],now,20,false,[]);
+    eq(duePool.items.length,1,"已掌握到期没进每日训练");
+    eq(duePool.items[0].cat,"due","已掌握到期分类不对");
+    var mastOnly=[];
+    for(i=0;i<100;i++) mastOnly.push(mastered("monly"+i,40,20));
+    eq(pickReviewSet(mastOnly,now,10,{events:[],minItems:4}).items.length,4,
+       "全已掌握时考试补位超过最低题量/抽查配额");
+  }],
+  ["同日不重复：今天测过的闪卡/考试不再出，答错只巩固一次，再来一轮换一批",function(){
+    var now=Date.now(), DAY=86400000, today=startOfDay(now), i, words=[];
+    for(i=0;i<60;i++) words.push(mkWord("sd"+i,"sd"+i,"义"+i,
+      {stage:1,correct:1,reviews:1,createdAt:now-30*DAY,
+       lastAt:now-30*DAY,due:addDays(now,-1),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    for(i=0;i<20;i++){ words[i].lastTestAt=today+1000;
+                       words[i].lastReviewAt=today+1000; }
+    var picked=pickReviewSet(words,now,20,{events:[]});
+    eq(picked.items.length,20,"同日去重后应仍能组满一组");
+    assert(picked.items.every(function(it){
+      return lastTestedAt(it.w)<today; }),"今天测过的词又被选题了");
+    // Answered wrong today: exactly one consolidation slot.
+    var failed=mkWord("failedtoday","failedtoday","义",
+      {stage:0,wrong:1,lapses:1,correct:2,reviews:3,
+       createdAt:now-30*DAY,lastAt:now-30*DAY,due:addDays(now,1),
+       lastTestAt:today+2000,lastReviewAt:today+2000});
+    var evs=[{key:"failedtoday",ts:today+2000,attempt:"first",grade:0}];
+    var withFailed=pickReviewSet(words.concat([failed]),now,20,
+                                 {events:evs});
+    eq(withFailed.items.filter(function(it){
+      return it.w.id==="failedtoday"; }).length,1,
+      "答错巩固应恰好出现一次");
+    // Real rounds: round 2 is a different batch, round 3 is the
+    // today-done empty state instead of repeats.
+    state.words=words; state.events=[]; state.eventsClearedAt=0;
+    var origSave=save; save=function(){};
+    try{
+      startFlash();
+      var round1=session.queue.slice();
+      eq(round1.length,20,"第一轮应 20 张");
+      round1.forEach(function(id){
+        var w=wordById(id); w.lastTestAt=Date.now(); w.lastReviewAt=Date.now();
+      });
+      startFlash();
+      eq(session.total,20,"第二轮应换一批组满 20 张");
+      assert(session.queue.every(function(id){
+        return round1.indexOf(id)<0; }),"再来一轮重复了上一轮的词");
+      session.queue.slice().forEach(function(id){
+        var w=wordById(id); w.lastTestAt=Date.now(); w.lastReviewAt=Date.now();
+      });
+      startFlash();
+      eq(session.total,0,"今天全测过后不应再重复出题");
+      assert(document.getElementById("reviewBody").textContent
+               .indexOf("今天这一批已经练过了")>=0,
+             "今天练完没给明确空状态");
+      // Exam likewise avoids today's words when the pool is large.
+      words.forEach(function(w,i){
+        w.lastTestAt=i<50?today+1000:now-3*DAY;
+        w.lastReviewAt=w.lastTestAt;
+      });
+      startQuiz();
+      eq(quiz.ids.length,10,"考试应组满 10 题");
+      assert(quiz.ids.every(function(id){
+        return lastTestedAt(wordById(id))<today; }),
+        "考试重复了今天测过的词");
+    }finally{ save=origSave; }
+  }],
+  ["弱项优先与盲区覆盖：最弱的先出、没测过的轮到、昨天刚答对的简单词降权",function(){
+    var now=Date.now(), DAY=86400000, i, words=[];
+    words.push(mkWord("weakest","weakest","义",
+      {stage:0,wrong:6,lapses:6,count:8,correct:0,reviews:6,
+       createdAt:now-60*DAY,lastAt:now-60*DAY,due:addDays(now,-5),
+       lastTestAt:now-6*DAY,lastReviewAt:now-6*DAY}));
+    for(i=0;i<9;i++) words.push(mkWord("weak"+i,"weak"+i,"义"+i,
+      {stage:0,wrong:3,lapses:3,count:4,correct:1,reviews:6,
+       createdAt:now-60*DAY,lastAt:now-60*DAY,due:addDays(now,-2),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    for(i=0;i<30;i++) words.push(mkWord("due"+i,"due"+i,"义"+i,
+      {stage:2,correct:3,reviews:3,createdAt:now-60*DAY,
+       lastAt:now-60*DAY,due:addDays(now,-1),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    words.push(mkWord("never","never","义",
+      {stage:0,correct:0,reviews:0,createdAt:now-40*DAY,
+       lastAt:now-40*DAY,due:addDays(now,-39),
+       lastTestAt:0,lastReviewAt:0}));
+    var picked=pickReviewSet(words,now,20,{events:[]});
+    eq(picked.items[0].w.id,"weakest","最弱的词没排最前");
+    assert(picked.items.some(function(it){
+      return it.w.id==="never"&&it.cat==="blind"; }),
+      "从未测过的盲区词没被轮到");
+    // Yesterday-correct easy word sinks behind ordinary words
+    // that have waited longer.
+    var normalWords=[];
+    for(i=0;i<20;i++) normalWords.push(mkWord("old"+i,"old"+i,"义"+i,
+      {stage:1,correct:2,reviews:2,createdAt:now-30*DAY,
+       lastAt:now-30*DAY,due:addDays(now,5),
+       lastTestAt:now-10*DAY,lastReviewAt:now-10*DAY}));
+    normalWords.push(mkWord("yesterdayeasy","yesterdayeasy","义",
+      {stage:3,correct:4,reviews:4,createdAt:now-30*DAY,
+       lastAt:now-30*DAY,due:addDays(now,2),
+       lastTestAt:startOfDay(now)-DAY+3600000,
+       lastReviewAt:startOfDay(now)-DAY+3600000}));
+    var normalPicked=pickReviewSet(normalWords,now,20,{events:[]});
+    assert(!normalPicked.items.some(function(it){
+      return it.w.id==="yesterdayeasy"; }),
+      "昨天刚答对的简单词没降权，又被重复测了");
   }],
   ];
 
