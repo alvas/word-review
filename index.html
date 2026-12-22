@@ -2845,7 +2845,14 @@ function makeOcrVariantCanvas(source,kind){
   for(i=0,p=0;i<w*h;i++,p+=4)
     gray[i]=data[p]*0.299+data[p+1]*0.587+data[p+2]*0.114;
   var pixels;
-  if(kind==="gray"){
+  if(kind==="levels"){
+    // Levels stretch: lifts the gray word-column strip and spine
+    // shadow toward white while keeping print black. Best single
+    // view on the 2026-12-22 GRE page photo (8 entries vs 5 plain).
+    pixels=new Uint8ClampedArray(w*h);
+    for(i=0;i<w*h;i++)
+      pixels[i]=Math.max(0,Math.min(255,(gray[i]-60)*255/160));
+  }else if(kind==="gray"){
     var hist=new Uint32Array(256);
     for(i=0;i<w*h;i++) hist[Math.round(gray[i])]+=1;
     var lo=0, hi=255, acc=0, total=w*h;
@@ -3423,6 +3430,7 @@ function runImportOcr(worker,canvas,gen){
   try{ page=makePageCanvas(canvas); }catch(e){ page=canvas; }
   var views=[
     function(){ return page; },
+    function(){ return makeOcrVariantCanvas(page,"levels"); },
     function(){ return makeOcrVariantCanvas(page,"dark-text"); },
     function(){ return makeOcrVariantCanvas(page,"gray"); },
     function(){ return canvas; }
@@ -3444,10 +3452,16 @@ function runImportOcr(worker,canvas,gen){
       if(gen!==photoGen) return null;
       var text=(result.data && result.data.text) || "";
       var entries=parseWordListText(text);
+      // Best single pass wins. Merging passes was tried 2026-12-22
+      // on his GRE page photo and piled up 31 entries with 1 correct
+      // — each view misreads the same lines differently.
       if(entries.length>best.length) best=entries;
       var words=(result.data && result.data.words) || [];
       if(words.length>bestWords.length) bestWords=words;
-      if(best.length>=5) return {entries:best,words:bestWords,page:page};
+      // Don't stop at the first 5: on a shaded page those can be
+      // mostly misreads. A clean page parses 15+ in one pass.
+      if(best.length>=12)
+        return {entries:best,words:bestWords,page:page};
       if(photoMode!=="import" && !best.length &&
          ocrConfidentCount(filterOcrWords(bestWords))>=4)
         return {entries:best,words:bestWords,page:page};
@@ -3650,7 +3664,13 @@ function handlePhotoFile(file){
                                        isImport?"import":"word");
       if(decision==="import"){
         return validateImportEntries(pageResult.entries).then(function(es){
-          return {kind:"import",entries:es};
+          // >=5 parsed is not enough: on his 2026-12-22 page photo
+          // the best pass parsed 9 entries with 0 correct words.
+          // Only auto-import when at least 5 pass the spelling
+          // guard; otherwise it is a too-small/too-far retake.
+          var good=es.filter(function(e){ return !e.suspect; }).length;
+          return good>=5 ? {kind:"import",entries:es}
+                         : {kind:"too-few",entries:es};
         });
       }
       if(decision==="too-few")
@@ -10700,6 +10720,28 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     eq(textRegionBox(gray2,w,h),null,"文字满幅时不该裁切");
     photoPrimary=[]; photoSecondary=[]; importEntries=[];
     hidePhotoPanel(true);
+    // Best pass wins (merging passes piled up misreads, 2026-12-22).
+    var pageTexts=[
+      "armada [x] n. 舰队\nagenda [x] n. 议程\ncoda [x] n. 尾声",
+      "panacea [x] n. 万灵药\nnausea [x] n. 作呕\nmania [x] n. 狂热",
+      "","",""];
+    var call=0;
+    var fakeWorker={
+      setParameters:function(){ return Promise.resolve(); },
+      recognize:function(){
+        var t=pageTexts[Math.min(call++,pageTexts.length-1)];
+        return Promise.resolve({data:{text:t,words:[]}});
+      }
+    };
+    var cv=document.createElement("canvas"); cv.width=200; cv.height=300;
+    var savedMode=photoMode, savedGen2=photoGen, gen2=++photoGen;
+    photoMode="import";
+    return runImportOcr(fakeWorker,cv,gen2).then(function(r){
+      photoMode=savedMode; photoGen=savedGen2;
+      eq(r.entries.length,3,"应取解析最多的一趟（3条）");
+      assert(r.entries.some(function(e){return e.word==="armada";}),
+             "最佳一趟的词条丢了");
+    },function(e){ photoMode=savedMode; photoGen=savedGen2; throw e; });
   }],
   ];
 
