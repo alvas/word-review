@@ -1294,6 +1294,19 @@ var I18N_EN={
   "导入单词表":"Import word list",
   "拍照导入":"Photo import",
   "粘贴导入":"Paste import",
+  "按页导入":"By page",
+  "书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。":"Send page photos to Muse; extracted pages are saved by page number to your private repo list — enter a page number here to import that page.",
+  "页号，如 1":"Page no., e.g. 1",
+  "取这一页":"Fetch page",
+  "清单里已有的页，点一页直接导入：":"Pages in the list — tap one to import:",
+  "正在从私有仓库拉清单…":"Fetching the list from your private repo…",
+  "清单里还没有第 ":"Page ",
+  " 页，把书页照片发给 Moose 提取。":" is not in the list yet — send the page photo to Muse to extract it.",
+  "还没连 GitHub 同步，先在设置里粘贴令牌（仓库已预填），按页导入要用同一个令牌读清单。":"GitHub sync is not connected yet — paste the token in Settings first (repo is pre-filled); page import reads the list with the same token.",
+  "清单拉取失败：":"Couldn't fetch the list: ",
+  "返回选页":"Back to pages",
+  "第 ":"Page ",
+  " 页":"",
   "把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。":"Paste the word-list text, one word per line; preview and confirm before adding them to your records. ",
   "每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。":"Any line format works: word | n. | meaning, word n. meaning, or word - meaning.",
   "粘贴单词表，每行一个词…":"Paste the word list, one word per line…",
@@ -2547,6 +2560,7 @@ var photoBusy=false, photoGen=0, photoPreviewUrl="", photoRetryPass=false,
    (English + Chinese) into preview entries the user confirms before
    they join the records / SRS pool. */
 var photoMode="word", importEntries=[], pasteImportText="";
+var grePagesCache=null, grePageInput="", importPageNo="";
 var ocrZhWorker=null, ocrZhWorkerPromise=null;
 var ocrWorker=null, ocrWorkerPromise=null, tesseractPromise=null,
     ocrProgressHandler=null;
@@ -2957,15 +2971,28 @@ function attachPhotoClose(){
   });
 }
 function renderPhotoChooser(){
-  var isImport=photoMode==="import", isPaste=photoMode==="paste";
+  var isImport=photoMode==="import", isPaste=photoMode==="paste",
+      isPage=photoMode==="page";
   showPhotoPanel(
     photoHead(tr("拍照查词"))+
     '<div class="photo-modes">'+
-      '<button id="photoModeWord" class="'+((isImport||isPaste)?"":"on")+'">'+tr("查一个词")+'</button>'+
+      '<button id="photoModeWord" class="'+((isImport||isPaste||isPage)?"":"on")+'">'+tr("查一个词")+'</button>'+
       '<button id="photoModeImport" class="'+(isImport?"on":"")+'">'+tr("拍照导入")+'</button>'+
       '<button id="photoModePaste" class="'+(isPaste?"on":"")+'">'+tr("粘贴导入")+'</button>'+
+      '<button id="photoModePage" class="'+(isPage?"on":"")+'">'+tr("按页导入")+'</button>'+
     '</div>'+
-    (isPaste
+    (isPage
+      ? '<div class="photo-hint">'+tr("书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。")+'</div>'+
+        '<div class="photo-actions">'+
+          '<input id="grePageNo" type="text" inputmode="numeric" '+
+            'placeholder="'+esc(tr("页号，如 1"))+'" value="'+esc(grePageInput)+'" '+
+            'autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '+
+            'style="flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
+          '<button class="photo-primary" id="grePageGo">'+tr("取这一页")+'</button>'+
+        '</div>'+
+        '<div class="photo-status" id="grePageError" hidden></div>'+
+        '<div id="grePageChips"></div>'
+      : isPaste
       ? '<div class="photo-hint">'+tr("把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。")+
         tr("每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。")+'</div>'+
         '<textarea class="paste-import" id="pasteImportText" rows="8" '+
@@ -2984,7 +3011,7 @@ function renderPhotoChooser(){
         tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
         tr("拍单词表整页会自动识别并进入导入预览，不用先切换。")+
         tr('照片只在这台设备上识别，不会上传。</div>'))+
-    (isPaste ? '' :
+    ((isPaste||isPage) ? '' :
     '<div class="photo-choices">'+
       '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
       '<button class="photo-choice" id="photoAlbum">'+ICONS.image+tr('从相册选</button>')+
@@ -2999,7 +3026,30 @@ function renderPhotoChooser(){
   document.getElementById("photoModePaste").addEventListener("click",function(){
     photoMode="paste"; renderPhotoChooser();
   });
-  if(isPaste){
+  document.getElementById("photoModePage").addEventListener("click",function(){
+    photoMode="page"; renderPhotoChooser();
+  });
+  if(isPage){
+    var pageInput=document.getElementById("grePageNo");
+    pageInput.addEventListener("input",function(){
+      grePageInput=pageInput.value;
+    });
+    pageInput.addEventListener("keydown",function(ev){
+      if(ev.key==="Enter" && !ev.isComposing){
+        ev.preventDefault(); pageInput.blur();
+        grePageInput=pageInput.value; importGrePage(grePageInput);
+      }
+    });
+    document.getElementById("grePageGo").addEventListener("click",function(){
+      grePageInput=pageInput.value; importGrePage(grePageInput);
+    });
+    // Show which pages the list already has (progress at a glance).
+    if(grePagesCache) renderGrePageChips(grePagesCache);
+    else fetchGrePages(false).then(renderGrePageChips).catch(function(e){
+      var err=document.getElementById("grePageError");
+      if(err && e && e.message){ err.textContent=e.message; err.hidden=false; }
+    });
+  }else if(isPaste){
     var ta=document.getElementById("pasteImportText");
     ta.addEventListener("input",function(){ pasteImportText=ta.value; });
     document.getElementById("pasteImportClear").addEventListener("click",function(){
@@ -3337,7 +3387,122 @@ function parsePastedWordList(text){
 }
 function isGreImport(w){
   return !!w && (w.source==="gre-photo" || w.source==="gre-paste" ||
+    w.source==="gre-page" ||
     (w.tags||[]).indexOf("GRE")>=0);
+}
+
+/* 按页导入 (2026-12-22): page photos go to Muse in chat, the
+   extracted entries accumulate by page number in gre-pages.json in
+   his private repo (alvas/word-review-data, same token as records
+   sync). Here he enters a page number (or taps a page chip) and
+   that page goes through the same import preview / dedup. */
+function parseGrePages(data){
+  if(!data || typeof data!=="object" || !data.pages ||
+     typeof data.pages!=="object") return null;
+  var pages={};
+  Object.keys(data.pages).forEach(function(k){
+    var list=data.pages[k];
+    if(!Array.isArray(list)) return;
+    var entries=[];
+    list.forEach(function(e){
+      if(!e) return;
+      var word=String(e.word||"").trim().toLowerCase();
+      var zh=String(e.meaning||e.zh||"").trim();
+      if(!word || !zh) return;
+      entries.push({ word:word, pos:String(e.pos||"").trim(), zh:zh,
+                     checked:true, suspect:false, existing:false });
+    });
+    if(entries.length) pages[String(k)]=entries;
+  });
+  return { book:String(data.book||""), pages:pages,
+           updated:String(data.updated||"") };
+}
+function grePageNumbers(parsed){
+  if(!parsed) return [];
+  return Object.keys(parsed.pages).sort(function(a,b){
+    var na=Number(a), nb=Number(b);
+    if(isNaN(na)||isNaN(nb)) return a<b?-1:1;
+    return na-nb;
+  });
+}
+function grePageEntries(parsed,pageNo){
+  if(!parsed) return null;
+  var list=parsed.pages[String(pageNo).trim()];
+  if(!list || !list.length) return null;
+  // Fresh copies: preview edits must not mutate the cached list.
+  return list.map(function(e){
+    return { word:e.word, pos:e.pos, zh:e.zh,
+             checked:true, suspect:false, existing:false };
+  });
+}
+function fetchGrePages(force){
+  if(grePagesCache && !force) return Promise.resolve(grePagesCache);
+  var c=ghConfig();
+  if(!ghConfigured())
+    return Promise.reject(new Error(tr("还没连 GitHub 同步，先在设置里粘贴令牌（仓库已预填），按页导入要用同一个令牌读清单。")));
+  var api="https://api.github.com/repos/"+c.repo+"/contents/gre-pages.json";
+  return fetch(api,{ headers:{ "Authorization":"Bearer "+c.token,
+      "Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2022-11-28" }, cache:"no-store" })
+    .then(function(r){
+      if(r.status===404) throw new Error(tr("清单里还没有第 ")+"1"+tr(" 页，把书页照片发给 Moose 提取。"));
+      if(r.status===401 || r.status===403)
+        throw new Error(tr("令牌无效或权限不够，检查令牌是否只授权了这个仓库、Contents 是否为 Read and write"));
+      if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
+      return r.json();
+    })
+    .then(function(data){
+      var parsed=null;
+      try{ parsed=parseGrePages(JSON.parse(b64decodeUtf8(data.content))); }
+      catch(e){ parsed=null; }
+      if(!parsed) throw new Error(tr("清单拉取失败：")+"gre-pages.json");
+      grePagesCache=parsed;
+      return parsed;
+    });
+}
+function importGrePage(pageNo){
+  pageNo=String(pageNo||"").trim();
+  var err=document.getElementById("grePageError");
+  function fail(msg){ if(err){ err.textContent=msg; err.hidden=false; } }
+  if(!/^\d{1,4}$/.test(pageNo)){
+    fail(tr("清单里还没有第 ")+(pageNo||"?")+tr(" 页，把书页照片发给 Moose 提取。"));
+    return;
+  }
+  if(err){ err.textContent=tr("正在从私有仓库拉清单…"); err.hidden=false; }
+  fetchGrePages(true).then(function(parsed){
+    renderGrePageChips(parsed);
+    var entries=grePageEntries(parsed,pageNo);
+    if(!entries){
+      fail(tr("清单里还没有第 ")+pageNo+tr(" 页，把书页照片发给 Moose 提取。"));
+      return;
+    }
+    importPageNo=pageNo;
+    validateImportEntries(entries).then(function(es){
+      importEntries=es; renderImportPreview();
+    });
+  }).catch(function(e){
+    fail(e && e.message ? e.message : tr("清单拉取失败：")+"");
+  });
+}
+function renderGrePageChips(parsed){
+  var box=document.getElementById("grePageChips");
+  if(!box) return;
+  var nums=grePageNumbers(parsed);
+  if(!nums.length){ box.innerHTML=""; return; }
+  box.innerHTML='<div class="photo-hint">'+
+    tr("清单里已有的页，点一页直接导入：")+'</div>'+
+    '<div class="ocr-chips">'+nums.map(function(n){
+      return '<button class="ocr-chip simple" data-gre-page="'+esc(n)+'">'+
+        tr("第 ")+esc(n)+tr(" 页")+'</button>';
+    }).join("")+'</div>';
+  box.querySelectorAll("[data-gre-page]").forEach(function(b){
+    b.addEventListener("click",function(){
+      grePageInput=b.dataset.grePage;
+      var input=document.getElementById("grePageNo");
+      if(input) input.value=grePageInput;
+      importGrePage(grePageInput);
+    });
+  });
 }
 /* Spelling guard for imported words, same Datamuse check the photo
    word list uses: a word no dictionary knows is likely an OCR
@@ -3463,6 +3628,8 @@ function renderImportPreview(){
     '<div class="photo-actions">'+
       (photoMode==="paste"
         ? '<button id="photoRetake">'+tr("返回粘贴")+'</button>'
+        : photoMode==="page"
+        ? '<button id="photoRetake">'+tr("返回选页")+'</button>'
         : tr('<button id="photoRetake">换一张照片</button>'))+
       tr('<button id="photoDone">关闭</button></div>'));
   attachPhotoClose();
@@ -3511,7 +3678,9 @@ function renderImportPreview(){
     });
     if(!chosen.length) return;
     var r=importWordList(chosen,Date.now(),
-      photoMode==="paste" ? {source:"gre-paste",tag:"粘贴导入"} : null);
+      photoMode==="paste" ? {source:"gre-paste",tag:"粘贴导入"}
+      : photoMode==="page" ? {source:"gre-page",tag:"第"+importPageNo+"页"}
+      : null);
     importEntries=[];
     if(photoMode==="paste") pasteImportText="";
     refreshBadge(); renderRecent();
@@ -10936,6 +11105,74 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         eq(ta.value,"armada | n. | 舰队","返回粘贴应保留文本");
         assert(document.getElementById("pasteImportGo"),"没有解析并预览按钮");
         pasteImportText=""; importEntries=[]; photoMode="word";
+        hidePhotoPanel(true);
+      });
+    }finally{ save=origSave; }
+  }],
+  ["GRE按页导入：gre-pages解析、按页取词、页不存在提示、去重标页号",function(){
+    var now=Date.now(), origSave=save; save=function(){};
+    try{
+      var data={book:"新东方 GRE词汇逆序记忆小词典",updated:"2026-12-22",
+        pages:{"1":[
+          {word:"armada",pos:"n.",meaning:"舰队"},
+          {word:"panacea",pos:"n.",meaning:"万灵药"},
+          {word:"criteria",pos:"n.",meaning:"评判标准"},
+          {word:"bad",pos:"n.",meaning:""},
+          {word:"",pos:"n.",meaning:"空"}],
+         "3":[{word:"utopia",pos:"n.",meaning:"理想国"}],
+         "x":"notalist"}};
+      var parsed=parseGrePages(data);
+      assert(parsed,"gre-pages应解析成功");
+      eq(grePageNumbers(parsed).join(","),"1,3","页号列表不对");
+      var page1=grePageEntries(parsed,"1");
+      eq(page1.length,3,"第1页应取3条（空释义/空词过滤）");
+      eq(page1[0].word,"armada","第1页第一条不对");
+      eq(page1[0].zh,"舰队","meaning应映射到zh");
+      eq(grePageEntries(parsed,"2"),null,"不存在的页应返回null");
+      eq(parseGrePages(null),null,"空数据应返回null");
+      eq(parseGrePages({pages:"no"}),null,"坏结构应返回null");
+      // Preview edits must not mutate the cached page list.
+      page1[0].zh="改过";
+      eq(grePageEntries(parsed,"1")[0].zh,"舰队","缓存页被预览编辑污染");
+      // Dedup: already-imported word flagged/unchecked, page import
+      // tags GRE+第N页 and counts as a GRE import.
+      state.words=[mkWord("old1","panacea","万灵药",
+        {stage:3,reviews:5,correct:4,count:3,source:"gre-page",
+         tags:["GRE","第1页"],importDate:"2026-12-22",
+         due:addDays(now,9),createdAt:now-86400000,lastAt:now-86400000})];
+      state.events=[]; state.deleted={};
+      return validateImportEntries(grePageEntries(parsed,"1"))
+      .then(function(es){
+        var pan=es.filter(function(e){return e.word==="panacea";})[0];
+        assert(pan.existing&&!pan.checked,"已导入词应标注且默认不勾");
+        importEntries=es; photoMode="page"; importPageNo="1";
+        renderImportPreview();
+        assert(document.getElementById("photoRetake").textContent
+               .indexOf("返回选页")>=0,"按页预览应能返回选页");
+        var before=JSON.stringify(state.words[0]);
+        var chosen=es.filter(function(e){return e.checked&&!e.existing;});
+        var res=importWordList(chosen,now,
+          {source:"gre-page",tag:"第1页"});
+        eq(res.added,2,"按页只应加2个新词");
+        eq(JSON.stringify(state.words[0]),before,"已有词进度被重置了");
+        var arm=state.words.filter(function(w){return w.input==="armada";})[0];
+        assert(arm,"armada没进记录");
+        eq(arm.source,"gre-page","按页导入来源不对");
+        assert(arm.tags.indexOf("GRE")>=0&&
+               arm.tags.indexOf("第1页")>=0,"按页导入标签不对");
+        assert(isGreImport(arm),"按页导入应算GRE导入");
+        // Page entry point renders page input + fetch button + chips.
+        grePagesCache=parsed; grePageInput="1"; photoMode="page";
+        renderPhotoChooser();
+        assert(document.getElementById("photoModePage"),"没有按页导入入口");
+        assert(document.getElementById("grePageNo"),"没有页号输入框");
+        assert(document.getElementById("grePageGo"),"没有取这一页按钮");
+        var chips=document.getElementById("grePageChips");
+        assert(chips.textContent.indexOf("第 1 页")>=0&&
+               chips.textContent.indexOf("第 3 页")>=0,
+               "已有页chips没显示");
+        grePagesCache=null; grePageInput=""; importPageNo="";
+        importEntries=[]; photoMode="word";
         hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
