@@ -1013,6 +1013,20 @@
         <button class="danger-btn" id="clearKey" data-i18n>清除原 key</button>
       </div>
       <p id="keyState" style="margin:12px 0 0"></p>
+      <p data-i18n style="margin-top:16px">MW Collegiate key（可选，覆盖 GRE 等生僻词）：同一 dictionaryapi.com 账号在 My Keys 里添加 Collegiate Dictionary API，把新 key 粘贴到下面。Learner's 没收录时自动查 Collegiate；没填则用免费 Wiktionary 释义。</p>
+      <div class="key-row" id="mwColKeySaved" hidden>
+        <span class="key-mask" role="img" aria-label="已保存的 Collegiate API key，已隐藏" data-i18n-attr="aria-label">••••••••••••</span>
+        <button class="ghost-btn" id="editColKey" data-i18n>编辑</button>
+      </div>
+      <div class="key-row" id="mwColKeyEdit">
+        <input id="mwColKey" type="password" placeholder="粘贴 MW Collegiate key" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" />
+        <button class="primary-btn" id="saveColKey" data-i18n>保存</button>
+      </div>
+      <div class="btn-row key-edit-actions" id="mwColKeyEditActions" hidden>
+        <button class="ghost-btn" id="cancelColKeyEdit" data-i18n>取消</button>
+        <button class="danger-btn" id="clearColKey" data-i18n>清除原 key</button>
+      </div>
+      <p id="colKeyState" style="margin:12px 0 0"></p>
     </div>
 
     <div class="card setting-card">
@@ -1424,8 +1438,7 @@ var I18N_EN={
   "<h4>近义词<span>点一个反查中文，确认是不是你想表达的那个意思</span></h4>":"<h4>Synonyms<span>Tap one to check its Chinese meaning and confirm it's the sense you want</span></h4>",
   "<h4 class=\"ant-title\">反义词</h4>":"<h4 class=\"ant-title\">Antonyms</h4>",
   "<h3>英文释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">查询中…</p>":"<h3>English definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">Looking up…</p>",
-  "<h3>Merriam-Webster 释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">MW 词典里没有找到 “":"<h3>Merriam-Webster definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">Not in the MW dictionary: “",
-  "，你是不是想查：":", did you mean: ",
+  "<h3>Merriam-Webster 释义</h3><p style=\"color:var(--muted);margin:10px 0 0\">MW 学习者词典未收录这个词":"<h3>Merriam-Webster definitions</h3><p style=\"color:var(--muted);margin:10px 0 0\">Not in the MW Learner's Dictionary",
   "。</p>":".</p>",
   "<h3>Merriam-Webster 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>Merriam-Webster definitions</h3><div class=\"head\"><span class=\"word\">",
   "<button class=\"icon-btn\" id=\"speakDict\" aria-label=\"朗读单词\">":"<button class=\"icon-btn\" id=\"speakDict\" aria-label=\"Read word aloud\">",
@@ -1818,6 +1831,13 @@ var I18N_EN={
   "已显示 ":"Showing ",
   " / 共 ":" of ",
   "Merriam-Webster 释义":"Merriam-Webster definitions",
+  "MW Collegiate key（可选，覆盖 GRE 等生僻词）：同一 dictionaryapi.com 账号在 My Keys 里添加 Collegiate Dictionary API，把新 key 粘贴到下面。Learner's 没收录时自动查 Collegiate；没填则用免费 Wiktionary 释义。":"MW Collegiate key (optional, covers GRE and other rare words): add the Collegiate Dictionary API under My Keys on the same dictionaryapi.com account and paste the new key below. Words missing from Learner's then fall back to Collegiate; without it, free Wiktionary definitions are used.",
+  "粘贴 MW Collegiate key":"Paste MW Collegiate key",
+  "已保存的 Collegiate API key，已隐藏":"Saved Collegiate API key, hidden",
+  "已保存 Collegiate key，Learner's 没收录时显示 MW Collegiate 释义。":"Collegiate key saved; words missing from Learner's will show MW Collegiate definitions.",
+  "还没有 Collegiate key，Learner's 没收录时显示免费 Wiktionary 释义。":"No Collegiate key yet; words missing from Learner's show free Wiktionary definitions.",
+  "<h3>MW Collegiate 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>MW Collegiate definitions</h3><div class=\"head\"><span class=\"word\">",
+  "<h3>Wiktionary 释义</h3><div class=\"head\"><span class=\"word\">":"<h3>Wiktionary definitions</h3><div class=\"head\"><span class=\"word\">",
   "填入免费的 MW Learner's Dictionary API key 后，查词显示 MW 释义、例句和近反义词（点词可反查）。没有 key 也能用免费词典。key 只存在这台设备。申请：<a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a>（My Keys 里创建 Learner's key）。":"Add a free MW Learner's Dictionary API key and lookups will show MW definitions, examples and synonyms/antonyms (tap a word to look it back up). The free dictionary works without a key. The key stays on this device. Get one at: <a href=\"https://dictionaryapi.com/\" target=\"_blank\" rel=\"noopener\">dictionaryapi.com</a> (create a Learner's key under My Keys).",
   "已保存的 API key，已隐藏":"Saved API key, hidden",
   "编辑":"Edit",
@@ -1937,7 +1957,7 @@ function load(){
       }
     }
   }catch(e){}
-  return { words:[], deleted:{}, events:[], eventsClearedAt:0, settings:{ mwKey:"", github:{ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" } } };
+  return { words:[], deleted:{}, events:[], eventsClearedAt:0, settings:{ mwKey:"", mwCollegiateKey:"", github:{ repo:DEFAULT_GH_REPO, path:DEFAULT_GH_PATH, token:"" } } };
 }
 function saveLocal(){
   try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){}
@@ -3568,7 +3588,7 @@ function validateImportEntries(entries){
                          encodeURIComponent(e.word)+"&max=3")
       .then(function(data){
         return (data||[]).some(function(d){
-          return d && d.word===e.word && (d.score||0)>1000;
+          return d && d.word===e.word; // exact match = real word, however rare (GRE)
         });
       })
       .catch(function(){ return true; });
@@ -4345,8 +4365,11 @@ function flatMeanings(res){
    with spelling suggestions only — its way of saying "no such
    word". So an English single-word lookup now asks MW in parallel
    with the translation: entries back = real word, record as usual;
-   suggestions only (or an empty list) = spelling probably wrong —
-   show the warning + tappable suggestions and record NOTHING (no
+   suggestions only (or an empty list) = Learner's doesn't carry it,
+   which alone proves nothing (acrophobia, 2026-12-22): Datamuse is
+   then asked for an exact match — real word = record as usual;
+   no exact match either = spelling probably wrong — show the
+   warning + tappable suggestions and record NOTHING (no
    review plan, no 最近查过， no re-lookup forgetting event). Tapping
    a suggestion looks the correct spelling up and records that.
    Fail-open guards, so a real word is never blocked by accident:
@@ -4358,16 +4381,37 @@ function flatMeanings(res){
    session and shared with the dictionary card below, so checking
    costs no extra request. */
 var mwDataCache={}; // lowercased word -> Promise<raw MW JSON>
-function fetchMW(word,key){
-  if(!mwDataCache[word]){
-    var url="https://www.dictionaryapi.com/api/v3/references/learners/json/"+
+function fetchMW(word,key,ref){
+  ref=ref||"learners";
+  var cacheKey=ref==="learners" ? word : ref+":"+word;
+  if(!mwDataCache[cacheKey]){
+    var url="https://www.dictionaryapi.com/api/v3/references/"+ref+"/json/"+
             encodeURIComponent(word)+"?key="+encodeURIComponent(key);
-    mwDataCache[word]=fetchJSON(url).catch(function(e){
-      delete mwDataCache[word]; // a failed fetch may succeed next time
+    mwDataCache[cacheKey]=fetchJSON(url).catch(function(e){
+      delete mwDataCache[cacheKey]; // a failed fetch may succeed next time
       throw e;
     });
   }
-  return mwDataCache[word];
+  return mwDataCache[cacheKey];
+}
+function mwHasEntry(data){
+  return Array.isArray(data) && data.length && data[0] &&
+         typeof data[0]==="object";
+}
+var datamuseWordCache={}; // word -> Promise<boolean exact dictionary match>
+function datamuseExactWord(word){
+  if(!datamuseWordCache[word]){
+    datamuseWordCache[word]=fetchJSON(
+      "https://api.datamuse.com/words?sp="+encodeURIComponent(word)+"&max=10")
+      .then(function(data){
+        return (data||[]).some(function(d){ return d && d.word===word; });
+      })
+      .catch(function(e){
+        delete datamuseWordCache[word];
+        throw e;
+      });
+  }
+  return datamuseWordCache[word];
 }
 function mwSpellingCheck(text,dir,kind){
   var key=(state.settings.mwKey||"").trim();
@@ -4377,14 +4421,33 @@ function mwSpellingCheck(text,dir,kind){
   var check=fetchMW(word,key).then(function(data){
     if(Array.isArray(data) && data.length && data[0] &&
        typeof data[0]==="object")
-      return { missing:false, suggestions:[] };
+      return { missing:false, mwMissing:false, suggestions:[] };
     var sugg=(Array.isArray(data) ? data : [])
       .filter(function(s){ return typeof s==="string" && s; }).slice(0,5);
-    return { missing:true, suggestions:sugg };
+    /* MW Learner's not carrying a word is NOT proof of misspelling:
+       GRE words like acrophobia are real but absent from Learner's
+       (2026-12-22 false alarm). Only warn when Datamuse also has no
+       exact match; a Datamuse exact hit (any score — rare words
+       score low) means a real word, recorded normally. Datamuse
+       unreachable also fails open rather than blocking real words. */
+    var colKey=(state.settings.mwCollegiateKey||"").trim();
+    var corroborate=colKey
+      ? fetchMW(word,colKey,"collegiate").then(mwHasEntry,function(){ return false; })
+          .then(function(inCol){
+            return inCol ? true : datamuseExactWord(word);
+          })
+      : datamuseExactWord(word);
+    return corroborate.then(function(isReal){
+      return isReal
+        ? { missing:false, mwMissing:true, suggestions:[] }
+        : { missing:true, mwMissing:true, suggestions:sugg };
+    },function(){
+      return { missing:false, mwMissing:true, suggestions:[] };
+    });
   },function(){
-    return { missing:false, suggestions:[] }; // MW failed: fail open
+    return { missing:false, mwMissing:false, suggestions:[] }; // MW failed: fail open
   });
-  return withTimeout(check,6000,{ missing:false, suggestions:[] });
+  return withTimeout(check,6000,{ missing:false, mwMissing:false, suggestions:[] });
 }
 
 /* source: "direct" (typed/voice + 翻译）, "photo" / "dict" (word met
@@ -5215,27 +5278,39 @@ function loadDict(english){
   box.innerHTML=tr('<h3>英文释义</h3><p style="color:var(--muted);margin:10px 0 0">查询中…</p>');
   box.classList.add("show");
   var key=(state.settings.mwKey||"").trim();
+  var colKey=(state.settings.mwCollegiateKey||"").trim();
   if(key){
-    loadMW(word,key,reqId).catch(function(){
-      if(reqId===dictReqId) return loadFreeDict(word,true,reqId);
+    loadMW(word,key,reqId,"learners").catch(function(){
+      if(reqId!==dictReqId) return;
+      if(colKey) return loadMW(word,colKey,reqId,"collegiate")
+        .catch(function(){ if(reqId===dictReqId) return loadFreeDict(word,"wiktionary",reqId); });
+      return loadFreeDict(word,"wiktionary",reqId);
+    });
+  }else if(colKey){
+    loadMW(word,colKey,reqId,"collegiate").catch(function(){
+      if(reqId===dictReqId) return loadFreeDict(word,"wiktionary",reqId);
     });
   }else{
     loadFreeDict(word,false,reqId);
   }
 }
-function loadMW(word,key,reqId){
+function loadMW(word,key,reqId,ref){
+  ref=ref||"learners";
   // fetchMW shares the spelling check's cached response, so the
   // dictionary card costs no second MW request for the same word.
-  return fetchMW(word,key).then(function(data){
+  return fetchMW(word,key,ref).then(function(data){
     if(reqId!==dictReqId) return;
     var box=document.getElementById("dict");
-    if(!Array.isArray(data) || !data.length || typeof data[0]==="string"){
-      box.innerHTML=tr('<h3>Merriam-Webster 释义</h3><p style="color:var(--muted);margin:10px 0 0">MW 词典里没有找到 “')+esc(word)+'”'+
-        (Array.isArray(data)&&data.length ? tr('，你是不是想查：')+linkifyDefText(data.slice(0,5).join(tr("、")),word) : '')+tr('。</p>')+
-        '<div id="relatedBox"></div>';
-      attachDefWords(box);
-      attachRelated(reqId,[]);
-      return;
+    if(!mwHasEntry(data)){
+      /* Learner's missing -> Collegiate (if key) -> Wiktionary.
+         Collegiate missing -> Wiktionary. Neither is a spelling
+         verdict; the guard above already decided that. */
+      var colKey=(state.settings.mwCollegiateKey||"").trim();
+      if(ref==="learners" && colKey)
+        return loadMW(word,colKey,reqId,"collegiate").catch(function(){
+          if(reqId===dictReqId) return loadFreeDict(word,"wiktionary",reqId);
+        });
+      return loadFreeDict(word,"wiktionary",reqId);
     }
     var entries=data.filter(function(e){return e && e.shortdef && e.shortdef.length;}).slice(0,3);
     if(!entries.length) throw new Error("mw-empty");
@@ -5255,7 +5330,9 @@ function loadMW(word,key,reqId){
     var extras={ examples:[], also:[] };
     entries.forEach(function(e){ collectMWExtras(e,extras); });
     var examples=extras.examples.slice(0,3);
-    var html=tr('<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">')+esc(hw)+'</span>'+
+    var html=tr(ref==="collegiate"
+      ? '<h3>MW Collegiate 释义</h3><div class="head"><span class="word">'
+      : '<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">')+esc(hw)+'</span>'+
       '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phonText)+'</span>'+
       tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
     entries.forEach(function(e){
@@ -5293,7 +5370,9 @@ function loadFreeDict(word,mwFailed,reqId){
         });
       });
       examples=examples.slice(0,3);
-      var html=tr('<h3>英文释义</h3><div class="head"><span class="word">')+esc(entry.word||word)+'</span>'+
+      var html=tr(mwFailed==="wiktionary"
+        ? '<h3>Wiktionary 释义</h3><div class="head"><span class="word">'
+        : '<h3>英文释义</h3><div class="head"><span class="word">')+esc(entry.word||word)+'</span>'+
         '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phon)+'</span>'+
         tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
@@ -5303,9 +5382,10 @@ function loadFreeDict(word,mwFailed,reqId){
           }).join("")+"</ol>";
       });
       html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>'+
+        (mwFailed==="wiktionary" ? "" :
         '<div class="src">'+(mwFailed
           ? tr('Merriam-Webster 查询没成功（key 可能不对或已达上限），先显示免费词典释义与例句。')
-          : tr('在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。'))+'</div>';
+          : tr('在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。'))+'</div>');
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
       if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
@@ -7743,7 +7823,7 @@ var mwKeyEl=document.getElementById("mwKey");
    just dismisses the keyboard, same rule as every other input —
    saving stays on the 保存 buttons, so Enter never saves a
    half-pasted key/token. IME composition Enter belongs to the IME. */
-["mwKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
+["mwKey","mwColKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
   var el=document.getElementById(id);
   el.addEventListener("keydown",function(e){
     if(e.isComposing || e.keyCode===229) return;
@@ -7804,6 +7884,56 @@ document.getElementById("saveKey").addEventListener("click",function(){
   state.settings.mwKey=val;
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
   save(); renderKeyState();
+  toast(tr("key 已保存，已隐藏"));
+});
+var mwColKeyEl=document.getElementById("mwColKey");
+var mwColKeyEditing=false;
+function renderColKeyState(){
+  var hasKey=!!(state.settings.mwCollegiateKey||"").trim();
+  var showSaved=hasKey && !mwColKeyEditing;
+  document.getElementById("mwColKeySaved").hidden=!showSaved;
+  document.getElementById("mwColKeyEdit").hidden=showSaved;
+  document.getElementById("mwColKeyEditActions").hidden=!(hasKey && mwColKeyEditing);
+  if(showSaved) mwColKeyEl.value="";
+  mwColKeyEl.placeholder=hasKey ? tr("粘贴新 API key") : tr("粘贴 MW Collegiate key");
+  document.getElementById("colKeyState").textContent = showSaved
+    ? tr("已保存 Collegiate key，Learner's 没收录时显示 MW Collegiate 释义。")
+    : (hasKey ? tr("原 key 不会显示。粘贴新 key 保存后同样隐藏；不改点取消。")
+              : tr("还没有 Collegiate key，Learner's 没收录时显示免费 Wiktionary 释义。"));
+}
+var clearColKeyBtn=document.getElementById("clearColKey"), clearColKeyTimer=null;
+function resetClearColKeyBtn(){
+  clearTimeout(clearColKeyTimer);
+  clearColKeyBtn.classList.remove("confirming");
+  clearColKeyBtn.textContent=tr("清除原 key");
+}
+document.getElementById("editColKey").addEventListener("click",function(){
+  mwColKeyEditing=true; mwColKeyEl.value=""; resetClearColKeyBtn(); renderColKeyState();
+});
+document.getElementById("cancelColKeyEdit").addEventListener("click",function(){
+  mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn(); renderColKeyState();
+});
+clearColKeyBtn.addEventListener("click",function(){
+  if(!clearColKeyBtn.classList.contains("confirming")){
+    clearColKeyBtn.classList.add("confirming");
+    clearColKeyBtn.textContent=tr("确认清除原 key？");
+    clearColKeyTimer=setTimeout(resetClearColKeyBtn,3500);
+    return;
+  }
+  state.settings.mwCollegiateKey="";
+  mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn();
+  save(); renderColKeyState();
+  toast(tr("key 已清除"));
+});
+document.getElementById("saveColKey").addEventListener("click",function(){
+  var val=mwColKeyEl.value.trim();
+  if(!val){
+    toast(state.settings.mwCollegiateKey ? tr("还没粘贴新 key，原 key 还在") : tr("先粘贴 key 再保存"));
+    return;
+  }
+  state.settings.mwCollegiateKey=val;
+  mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn();
+  save(); renderColKeyState();
   toast(tr("key 已保存，已隐藏"));
 });
 document.getElementById("exportBtn").addEventListener("click",function(){
@@ -8432,6 +8562,7 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   // first. Saved secrets are not in the inputs any more, so an empty
   // input means "keep the saved one", never "clear it".
   var mwKey=mwKeyEl.value.trim() || (state.settings.mwKey||"").trim();
+  var mwColKey=mwColKeyEl.value.trim() || (state.settings.mwCollegiateKey||"").trim();
   var repo=document.getElementById("ghRepo").value.trim() || DEFAULT_GH_REPO;
   var token=document.getElementById("ghToken").value.trim() || ghConfig().token;
   var path=document.getElementById("ghPath").value.trim() || DEFAULT_GH_PATH;
@@ -8439,17 +8570,20 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
     renderSetupState(tr("仓库格式不对，要写成 用户名/仓库名，例如 alvas/word-review-data。改好再生成。"),true);
     return;
   }
-  if(!mwKey && !token){
+  if(!mwKey && !mwColKey && !token){
     renderSetupState(tr("还没有可打包的设置。先在上面粘贴 MW key 或 GitHub 令牌并保存，再生成链接。"),true);
     return;
   }
   state.settings.mwKey=mwKey;
+  state.settings.mwCollegiateKey=mwColKey;
   state.settings.github={ repo:repo, path:path, token:token };
   mwKeyEditing=false; mwKeyEl.value=""; resetClearKeyBtn();
+  mwColKeyEditing=false; mwColKeyEl.value=""; resetClearColKeyBtn();
   ghTokenEditing=false; document.getElementById("ghToken").value="";
-  saveLocal(); renderKeyState(); renderGhForm();
+  saveLocal(); renderKeyState(); renderColKeyState(); renderGhForm();
   var payload={ v:1 };
   if(mwKey) payload.mwKey=mwKey;
+  if(mwColKey) payload.mwCollegiateKey=mwColKey;
   if(repo && token) payload.github={ repo:repo, path:path, token:token };
   var link=setupLinkBase()+"#setup="+b64urlEncode(JSON.stringify(payload));
   var box=document.getElementById("setupLinkBox");
@@ -8457,6 +8591,7 @@ document.getElementById("genSetupLink").addEventListener("click",function(){
   box.classList.add("show");
   var included=[];
   if(mwKey) included.push("MW key");
+  if(mwColKey) included.push("MW Collegiate key");
   if(repo && token) included.push(tr("GitHub 仓库和令牌"));
   renderSetupState(tr("已生成，包含 ")+included.join(tr("、"))+tr("。复制后存到你自己的备忘录里，当密码保管，别分享。")+
     (repo && !token ? tr("注意：GitHub 令牌是空的，这条链接不带同步设置。") : ""),false,true);
@@ -8491,6 +8626,10 @@ function applySetupLink(){
   if(typeof data.mwKey==="string" && data.mwKey.trim() && data.mwKey.length<=200){
     state.settings.mwKey=data.mwKey.trim();
     applied.push("MW key");
+  }
+  if(typeof data.mwCollegiateKey==="string" && data.mwCollegiateKey.trim() && data.mwCollegiateKey.length<=200){
+    state.settings.mwCollegiateKey=data.mwCollegiateKey.trim();
+    applied.push("MW Collegiate key");
   }
   var g=data.github;
   if(g && typeof g==="object" &&
@@ -8565,6 +8704,7 @@ if(repairKnownBadTranslations()) saveLocal();
 var setupApplied=applySetupLink();
 updateDir();
 renderKeyState();
+renderColKeyState();
 renderGhForm();
 renderRecent();
 refreshBadge();
@@ -8955,7 +9095,7 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
   }],
   ["设置页输入框按完成键（Enter）收键盘不触发保存；组字时不收",function(){
     showPage("settings");
-    ["mwKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
+    ["mwKey","mwColKey","ghRepo","ghToken","ghPath","setupLinkText"].forEach(function(id){
       var el=document.getElementById(id);
       eq(el.getAttribute("enterkeyhint"),"done",
          id+" 键盘回车键应是完成键");
@@ -9214,7 +9354,7 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
     var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey;
     save=function(){};
     state.settings.mwKey="test-key";
-    delete mwDataCache.decible; delete mwDataCache.decibel;
+    delete mwDataCache.decible; delete mwDataCache.decibel; delete datamuseWordCache.decible;
     phoneticCache.decible=""; phoneticCache.decibel="";
     fetchJSON=function(url){
       if(url.indexOf("dictionaryapi.com")>=0 && url.indexOf("/decible?")>=0)
@@ -9222,6 +9362,8 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
       if(url.indexOf("dictionaryapi.com")>=0 && url.indexOf("/decibel?")>=0)
         return Promise.resolve([{hwi:{hw:"decibel"},fl:"noun",
           shortdef:["a unit for measuring how loud a sound is"]}]);
+      if(url.indexOf("api.datamuse.com")>=0)
+        return Promise.resolve([{word:"decibel",score:5000}]);
       if(url.indexOf("translate.googleapis.com")>=0){
         var q=decodeURIComponent(url.split("&q=")[1]||"");
         return Promise.resolve([[ [q==="decibel"?"分贝":"分数",q] ]]);
@@ -9263,6 +9405,109 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
+  ["拼写守卫：MW未收录不等于拼错（acrophobia不警告正常记录、MW文案中性、导入不标可疑）",function(){
+    var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey,
+        origColKey=state.settings.mwCollegiateKey;
+    save=function(){};
+    state.settings.mwKey="test-key"; state.settings.mwCollegiateKey="";
+    delete mwDataCache.acrophobia; delete datamuseWordCache.acrophobia;
+    delete freeDictCache.acrophobia;
+    phoneticCache.acrophobia="";
+    fetchJSON=function(url){
+      if(url.indexOf("dictionaryapi.com")>=0)
+        return Promise.resolve(["agoraphobia","homophobia","xenophobia"]);
+      if(url.indexOf("api.datamuse.com")>=0)
+        return Promise.resolve([{word:"acrophobia",score:12}]); // rare GRE word, low score
+      if(url.indexOf("api.dictionaryapi.dev")>=0)
+        return Promise.resolve([{word:"acrophobia",meanings:[
+          {partOfSpeech:"noun",definitions:[{definition:"Fear of heights."}]}]}]);
+      if(url.indexOf("translate.googleapis.com")>=0)
+        return Promise.resolve([[ ["恐高症","acrophobia"] ]]);
+      return Promise.reject(new Error("offline-stub"));
+    };
+    function cleanup(){
+      fetchJSON=orig; save=origSave; state.settings.mwKey=origKey;
+      state.settings.mwCollegiateKey=origColKey;
+      delete mwDataCache.acrophobia; delete datamuseWordCache.acrophobia;
+      delete freeDictCache.acrophobia;
+    }
+    showPage("lookup"); resetChain();
+    qEl.value="acrophobia"; updateDir();
+    doTranslate();
+    return tick().then(tick).then(tick).then(tick).then(function(){
+      var box=document.getElementById("result");
+      assert(box.textContent.indexOf("拼写可能错了")<0,
+             "acrophobia 被误报拼错："+box.textContent);
+      assert(box.textContent.indexOf("你是不是想查")<0,"真词还给拼写建议");
+      assert(state.words.some(function(w){
+        return w.input.trim().toLowerCase()==="acrophobia"; }),
+        "acrophobia 没正常记入复习");
+      var dict=document.getElementById("dict");
+      assert(dict.textContent.indexOf("Wiktionary 释义")>=0 &&
+             dict.textContent.indexOf("Fear of heights")>=0,
+             "没 fallback 到 Wiktionary 释义："+dict.textContent);
+      assert(dict.textContent.indexOf("你是不是想查")<0,
+             "MW 区还给想查建议");
+      state.words=state.words.filter(function(w){
+        return w.input.trim().toLowerCase()!=="acrophobia"; });
+      var entries=parseWordListText("acrophobia [x] n. 恐高症");
+      return validateImportEntries(entries);
+    }).then(function(es){
+      assert(!es[0].suspect && es[0].checked,
+             "导入预览把 acrophobia 标拼写可疑了");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["MW Collegiate fallback：Learner's没收录查Collegiate显示释义、守卫不警告、key掩码保存",function(){
+    var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey,
+        origColKey=state.settings.mwCollegiateKey;
+    save=function(){};
+    state.settings.mwKey="test-key"; state.settings.mwCollegiateKey="col-key";
+    delete mwDataCache.acrophobia; delete mwDataCache["collegiate:acrophobia"];
+    delete datamuseWordCache.acrophobia; delete freeDictCache.acrophobia;
+    phoneticCache.acrophobia="";
+    var sawCollegiate=false;
+    fetchJSON=function(url){
+      if(url.indexOf("/references/collegiate/")>=0){
+        sawCollegiate=true;
+        return Promise.resolve([{hwi:{hw:"acrophobia"},fl:"noun",
+          shortdef:["abnormal dread of being in high places"]}]);
+      }
+      if(url.indexOf("dictionaryapi.com")>=0)
+        return Promise.resolve(["agoraphobia","homophobia"]);
+      if(url.indexOf("api.datamuse.com")>=0)
+        return Promise.resolve([]); // Collegiate alone must corroborate
+      if(url.indexOf("translate.googleapis.com")>=0)
+        return Promise.resolve([[ ["恐高症","acrophobia"] ]]);
+      return Promise.reject(new Error("offline-stub"));
+    };
+    function cleanup(){
+      fetchJSON=orig; save=origSave; state.settings.mwKey=origKey;
+      state.settings.mwCollegiateKey=origColKey;
+      delete mwDataCache.acrophobia; delete mwDataCache["collegiate:acrophobia"];
+      delete datamuseWordCache.acrophobia; delete freeDictCache.acrophobia;
+      mwColKeyEditing=false; mwColKeyEl.value=""; renderColKeyState();
+    }
+    showPage("lookup"); resetChain();
+    qEl.value="acrophobia"; updateDir();
+    doTranslate();
+    return tick().then(tick).then(tick).then(tick).then(function(){
+      assert(sawCollegiate,"没查 Collegiate");
+      assert(document.getElementById("result").textContent
+               .indexOf("拼写可能错了")<0,"Collegiate 有词还警告拼错");
+      var dict=document.getElementById("dict");
+      assert(dict.textContent.indexOf("MW Collegiate 释义")>=0 &&
+             dict.textContent.indexOf("abnormal dread")>=0,
+             "没显示 MW Collegiate 释义："+dict.textContent);
+      // Settings: saved Collegiate key masked, never in input
+      mwColKeyEditing=false; renderColKeyState();
+      assert(!document.getElementById("mwColKeySaved").hidden,
+             "Collegiate key 保存后没显示掩码行");
+      eq(mwColKeyEl.value,"","Collegiate key 留在输入框里了");
+      eq(mwColKeyEl.type,"password","Collegiate key 输入框应掩码");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
   ["MW 查不到但已有旧错词记录：重查不计数、不记遗忘，警告里可删",function(){
     var orig=fetchJSON, origSave=save, origKey=state.settings.mwKey;
     save=function(){};
@@ -9275,6 +9520,8 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
     fetchJSON=function(url){
       if(url.indexOf("dictionaryapi.com")>=0)
         return Promise.resolve(["decibel","decibels"]);
+      if(url.indexOf("api.datamuse.com")>=0)
+        return Promise.resolve([{word:"decibel",score:5000}]);
       if(url.indexOf("translate.googleapis.com")>=0)
         return Promise.resolve([[ ["分数","decible"] ]]);
       return Promise.reject(new Error("offline-stub"));
@@ -12412,6 +12659,7 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
       ghToken:document.getElementById("ghToken").value,
       ghPath:document.getElementById("ghPath").value,
       mwKeyValue:mwKeyEl.value, mwKeyEditing:mwKeyEditing,
+      mwColKeyValue:mwColKeyEl.value, mwColKeyEditing:mwColKeyEditing,
       ghTokenEditing:ghTokenEditing,
       scrollTop:document.getElementById("scrollWrap").scrollTop,
       els:["result","dict","chainBar","photoPanel","voicePanel","recentBox",
@@ -12458,6 +12706,7 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
     // Secret fields: back to exactly the mask/edit state (and any
     // unsaved typed replacement) from before the tests ran.
     mwKeyEditing=!!s.mwKeyEditing; renderKeyState(); mwKeyEl.value=s.mwKeyValue||"";
+    mwColKeyEditing=!!s.mwColKeyEditing; renderColKeyState(); mwColKeyEl.value=s.mwColKeyValue||"";
     ghTokenEditing=!!s.ghTokenEditing; renderGhTokenState();
     document.getElementById("ghToken").value=s.ghToken||"";
     wrap.scrollTop=s.scrollTop;
