@@ -5294,6 +5294,18 @@ function loadDict(english){
     loadFreeDict(word,false,reqId);
   }
 }
+/* Dictionary-card headword key: a phrase lookup (冬至 -> "winter
+   solstice") can land on a single-word entry (sol·stice). The IPA,
+   its async fill (data-en) and the speaker must follow the entry's
+   actual headword, never the phrase that was queried — otherwise
+   the card shows the whole phrase's IPA beside one word
+   (2026-12-22). Falls back to the queried word when the entry
+   carries no usable headword. */
+function dictHeadKey(word,hw){
+  var clean=String(hw||"").replace(/[*·]/g,"").trim().toLowerCase()
+    .replace(/[^a-z' -]/g,"").replace(/\s+/g," ").trim();
+  return clean || word;
+}
 function loadMW(word,key,reqId,ref){
   ref=ref||"learners";
   // fetchMW shares the spelling check's cached response, so the
@@ -5316,15 +5328,17 @@ function loadMW(word,key,reqId,ref){
     if(!entries.length) throw new Error("mw-empty");
     var head=entries[0];
     var hw=(head.hwi&&head.hwi.hw||word).replace(/\*/g,"·");
-    // First MW pronunciation on any entry (the head entry sometimes
-    // carries none); shown until the IPA arrives, and kept as the
-    // fallback when no IPA exists for the word.
+    var headKey=dictHeadKey(word,hw);
+    // First MW pronunciation among entries for THIS headword (the
+    // head entry sometimes carries none); shown until the IPA
+    // arrives, and kept as the fallback when no IPA exists.
     var pr="";
     entries.forEach(function(e){
       if(pr || !e.hwi || !e.hwi.prs) return;
+      if(dictHeadKey(word,e.hwi.hw)!==headKey) return;
       e.hwi.prs.forEach(function(p){ if(!pr && p && p.mw) pr=p.mw; });
     });
-    var ipa=phoneticCache[word];
+    var ipa=phoneticCache[headKey];
     var phonText=(ipa!==undefined && ipa) ? ipa
       : (pr ? "\\ "+pr+" \\" : (ipa===undefined ? tr("音标…") : ""));
     var extras={ examples:[], also:[] };
@@ -5333,7 +5347,7 @@ function loadMW(word,key,reqId,ref){
     var html=tr(ref==="collegiate"
       ? '<h3>MW Collegiate 释义</h3><div class="head"><span class="word">'
       : '<h3>Merriam-Webster 释义</h3><div class="head"><span class="word">')+esc(hw)+'</span>'+
-      '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phonText)+'</span>'+
+      '<span class="phon js-dict-phon" data-en="'+esc(headKey)+'">'+esc(phonText)+'</span>'+
       tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
     entries.forEach(function(e){
       html+='<div class="pos">'+esc(e.fl||"")+'</div><ol>'+
@@ -5344,11 +5358,11 @@ function loadMW(word,key,reqId,ref){
     html+=examplesHtml(examples,word)+'<div id="relatedBox"></div>';
     box.innerHTML=html;
     var sb=document.getElementById("speakDict");
-    if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+    if(sb) sb.addEventListener("click",function(){ speak(headKey,"en-US"); });
     attachDefWords(box);
     attachExamples(examples,reqId);
     attachRelated(reqId,extras.also);
-    if(ipa===undefined) loadPhonetic(word); // swap MW \…\ for IPA when it lands
+    if(ipa===undefined) loadPhonetic(headKey); // swap MW \…\ for IPA when it lands
   });
 }
 function loadFreeDict(word,mwFailed,reqId){
@@ -5357,11 +5371,12 @@ function loadFreeDict(word,mwFailed,reqId){
     .then(function(data){
       if(reqId!==dictReqId) return;
       var entry=data[0];
+      var headKey=dictHeadKey(word,entry.word);
       var ipa=pickIPA(data); // US pronunciation preferred, same as result card
       var phon=ipa ? "/"+ipa+"/" : "";
-      if(phon && phoneticCache[word]===undefined){
-        phoneticCache[word]=phon;
-        fillPhoneticEls(word,phon);
+      if(phon && phoneticCache[headKey]===undefined){
+        phoneticCache[headKey]=phon;
+        fillPhoneticEls(headKey,phon);
       }
       var examples=[];
       (entry.meanings||[]).slice(0,3).forEach(function(m){
@@ -5373,7 +5388,7 @@ function loadFreeDict(word,mwFailed,reqId){
       var html=tr(mwFailed==="wiktionary"
         ? '<h3>Wiktionary 释义</h3><div class="head"><span class="word">'
         : '<h3>英文释义</h3><div class="head"><span class="word">')+esc(entry.word||word)+'</span>'+
-        '<span class="phon js-dict-phon" data-en="'+esc(word)+'">'+esc(phon)+'</span>'+
+        '<span class="phon js-dict-phon" data-en="'+esc(headKey)+'">'+esc(phon)+'</span>'+
         tr('<button class="icon-btn" id="speakDict" aria-label="朗读单词">')+ICONS.speaker+'</button></div>';
       (entry.meanings||[]).slice(0,3).forEach(function(m){
         html+='<div class="pos">'+esc(m.partOfSpeech||"")+'</div><ol>'+
@@ -5388,7 +5403,7 @@ function loadFreeDict(word,mwFailed,reqId){
           : tr('在「设置」里填入免费的 Merriam-Webster API key，就能换成 MW 官方释义和例句。'))+'</div>');
       box.innerHTML=html;
       var sb=document.getElementById("speakDict");
-      if(sb) sb.addEventListener("click",function(){ speak(word,"en-US"); });
+      if(sb) sb.addEventListener("click",function(){ speak(headKey,"en-US"); });
       attachDefWords(box);
       attachExamples(examples,reqId);
       attachRelated(reqId,[]);
@@ -9347,6 +9362,53 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
       assert(box.textContent.indexOf("释义和例句里的词都可以点")<0,"说明文字又回来了");
       assert(box.textContent.indexOf("释义与例句来自")<0,"来源说明又回来了");
       assert(box.textContent.indexOf("Datamuse")<0,"来源说明又回来了");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
+  }],
+  ["MW音标跟随当前词：冬至→winter solstice的MW卡只显示solstice音标，查询链切换跟随",function(){
+    var orig=fetchJSON, origRelated=dictRelatedPromise;
+    var phrasePhon="/ˈwɪntə ˈsɒl.stɪs/", solPhon="/ˈsɒl.stɪs/",
+        eqPhon="/ɪˈkweɪ.tər/";
+    phoneticCache["winter solstice"]=phrasePhon;
+    phoneticCache["solstice"]=solPhon;
+    phoneticCache["equator"]=eqPhon;
+    delete mwDataCache["winter solstice"]; delete mwDataCache["equator"];
+    fetchJSON=function(url){
+      if(url.indexOf("/equator?")>=0)
+        return Promise.resolve([{hwi:{hw:"equa*tor",prs:[{mw:"i-ˈkwā-tər"}]},
+          fl:"noun",shortdef:["an imaginary circle around the earth"]}] );
+      return Promise.resolve([{hwi:{hw:"sol*stice",prs:[{mw:"ˈsäl-stəs"}]},
+        fl:"noun",
+        shortdef:["one of the two times during the year when the sun is farthest north or south of the equator"]}] );
+    };
+    dictRelatedPromise=Promise.resolve({syn:[],ant:[]});
+    function cleanup(){
+      fetchJSON=orig; dictRelatedPromise=origRelated;
+      delete mwDataCache["winter solstice"]; delete mwDataCache["equator"];
+      delete phoneticCache["winter solstice"];
+      delete phoneticCache["solstice"]; delete phoneticCache["equator"];
+    }
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"冬至",translation:"winter solstice",
+                mainText:"winter solstice",dir:"zh-en",kind:"word",
+                alternatives:[],groups:[],translit:""};
+    renderResult(mkWord("test-result","冬至","winter solstice"));
+    eq(document.getElementById("resultPhon").textContent,phrasePhon,
+       "结果卡短语音标不该变");
+    return loadMW("winter solstice","test-key",++dictReqId).then(tick).then(function(){
+      var box=document.getElementById("dict");
+      var phon=box.querySelector(".js-dict-phon");
+      assert(box.querySelector(".head .word").textContent.indexOf("sol")>=0,
+             "MW 词头不是 solstice");
+      eq(phon.textContent,solPhon,"MW 卡串了 winter solstice 的音标");
+      assert(phon.textContent.indexOf("wɪntə")<0,"MW 音标还含 winter 部分");
+      eq(phon.dataset.en,"solstice","MW 音标异步填充键不是当前词头");
+      // 查询链切到 equator：音标必须跟着换成 equator 的
+      return loadMW("equator","test-key",++dictReqId);
+    }).then(tick).then(function(){
+      var phon=document.querySelector("#dict .js-dict-phon");
+      eq(phon.textContent,eqPhon,"切到 equator 后音标没跟随");
+      eq(phon.dataset.en,"equator","equator 音标键不对");
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
