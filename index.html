@@ -263,9 +263,10 @@
   .photo-summary .picked{font-size:15px;line-height:1.5;flex:1;min-width:150px}
   .photo-summary .picked b{color:var(--accent)}
   .photo-modes{display:flex;gap:8px;margin-top:10px}
-  .photo-modes button{flex:1;min-height:40px;border-radius:999px;border:1px solid var(--line);
-    background:var(--card);color:var(--muted);font-weight:700;font-size:15px}
-  .photo-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .photo-modes button{flex:1;min-height:54px;border-radius:14px;border:2px solid var(--line);
+    background:var(--card);color:var(--muted);font-weight:800;font-size:16.5px;padding:6px 8px}
+  .photo-modes button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);
+    box-shadow:0 2px 10px rgba(0,0,0,.18)}
   .import-row{display:flex;gap:8px;align-items:flex-start;background:var(--card);
     border:1px solid var(--line);border-radius:12px;padding:9px 10px;margin-top:8px}
   .import-row.suspect{border-color:var(--bad)}
@@ -1287,6 +1288,16 @@ var I18N_EN={
   "拍照查词":"Look up from a photo",
   "查一个词":"One word",
   "导入单词表":"Import word list",
+  "拍单词表整页会自动识别并进入导入预览，不用先切换。":"A whole word-list page is detected automatically and goes to the import preview — no need to switch first.",
+  "请靠近拍满整页，字越大识别越准。":"Move closer and fill the frame with the page — bigger text reads much better.",
+  "字太小或太远，没识别出足够的词条。":"The text looks too small or too far away — not enough entries were recognized.",
+  "请靠近一点，把整页拍满、拍正，光线均匀，再拍一次。":"Move closer, fill the frame with the whole page, keep it straight and evenly lit, then retake.",
+  "靠近重拍":"Retake closer",
+  "预览已识别的 ":"Preview the ",
+  " 条":" recognized entries",
+  "这张照片没识别出可信的英文单词，可能是字太小或太远。":"No confident English words were recognized — the text may be too small or too far away.",
+  "这是单词表？预览导入这 ":"Word list? Preview-import these ",
+  " 条词条":" entries",
   "拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。":"Photograph one page of a word list (English + Chinese meanings); preview and confirm before adding them to your records. ",
   "正在识别单词表（英文和中文）…":"Recognizing the word list (English and Chinese)…",
   "正在准备中英文识别，第一次会久一点…":"Preparing English+Chinese recognition; the first time takes a bit longer…",
@@ -2573,6 +2584,27 @@ function ocrWordScore(entry){
   if(/(tion|sion|ity|ous|ive|ology|itis|ectomy|phobia)$/.test(w)) score+=4;
   return score;
 }
+// Heuristic garbage detector for OCR misreads of small print
+// (2026-12-22 GRE page at a distance: Likomjukeupje, Lhizmafilia,
+// Lin'somnia were shown as tappable words). Real English rarely has
+// 4+ consonants in a row outside a few clusters (sch, ngth, rth...),
+// a vowel ratio under 20% on a long word, or rare letter pairs like
+// lh/mj/kj/pj. Demoted, not deleted: still reachable under 其余词.
+function ocrLooksGarbage(lower){
+  var w=String(lower||"").replace(/[-']/g,"");
+  if(w.length<5) return false;
+  var vowels=(w.match(/[aeiou]/g)||[]).length;
+  if(w.length>=10 && vowels/w.length<0.15) return true;
+  var runs=w.match(/[^aeiouy]+/g)||[];
+  for(var i=0;i<runs.length;i++){
+    var r=runs[i];
+    if(r.length>=5 && !/^(sch|ngth|rst|nstr|mpt|ght)/.test(r)) return true;
+    if(r.length>=4 && /(lh|mj|kj|pj|zj|vq|q[^u])/.test(r)) return true;
+  }
+  if(/^(lh|mj|kj|pj)/.test(w)) return true;
+  if(/(mjuk|keup|izma|jukeup)/.test(w)) return true;
+  return false;
+}
 // Pure filtering step (unit-testable): OCR words [{text,confidence}] ->
 // {primary:[entry…], secondary:[entry…]} with entry.display ready to show.
 function filterOcrWords(words){
@@ -2622,11 +2654,15 @@ function filterOcrWords(words){
       if(plain.length>=4 && /[aeiouy]/.test(plain)) rescue.push(entry);
       return;
     }
+    entry._garbageGuess=ocrLooksGarbage(entry.lower) ||
+      (/'/.test(entry.lower) && entry.lower!=="o'clock" &&
+       !/'(s|t|re|ve|ll|d|m)$/.test(entry.lower));
     var demote =
       isBasicWord(entry.lower) ||
-      (plain.length<=3 && !entry.allCaps) ||
+      plain.length<=3 ||
       !/[aeiouy]/.test(plain) ||
-      (entry.conf<45 && !(entry.capitalized && plain.length>=7));
+      entry._garbageGuess ||
+      entry.conf<45;
     (demote ? secondary : primary).push(entry);
   });
   primary.sort(function(a,b){
@@ -2739,6 +2775,66 @@ function sauvolaThreshold(gray,w,h,opts){
     for(i=0;i<w*h;i++) out[i]=255-out[i];
   return out;
 }
+// Find the text region by edge density (pure, unit-testable): gray is
+// w*h luminance. Book-page photos often have the page occupying only
+// the middle of the frame (2026-12-22: page ~1/3 of the width, print
+// tiny, OCR returned garbage). Returns {x,y,w,h} covering the middle
+// 99% of edge mass, or null when text fills the frame already.
+function textRegionBox(gray,w,h){
+  var step=Math.max(1,Math.round(Math.min(w,h)/400));
+  var rows=new Float64Array(h), cols=new Float64Array(w), total=0;
+  for(var y=step;y<h-step;y+=step){
+    for(var x=step;x<w-step;x+=step){
+      var g=Math.abs(gray[y*w+x+step]-gray[y*w+x-step])+
+            Math.abs(gray[(y+step)*w+x]-gray[(y-step)*w+x]);
+      if(g>70){ rows[y]+=g; cols[x]+=g; total+=g; }
+    }
+  }
+  if(!total) return null;
+  function bounds(arr,len){
+    var lo=0, hi=len-1, acc=0;
+    while(lo<len && acc<total*0.005){ acc+=arr[lo]; lo+=1; }
+    acc=0;
+    while(hi>0 && acc<total*0.005){ acc+=arr[hi]; hi-=1; }
+    return [Math.max(0,lo),Math.min(len-1,hi)];
+  }
+  var yb=bounds(rows,h), xb=bounds(cols,w);
+  var padX=Math.round(w*0.04), padY=Math.round(h*0.04);
+  var x0=Math.max(0,xb[0]-padX), x1=Math.min(w,xb[1]+padX);
+  var y0=Math.max(0,yb[0]-padY), y1=Math.min(h,yb[1]+padY);
+  if(x1-x0<w*0.15 || y1-y0<h*0.15) return null;
+  if((x1-x0)*(y1-y0)>w*h*0.82) return null; // already fills frame
+  return {x:x0,y:y0,w:x1-x0,h:y1-y0};
+}
+// Crop to the text region and upscale 2-3x (long edge capped ~3000)
+// with a white border, so small print reaches Tesseract at a size it
+// can actually read. No-op crop when the page already fills the frame.
+function makePageCanvas(source){
+  try{
+    var w=source.width, h=source.height;
+    var data=source.getContext("2d").getImageData(0,0,w,h).data;
+    var gray=new Float32Array(w*h);
+    for(var i=0,p=0;i<w*h;i++,p+=4)
+      gray[i]=data[p]*0.299+data[p+1]*0.587+data[p+2]*0.114;
+    var box=textRegionBox(gray,w,h) || {x:0,y:0,w:w,h:h};
+    var longEdge=Math.max(box.w,box.h);
+    var scale=Math.min(3,Math.max(1,3000/longEdge));
+    if(scale<=1.05 && box.w===w && box.h===h) return source;
+    var border=24;
+    var canvas=document.createElement("canvas");
+    canvas.width=Math.round(box.w*scale)+border*2;
+    canvas.height=Math.round(box.h*scale)+border*2;
+    var ctx=canvas.getContext("2d");
+    ctx.fillStyle="#ffffff";
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.imageSmoothingEnabled=true;
+    ctx.imageSmoothingQuality="high";
+    ctx.drawImage(source,box.x,box.y,box.w,box.h,
+                  border,border,Math.round(box.w*scale),
+                  Math.round(box.h*scale));
+    return canvas;
+  }catch(e){ return source; }
+}
 // Build an alternative view of the photo canvas for a rescue pass:
 // "light-text" / "dark-text" Sauvola threshold, or "gray" contrast-
 // stretched grayscale for sparse-text segmentation.
@@ -2778,9 +2874,11 @@ function makeOcrVariantCanvas(source,kind){
 // (cropped fragments / misreads). Any network trouble keeps the word:
 // filtering must never hide the word the user came for.
 function validateOcrWords(result){
+  // Check capitalized candidates too: small-print garbage often comes
+  // back Capitalized (Likomjukeupje) and used to skip this guard as a
+  // presumed brand name. A real brand demotes to 其余词, still tappable.
   var checks=result.primary.filter(function(e){
-    return !e.capitalized && !e.allCaps && e.lower.indexOf("-")<0 &&
-           e.lower.indexOf("'")<0;
+    return e.lower.replace(/[-']/g,"").length>=4;
   });
   if(!checks.length || navigator.onLine===false) return Promise.resolve(result);
   return Promise.all(checks.map(function(entry){
@@ -2790,8 +2888,10 @@ function validateOcrWords(result){
     var lookup=fetchJSON("https://api.datamuse.com/words?sp="+
                          encodeURIComponent(entry.lower)+"&max=3")
       .then(function(data){
+        var want=entry.lower.replace(/'s$/,"");
         return (data||[]).some(function(d){
-          return d && d.word===entry.lower && (d.score||0)>1000;
+          return d && (d.word===entry.lower || d.word===want) &&
+                 (d.score||0)>1000;
         });
       })
       .catch(function(){ return true; });
@@ -2845,9 +2945,11 @@ function renderPhotoChooser(){
     '</div>'+
     (isImport
       ? '<div class="photo-hint">'+tr("拍单词表一页（英文+中文释义），识别后先预览确认，再批量加入记录复习。")+
+        tr("请靠近拍满整页，字越大识别越准。")+
         tr('照片只在这台设备上识别，不会上传。</div>')
       : tr('<div class="photo-hint">拍下或选一张有英文的照片，识别出的单词会列出来，')+
         tr('点你要查的那个就行。简单词会自动过滤，列表不会很长。')+
+        tr("拍单词表整页会自动识别并进入导入预览，不用先切换。")+
         tr('照片只在这台设备上识别，不会上传。</div>'))+
     '<div class="photo-choices">'+
       '<button class="photo-choice" id="photoCamera">'+ICONS.camera+tr('拍照</button>')+
@@ -2920,15 +3022,66 @@ function ocrChipsHtml(list,isSimple){
       '" data-ocr-word="'+esc(e.display)+'">'+esc(e.display)+'</button>';
   }).join("");
 }
+// Auto-detect: a photo that parses into >=5 word-list entries is a
+// word-list page whatever mode was selected (2026-12-22: he shot the
+// GRE page in 查一个词 mode and got garbage chips). Import mode with
+// fewer means the print was too small/far — say so and offer a retake
+// instead of showing garbage. Pure, unit-testable.
+function photoImportDecision(entryCount,mode){
+  if(entryCount>=5) return "import";
+  if(mode==="import") return "too-few";
+  return "words";
+}
+function renderPhotoTooSmall(entries){
+  entries=entries||[];
+  showPhotoPanel(
+    photoHead(tr("照片识别没成功"))+
+    (photoPreviewUrl
+      ? '<img class="photo-preview" src="'+photoPreviewUrl+tr('" alt="你选的照片" />') : '')+
+    '<div class="photo-status"><b>'+tr("字太小或太远，没识别出足够的词条。")+'</b>'+
+    tr("请靠近一点，把整页拍满、拍正，光线均匀，再拍一次。")+'</div>'+
+    '<div class="photo-actions">'+
+      '<button class="photo-primary" id="photoRetakeCloser">'+tr("靠近重拍")+'</button>'+
+      (entries.length
+        ? '<button id="photoPreviewFew">'+tr("预览已识别的 ")+entries.length+tr(" 条")+'</button>'
+        : '')+
+      tr('<button id="photoErrorClose">关闭</button></div>'),true);
+  attachPhotoClose();
+  document.getElementById("photoRetakeCloser").addEventListener("click",function(){
+    photoMode="import"; renderPhotoChooser();
+  });
+  var few=document.getElementById("photoPreviewFew");
+  if(few) few.addEventListener("click",function(){
+    validateImportEntries(entries).then(function(es){
+      importEntries=es; photoMode="import"; renderImportPreview();
+    });
+  });
+  document.getElementById("photoErrorClose").addEventListener("click",function(){
+    hidePhotoPanel(true);
+  });
+  photoPanel.scrollIntoView({block:"nearest"});
+}
 function renderPhotoResults(){
-  var total=photoPrimary.length+photoSecondary.length;
-  if(!total){
-    renderPhotoError(tr("这张照片里没有识别出英文单词。")+
-      tr("换一张更清楚、光线更好、把文字拍正的照片试试；")+
-      tr("如果文字很小，靠近一点拍，或者只拍你要查的那一段。"));
+  var realSecondary=photoSecondary.filter(function(e){
+    if(e._notRealWord || e._garbageGuess) return false;
+    // 2-3 letter all-caps fragments (BA/FE/CE from small print) are
+    // not words worth showing unless they are common words.
+    if(e.lower.replace(/[-']/g,"").length<=3 && e.allCaps &&
+       !isBasicWord(e.lower)) return false;
+    return true;
+  });
+  var garbage=photoSecondary.filter(function(e){
+    return e._notRealWord || e._garbageGuess;
+  });
+  if(!photoPrimary.length && !realSecondary.length){
+    // Only garbage came back (small print too far away): never present
+    // misreads as tappable words — prompt a closer retake instead.
+    renderPhotoTooSmall(importEntries);
     return;
   }
   var showAll=photoPrimary.length===0 || photoShowSecondary;
+  var shownSecondary=photoShowSecondary
+    ? realSecondary.concat(garbage) : realSecondary;
   showPhotoPanel(
     photoHead(tr("照片里的单词"))+
     (photoPreviewUrl
@@ -2944,15 +3097,25 @@ function renderPhotoResults(){
       ? tr('<button class="ocr-more" id="photoShowMore">显示简单词和其余 ')+
         photoSecondary.length+tr(' 个词</button>')
       : '')+
-    (photoSecondary.length && showAll
-      ? '<div class="ocr-chips">'+ocrChipsHtml(photoSecondary,true)+'</div>'+
+    (shownSecondary.length && showAll
+      ? '<div class="ocr-chips">'+ocrChipsHtml(shownSecondary,true)+'</div>'+
         (photoPrimary.length
           ? tr('<button class="ocr-more" id="photoShowLess">收起简单词</button>') : '')
+      : '')+
+    (importEntries.length
+      ? '<div class="photo-actions"><button class="photo-primary" id="photoImportThese">'+
+        tr("这是单词表？预览导入这 ")+importEntries.length+tr(" 条词条")+'</button></div>'
       : '')+
     '<div class="photo-actions">'+
       tr('<button id="photoRetake">换一张照片</button>')+
       tr('<button id="photoDone">关闭</button></div>'));
   attachPhotoClose();
+  var imp=document.getElementById("photoImportThese");
+  if(imp) imp.addEventListener("click",function(){
+    validateImportEntries(importEntries).then(function(es){
+      importEntries=es; photoMode="import"; renderImportPreview();
+    });
+  });
   photoPanel.querySelectorAll("[data-ocr-word]").forEach(function(chip){
     chip.addEventListener("click",function(){
       pickOcrWord(chip.dataset.ocrWord);
@@ -3246,16 +3409,25 @@ function getOcrZhWorker(){
   });
   return ocrZhWorkerPromise;
 }
-/* Import OCR: uniform-block segmentation (psm 6) over the page;
-   if too few entries parse, retry on the Sauvola dark-text view
-   (shadow / low contrast) and keep whichever parsed more. */
+/* Page OCR (both modes): crop to the text region and upscale first
+   (small print), then eng+chi_sim passes over the page view, its
+   Sauvola dark-text view, its contrast-gray view, and finally the
+   full frame in case the crop guessed wrong. Keeps whichever pass
+   parsed the most word-list entries; also keeps the best word list
+   so a non-list photo can fall back to the word chips without
+   re-OCRing. Stops early at >=5 entries (a word-list page), or in
+   查一个词 mode when a pass already found confident words and no
+   entries at all (a sign/label — don't burn three more passes). */
 function runImportOcr(worker,canvas,gen){
+  var page=null;
+  try{ page=makePageCanvas(canvas); }catch(e){ page=canvas; }
   var views=[
-    function(){ return canvas; },
-    function(){ return makeOcrVariantCanvas(canvas,"dark-text"); },
-    function(){ return makeOcrVariantCanvas(canvas,"gray"); }
+    function(){ return page; },
+    function(){ return makeOcrVariantCanvas(page,"dark-text"); },
+    function(){ return makeOcrVariantCanvas(page,"gray"); },
+    function(){ return canvas; }
   ];
-  var best=[];
+  var best=[], bestWords=[];
   function step(i){
     if(gen!==photoGen) return Promise.resolve(null);
     photoRetryPass=i>0;
@@ -3273,13 +3445,18 @@ function runImportOcr(worker,canvas,gen){
       var text=(result.data && result.data.text) || "";
       var entries=parseWordListText(text);
       if(entries.length>best.length) best=entries;
-      if(best.length<5 && i<views.length-1) return step(i+1);
-      return best;
+      var words=(result.data && result.data.words) || [];
+      if(words.length>bestWords.length) bestWords=words;
+      if(best.length>=5) return {entries:best,words:bestWords,page:page};
+      if(photoMode!=="import" && !best.length &&
+         ocrConfidentCount(filterOcrWords(bestWords))>=4)
+        return {entries:best,words:bestWords,page:page};
+      if(i<views.length-1) return step(i+1);
+      return {entries:best,words:bestWords,page:page};
     });
   }
   return step(0);
 }
-
 function loadTesseract(){
   if(window.Tesseract) return Promise.resolve(window.Tesseract);
   if(tesseractPromise) return tesseractPromise;
@@ -3435,7 +3612,7 @@ function handlePhotoFile(file){
   photoPrimary=[]; photoSecondary=[];
   if(photoPreviewUrl) URL.revokeObjectURL(photoPreviewUrl);
   photoPreviewUrl=URL.createObjectURL(file);
-  var firstUse=!window.Tesseract && !ocrWorker;
+  var firstUse=!window.Tesseract && !ocrWorker && !ocrZhWorker;
   renderPhotoProgress(firstUse
     ? tr("第一次使用，正在下载识别引擎（需要联网，稍等一下）…")
     : tr("正在读取照片…"));
@@ -3460,37 +3637,63 @@ function handlePhotoFile(file){
   var isImport=photoMode==="import";
   prepareOcrCanvas(file).then(function(canvas){
     if(gen!==photoGen) return null;
-    if(isImport){
-      return getOcrZhWorker().then(function(worker){
-        if(gen!==photoGen) return null;
-        return runImportOcr(worker,canvas,gen);
-      });
-    }
-    return getOcrWorker().then(function(worker){
+    /* Always run the eng+chi_sim page OCR first: if the photo is a
+       word-list page (>=5 entries) it goes straight to the import
+       preview whatever mode was selected; otherwise it falls back
+       to the word chips. */
+    return getOcrZhWorker().then(function(worker){
       if(gen!==photoGen) return null;
-      return runOcrPasses(worker,canvas,gen);
+      return runImportOcr(worker,canvas,gen);
+    }).then(function(pageResult){
+      if(gen!==photoGen || !pageResult) return null;
+      var decision=photoImportDecision(pageResult.entries.length,
+                                       isImport?"import":"word");
+      if(decision==="import"){
+        return validateImportEntries(pageResult.entries).then(function(es){
+          return {kind:"import",entries:es};
+        });
+      }
+      if(decision==="too-few")
+        return {kind:"too-few",entries:pageResult.entries};
+      importEntries=pageResult.entries; // 1-4: offer import from chips
+      var filtered=filterOcrWords(pageResult.words);
+      if(ocrConfidentCount(filtered)>=3){
+        setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
+        return validateOcrWords(filtered).then(function(f){
+          return {kind:"words",filtered:f};
+        });
+      }
+      /* Few confident words from the page pass (packaging, white on
+         color): English rescue passes on the cropped/upscaled page. */
+      return getOcrWorker().then(function(worker){
+        if(gen!==photoGen) return null;
+        return runOcrPasses(worker,pageResult.page||canvas,gen);
+      }).then(function(words){
+        if(gen!==photoGen || !words) return null;
+        setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
+        return validateOcrWords(
+          filterOcrWords(pageResult.words.concat(words)));
+      }).then(function(f){
+        return f ? {kind:"words",filtered:f} : null;
+      });
     });
-  }).then(function(words){
-    if(gen!==photoGen || !words) return null;
-    if(isImport) return validateImportEntries(words);
-    setPhotoProgress(tr("正在整理单词，过滤简单词…"),null);
-    return validateOcrWords(filterOcrWords(words));
-  }).then(function(filtered){
-    if(gen!==photoGen || !filtered) return;
+  }).then(function(outcome){
+    if(gen!==photoGen || !outcome) return;
     photoBusy=false;
     ocrProgressHandler=null;
-    if(isImport){
-      importEntries=filtered;
-      if(!importEntries.length){
-        renderPhotoError(tr("这一页没识别出单词表词条。把整页拍正、拍满，光线均匀再试；")+
-          tr("也可以切到「查一个词」逐个查。"));
-        return;
-      }
+    if(outcome.kind==="import"){
+      importEntries=outcome.entries;
+      photoMode="import";
       renderImportPreview();
       return;
     }
-    photoPrimary=filtered.primary;
-    photoSecondary=filtered.secondary;
+    if(outcome.kind==="too-few"){
+      importEntries=outcome.entries;
+      renderPhotoTooSmall(outcome.entries);
+      return;
+    }
+    photoPrimary=outcome.filtered.primary;
+    photoSecondary=outcome.filtered.secondary;
     renderPhotoResults();
   }).catch(function(err){
     if(gen!==photoGen) return;
@@ -10434,6 +10637,69 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
         importEntries=[]; hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
+  }],
+  ["拍照导入真机失败修复：整页自动进导入、乱码过滤、字太小提示重拍",function(){
+    // Auto-detect: >=5 entries goes to import whatever the mode was
+    // (2026-12-22 he shot the GRE page in 查一个词 mode).
+    eq(photoImportDecision(22,"word"),"import","整页应自动进导入");
+    eq(photoImportDecision(5,"word"),"import","5条应自动进导入");
+    eq(photoImportDecision(2,"import"),"too-few","导入模式条数太少应提示");
+    eq(photoImportDecision(0,"import"),"too-few","导入模式0条应提示");
+    eq(photoImportDecision(2,"word"),"words","查词模式少条落回选词");
+    // Screenshot garbage must not be primary tappable words.
+    var r=filterOcrWords([
+      {text:"Likomjukeupje",confidence:88},
+      {text:"Lhizmafilia",confidence:85},
+      {text:"Lin'somnia",confidence:80},
+      {text:"GRE",confidence:95},{text:"BA",confidence:90},
+      {text:"FE",confidence:90},{text:"CE",confidence:90},
+      {text:"membrane",confidence:95}]);
+    var prim=r.primary.map(function(e){return e.lower;});
+    ["likomjukeupje","lhizmafilia","lin'somnia","gre","ba","fe","ce"]
+      .forEach(function(w){
+        assert(prim.indexOf(w)<0,w+" 是乱码/缩写，不该进主列表");
+      });
+    assert(prim.indexOf("membrane")>=0,"真词 membrane 应在主列表");
+    assert(ocrLooksGarbage("likomjukeupje"),"Likomjukeupje 应判乱码");
+    assert(ocrLooksGarbage("lhizmafilia"),"Lhizmafilia 应判乱码");
+    assert(!ocrLooksGarbage("hemophilia"),"hemophilia 是真词");
+    assert(!ocrLooksGarbage("encyclopedia"),"encyclopedia 是真词");
+    assert(!ocrLooksGarbage("strengths"),"strengths 是真词");
+    // Only garbage -> too-small prompt with retake, no garbage chips.
+    photoPrimary=[]; photoShowSecondary=false;
+    photoSecondary=r.secondary.filter(function(e){
+      return e.lower!=="membrane"; });
+    importEntries=[];
+    renderPhotoResults();
+    var panel=document.getElementById("photoPanel");
+    assert(panel.textContent.indexOf("字太小或太远")>=0,
+           "全是乱码时应提示字太小/太远");
+    assert(panel.textContent.indexOf("拍满")>=0,"应提示拍满整页");
+    assert(document.getElementById("photoRetakeCloser"),
+           "应有靠近重拍按钮");
+    assert(panel.textContent.indexOf("Likomjukeupje")<0,
+           "乱码不该当单词展示");
+    // Too-few in import mode: prompt + preview-what-was-found option.
+    renderPhotoTooSmall([{word:"armada",pos:"n.",zh:"舰队",
+      checked:true,suspect:false,existing:false}]);
+    assert(panel.textContent.indexOf("预览已识别的 1 条")>=0,
+           "条数太少时应能预览已识别的");
+    // Text-region crop: page in the middle third gets boxed.
+    var w=600,h=800,gray=new Float32Array(w*h),x,y;
+    for(y=0;y<h;y++) for(x=0;x<w;x++) gray[y*w+x]=120;
+    for(y=100;y<700;y+=18) for(x=210;x<390;x++)
+      gray[y*w+x]=(x%7<3)?20:235;
+    var box=textRegionBox(gray,w,h);
+    assert(box,"中间小页应找到文字区域");
+    assert(box.x>120&&box.x<230,"裁切左界不对："+box.x);
+    assert(box.w<w*0.55,"裁切宽度应明显小于整图："+box.w);
+    // Full-frame text: no crop.
+    var gray2=new Float32Array(w*h);
+    for(y=0;y<h;y++) for(x=0;x<w;x++)
+      gray2[y*w+x]=((x+y)%9<4)?20:235;
+    eq(textRegionBox(gray2,w,h),null,"文字满幅时不该裁切");
+    photoPrimary=[]; photoSecondary=[]; importEntries=[];
+    hidePhotoPanel(true);
   }],
   ];
 
