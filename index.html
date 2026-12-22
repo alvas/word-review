@@ -1973,7 +1973,7 @@ function repairKnownBadTranslations(){
       w.zh="蛀牙";
       w.dir="zh-en";
       w.meanings=["tooth decay","cavity","decayed tooth","dental caries"];
-      w.updatedAt=Date.now();
+      w.updatedAt=w.meaningUpdatedAt=Date.now();
       fixed++;
     }
   });
@@ -3614,7 +3614,7 @@ function importWordList(entries,now,opts){
       input:word, translation:zh, dir:"en-zh", kind:"word",
       meanings:[], en:word, zh:zh, pos:e.pos||"",
       source:opts.source||"gre-photo", tags:["GRE",opts.tag||"拍照导入"], importDate:dateStr,
-      createdAt:now, lastAt:now, updatedAt:now, count:1,
+      createdAt:now, lastAt:now, updatedAt:now, meaningUpdatedAt:now, count:1,
       stage:0, due:addDays(now,INTERVALS[0]),
       reviews:0, correct:0, wrong:0,
       ef:2.5, lapses:0, lastReviewAt:0, lastTestAt:0,
@@ -4556,6 +4556,7 @@ function recordLookup(input,translation,dir,meanings,kind,source,now){
     else logPracticeEvent(existing,0,meta,now);
     existing.count=(existing.count||1)+1;
     existing.lastAt=now; existing.updatedAt=now;
+    existing.meaningUpdatedAt=now; // re-lookup refreshed the translation
     lastLookupInfo={ relookup:true, counted:counted, view:source==="view" };
     save(); return existing;
   }
@@ -4567,7 +4568,7 @@ function recordLookup(input,translation,dir,meanings,kind,source,now){
     meanings:(meanings && meanings.length>1) ? meanings : [],
     en: dir==="en-zh" ? input : translation,
     zh: dir==="en-zh" ? translation : input,
-    createdAt:now, lastAt:now, updatedAt:now, count:1,
+    createdAt:now, lastAt:now, updatedAt:now, meaningUpdatedAt:now, count:1,
     stage:0, due:addDays(now,INTERVALS[0]),
     reviews:0, correct:0, wrong:0,
     ef:2.5, lapses:0, lastReviewAt:0, lastTestAt:0,
@@ -4848,7 +4849,7 @@ function renderResult(word){
       if(w){
         w.translation=t;
         if(r.dir==="en-zh") w.zh=t; else w.en=t;
-        w.updatedAt=Date.now();
+        w.updatedAt=w.meaningUpdatedAt=Date.now();
         save();
       }
       r.alternatives=r.alternatives.filter(function(a){return a!==t;});
@@ -5424,7 +5425,7 @@ function gradeWord(w,grade,now,meta){
   else w.correct=(w.correct||0)+1;
   w.stage=r.stage; w.ef=r.ef;
   w.due=addDays(now,r.days);
-  w.lastReviewAt=now; w.updatedAt=now;
+  w.lastReviewAt=now; w.updatedAt=now; w.progressUpdatedAt=now;
   if(meta) logMemoryEvent(w,grade,meta,before,memorySnapshot(w),now);
   save();
   return r;
@@ -5587,7 +5588,7 @@ function logMemoryEvent(w,grade,meta,before,after,now){
       ((before.stage>=4&&before.correct>=3) ? 3 : 0);
     w.streak=grade>=2 ? baseStreak+1 : 0;
   }
-  w.lastTestAt=now;
+  w.lastTestAt=now; w.progressUpdatedAt=now;
   if(meta.direction) w.lastDirection=meta.direction;
   if(meta.attempt!=="retry") w.testCount=(w.testCount||0)+1;
   if(state.events.length>20000) state.events=state.events.slice(-20000);
@@ -5609,11 +5610,19 @@ function mergeMemoryEvents(incoming,clearedAt){
   var cleared=Math.max(state.eventsClearedAt||0,clearedAt||0);
   var byId={};
   (state.events||[]).concat(incoming||[]).forEach(function(ev){
-    if(ev && ev.id && ev.ts>cleared) byId[ev.id]=ev;
+    if(!ev || !ev.id || !(ev.ts>cleared)) return;
+    var prev=byId[ev.id];
+    /* Same id, different content (two copies logged/edited it
+       apart): the lexicographically larger stable form wins on
+       BOTH sides, so merge order cannot change the result. */
+    if(!prev || stableStringify(ev)>stableStringify(prev)) byId[ev.id]=ev;
   });
   state.eventsClearedAt=cleared;
   state.events=Object.keys(byId).map(function(k){return byId[k];})
-    .sort(function(a,b){return a.ts-b.ts;}).slice(-20000);
+    .sort(function(a,b){
+      return ((a.ts||0)-(b.ts||0)) ||
+        (String(a.id)<String(b.id)?-1:(String(a.id)>String(b.id)?1:0));
+    }).slice(-20000);
   return state.events.length;
 }
 function weakness(w){
@@ -7812,6 +7821,18 @@ document.getElementById("exportBtn").addEventListener("click",function(){
   setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
   toast(tr("备份已导出"));
 });
+/* Backup import goes through the same merge as GitHub sync
+   (2026-12-22): the old count-wins whole-record replace stripped
+   GRE tags and revived deleted words. mergeRemote unions tags,
+   maxes counters, takes meaning/progress by their own stamps,
+   and a tombstone newer than the imported copy keeps it deleted
+   (an imported copy stamped after the deletion revives it). */
+function importBackupData(data){
+  if(!data || !Array.isArray(data.words)) throw new Error("bad");
+  return mergeRemote({ words:data.words, deleted:data.deleted||{},
+                       events:data.events||[],
+                       eventsClearedAt:data.eventsClearedAt||0 });
+}
 var importFile=document.getElementById("importFile");
 document.getElementById("importBtn").addEventListener("click",function(){ importFile.click(); });
 importFile.addEventListener("change",function(){
@@ -7820,20 +7841,7 @@ importFile.addEventListener("change",function(){
   reader.onload=function(){
     try{
       var data=JSON.parse(reader.result);
-      if(!data || !Array.isArray(data.words)) throw new Error("bad");
-      var added=0;
-      data.words.forEach(function(w){
-        if(!w || !w.input) return;
-        var key=String(w.input).trim().toLowerCase();
-        var existing=null;
-        state.words.forEach(function(x){ if(x.input.trim().toLowerCase()===key) existing=x; });
-        if(!existing){ state.words.push(w); added+=1; }
-        else if((w.count||0)>(existing.count||0)){
-          var id=existing.id;
-          Object.assign(existing,w); existing.id=id;
-        }
-      });
-      mergeMemoryEvents(data.events||[],data.eventsClearedAt||0);
+      var added=importBackupData(data);
       save(); refreshBadge(); renderRecent();
       toast(tr("导入完成，新增 ")+added+tr(" 条"));
     }catch(e){ toast(tr("这个文件不是有效的备份")); }
@@ -7997,22 +8005,89 @@ function wordKey(w){ return String(w.input||"").trim().toLowerCase(); }
    schedule/meaning, but GRE tags, import source/date, meanings and
    counters are unioned/maxed so a plain lookup on the other side
    can never strip an imported word's GRE identity (2026-12-22). */
+/* Field-level stamps (2026-12-22): updatedAt alone could not tell
+   "edited the meaning on A" from "graded on B" — a plain re-lookup
+   or grade bumped it and the whole-record winner wiped the other
+   side's concurrent edit/progress. meaningUpdatedAt moves only
+   when the translation/meaning changes (lookup refresh, picking
+   an alternative, import, repair); progressUpdatedAt only when
+   scheduling/test state changes (gradeWord, logMemoryEvent).
+   Records from before these stamps fall back to updatedAt for
+   meaning and lastReviewAt for progress, so old copies merge
+   exactly as they did before. */
+function meaningStampOf(w){ return w.meaningUpdatedAt || wordStamp(w); }
+function progressStampOf(w){
+  return w.progressUpdatedAt || w.lastReviewAt || 0;
+}
+/* Deterministic side pick: newer stamp wins; a stamp tie is broken
+   by the lexicographically larger stable form, so merge(a,b) and
+   merge(b,a) always pick the SAME side (the old local-wins tie
+   broke commutativity and the two copies ping-ponged). */
+function pickMergeSide(a,b,stampOf){
+  var sa=stampOf(a), sb=stampOf(b);
+  if(sa!==sb) return sa>sb ? a : b;
+  return stableStringify(a)>=stableStringify(b) ? a : b;
+}
+/* Union keeping the winning side's order first, the rest sorted —
+   order must not depend on argument order or canonical forms of
+   the two copies never match. */
+function unionOrdered(first,second){
+  var seen={}, out=[];
+  (first||[]).forEach(function(x){
+    if(!seen[x]){ seen[x]=1; out.push(x); }
+  });
+  (second||[]).filter(function(x){ return !seen[x]; })
+    .sort(function(x,y){
+      return String(x)<String(y)?-1:(String(x)>String(y)?1:0);
+    })
+    .forEach(function(x){ if(!seen[x]){ seen[x]=1; out.push(x); } });
+  return out;
+}
 function mergeWordPair(a,b){
-  var winner=wordStamp(b)>wordStamp(a)?b:a, other=winner===b?a:b;
-  var w={}; Object.keys(winner).forEach(function(k){ w[k]=winner[k]; });
+  var winner=pickMergeSide(a,b,wordStamp),
+      other=winner===a ? b : a;
+  var meaningSide=pickMergeSide(a,b,meaningStampOf),
+      meaningOther=meaningSide===a ? b : a;
+  var progressSide=pickMergeSide(a,b,progressStampOf),
+      progressOther=progressSide===a ? b : a;
+  var w={};
+  Object.keys(other).forEach(function(k){ w[k]=other[k]; });
+  Object.keys(winner).forEach(function(k){ w[k]=winner[k]; });
+  /* Content from the side that last edited the meaning,
+     progress from the side that last graded/tested — a concurrent
+     meaning edit on A and grade on B both survive. */
+  ["translation","en","zh","dir","kind","pos"].forEach(function(k){
+    if(meaningSide[k]!==undefined && meaningSide[k]!=="")
+      w[k]=meaningSide[k];
+    else if(meaningOther[k]!==undefined) w[k]=meaningOther[k];
+  });
+  ["stage","due","ef","streak","lastReviewAt","lastTestAt",
+   "lastDirection"].forEach(function(k){
+    if(progressSide[k]!==undefined && progressSide[k]!=="")
+      w[k]=progressSide[k];
+    else if(progressOther[k]!==undefined) w[k]=progressOther[k];
+  });
+  var meanings=unionOrdered(meaningSide.meanings,meaningOther.meanings);
+  if(meanings.length || a.meanings || b.meanings) w.meanings=meanings;
+  var alternatives=unionOrdered(meaningSide.alternatives,
+                                meaningOther.alternatives);
+  if(alternatives.length || a.alternatives || b.alternatives)
+    w.alternatives=alternatives;
   var tags={};
   (a.tags||[]).concat(b.tags||[]).forEach(function(t){ tags[t]=1; });
-  if(Object.keys(tags).length) w.tags=Object.keys(tags);
+  if(Object.keys(tags).length) w.tags=Object.keys(tags).sort();
+  /* Same word created independently on both sides gets two ids;
+     converge on the smaller so both copies agree. */
+  var ids=[a.id,b.id].filter(function(x){ return !!x; }).sort();
+  if(ids.length) w.id=ids[0];
   var greSrc=/^gre-/;
-  if(greSrc.test(other.source||"") && !greSrc.test(w.source||""))
+  if(greSrc.test(a.source||"") && greSrc.test(b.source||""))
+    w.source=a.source<b.source ? a.source : b.source;
+  else if(greSrc.test(other.source||"") && !greSrc.test(w.source||""))
     w.source=other.source;
-  if(!w.importDate && other.importDate) w.importDate=other.importDate;
-  if(other.importDate && w.importDate && other.importDate<w.importDate)
-    w.importDate=other.importDate;
-  if(!w.pos && other.pos) w.pos=other.pos;
-  var meanings={};
-  (a.meanings||[]).concat(b.meanings||[]).forEach(function(m){ meanings[m]=1; });
-  if(Object.keys(meanings).length) w.meanings=Object.keys(meanings);
+  var importDates=[a.importDate,b.importDate]
+    .filter(function(x){ return !!x; }).sort();
+  if(importDates.length) w.importDate=importDates[0];
   ["count","reviews","correct","wrong","testCount","lapses"].forEach(function(k){
     w[k]=Math.max(a[k]||0,b[k]||0);
   });
@@ -8020,6 +8095,10 @@ function mergeWordPair(a,b){
   if(!isFinite(w.createdAt)) w.createdAt=winner.createdAt||0;
   w.lastAt=Math.max(a.lastAt||0,b.lastAt||0);
   w.updatedAt=Math.max(wordStamp(a),wordStamp(b));
+  var mStamp=Math.max(meaningStampOf(a),meaningStampOf(b));
+  if(mStamp) w.meaningUpdatedAt=mStamp;
+  var pStamp=Math.max(progressStampOf(a),progressStampOf(b));
+  if(pStamp) w.progressUpdatedAt=pStamp;
   return w;
 }
 function mergeRemote(remote){
@@ -8042,11 +8121,24 @@ function mergeRemote(remote){
   });
   var words=[], restored=0;
   Object.keys(byKey).forEach(function(k){
-    var w=byKey[k];
+    /* Normalize even single-sided words (merge with itself: tags
+       sorted, counters/stamps materialized) so a merged payload is
+       already in canonical form — the other side merging it gets
+       byte-identical canonical and does not push back. */
+    var w=mergeWordPair(byKey[k],byKey[k]);
     if(tomb[k] && tomb[k] >= wordStamp(w)) return; // deleted after last edit
     if(tomb[k]) delete tomb[k]; // re-looked-up after deletion
     words.push(w);
     if(restoredKeys[k] && !hadLocal[k]) restored+=1;
+  });
+  /* Deterministic order (recent first, then key/id): the merged
+     list must not depend on which copy was local, or the two
+     sides keep seeing a "different" list and re-push. */
+  words.sort(function(x,y){
+    return ((y.lastAt||0)-(x.lastAt||0)) ||
+      (wordKey(x)<wordKey(y)?-1:(wordKey(x)>wordKey(y)?1:0)) ||
+      (String(x.id||"")<String(y.id||"")?-1:
+       (String(x.id||"")>String(y.id||"")?1:0));
   });
   state.words=words;
   state.deleted=tomb;
@@ -8073,9 +8165,14 @@ function stableStringify(v){
    (2026-12-22 screenshot). Canonical compare = no change, no PUT. */
 function canonicalCore(words,deleted,events,clearedAt){
   var ws=(words||[]).slice().sort(function(a,b){
-    return wordKey(a)<wordKey(b)?-1:1; });
+    var ka=wordKey(a), kb=wordKey(b);
+    if(ka!==kb) return ka<kb?-1:1;
+    var ia=String(a.id||""), ib=String(b.id||"");
+    return ia<ib?-1:(ia>ib?1:0); });
   var ev=(events||[]).slice().sort(function(a,b){
-    var ka=String(a.id||a.ts||""), kb=String(b.id||b.ts||"");
+    var d=(a.ts||0)-(b.ts||0);
+    if(d) return d;
+    var ka=String(a.id||""), kb=String(b.id||"");
     return ka<kb?-1:(ka>kb?1:0); });
   return stableStringify({ words:ws, deleted:deleted||{},
                            events:ev, eventsClearedAt:clearedAt||0 });
@@ -8103,6 +8200,54 @@ function ghSync(manual,attempt){
     return h;
   }
   var sha=null, remote=null, restored=0;
+  function acceptRemote(parsed){
+    /* A file exists on GitHub but cannot be read as records (bad
+       JSON, words not an array, empty content): NEVER fall through
+       to the PUT — that would overwrite the only synced copy with
+       this side's local state. Fail visibly and keep dirty
+       instead; only a 404 (no file yet) may create it. */
+    remote=parsed;
+    if(!remote || !Array.isArray(remote.words) ||
+       (remote.deleted && (typeof remote.deleted!=="object" ||
+                           Array.isArray(remote.deleted))) ||
+       (remote.events && !Array.isArray(remote.events)))
+      throw new Error(tr("GitHub 上的记录文件读不出来（可能损坏），已停止同步、不会覆盖它。记录还完整保存在这台手机里。"));
+  }
+  function mergeAndPush(){
+    if(remote){
+      restored=mergeRemote(remote);
+      saveLocal(); refreshBadge(); renderRecent();
+      if(currentPage==="history") renderHistory();
+    }
+    var remoteCore = remote
+      ? canonicalCore(remote.words,remote.deleted,remote.events,
+                      remote.eventsClearedAt)
+      : null;
+    if(remoteCore !== null && remoteCore === syncCore()) return; // already in sync
+    var payload={ app:"cha-ci-fu-xi", version:2,
+                  updatedAt:new Date().toISOString(),
+                  words:state.words, deleted:state.deleted||{},
+                  events:state.events||[],
+                  eventsClearedAt:state.eventsClearedAt||0 };
+    var body={ message:tr("同步查词记录 ")+new Date().toLocaleString("zh-CN"),
+               content:b64encodeUtf8(JSON.stringify(payload,null,2)) };
+    if(sha) body.sha=sha;
+    return fetch(api,{ method:"PUT",
+                       headers:headers({ "Content-Type":"application/json" }),
+                       body:JSON.stringify(body) })
+      .then(function(r){
+        if(r.status===404)
+          throw new Error(tr("找不到仓库 ")+c.repo+tr("，检查仓库名对不对，或令牌有没有授权这个仓库"));
+        if(r.status===401 || r.status===403)
+          throw new Error(tr("令牌没有写入权限，Contents 需要设为 Read and write"));
+        if(r.status===409 || r.status===422) throw new Error("conflict");
+        if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
+        return r.json().then(function(d){
+          if(d && d.content && d.content.sha)
+            syncMeta().sha=d.content.sha;
+        }).catch(function(){});
+      });
+  }
   return fetch(api,{ headers:headers(), cache:"no-store" })
     .then(function(r){
       if(r.status===404) return null; // file (or repo) not there yet; PUT decides
@@ -8112,42 +8257,32 @@ function ghSync(manual,attempt){
       return r.json();
     })
     .then(function(data){
-      if(data && data.sha){ sha=data.sha; syncMeta().sha=sha; }
-      if(data && data.content){
-        try{ remote=JSON.parse(b64decodeUtf8(data.content)); }catch(e){ remote=null; }
+      if(!data) return mergeAndPush(); // 404: create the file
+      if(data.sha){ sha=data.sha; syncMeta().sha=sha; }
+      if(data.content){
+        var parsed=null;
+        try{ parsed=JSON.parse(b64decodeUtf8(data.content)); }
+        catch(e){ parsed=null; }
+        acceptRemote(parsed);
+        return mergeAndPush();
       }
-      if(remote && Array.isArray(remote.words)){
-        restored=mergeRemote(remote);
-        saveLocal(); refreshBadge(); renderRecent();
-        if(currentPage==="history") renderHistory();
-      }
-      var remoteCore = remote
-        ? canonicalCore(remote.words,remote.deleted,remote.events,
-                        remote.eventsClearedAt)
-        : null;
-      if(remoteCore !== null && remoteCore === syncCore()) return; // already in sync
-      var payload={ app:"cha-ci-fu-xi", version:2,
-                    updatedAt:new Date().toISOString(),
-                    words:state.words, deleted:state.deleted||{},
-                    events:state.events||[],
-                    eventsClearedAt:state.eventsClearedAt||0 };
-      var body={ message:tr("同步查词记录 ")+new Date().toLocaleString("zh-CN"),
-                 content:b64encodeUtf8(JSON.stringify(payload,null,2)) };
-      if(sha) body.sha=sha;
-      return fetch(api,{ method:"PUT",
-                         headers:headers({ "Content-Type":"application/json" }),
-                         body:JSON.stringify(body) })
+      /* No inline content: GitHub omits it once records.json passes
+         ~1MB (the event log grows). Re-pull the same file raw
+         instead of treating it as empty/corrupt — and if that
+         fails too, acceptRemote(null) stops the sync visibly
+         rather than overwriting. */
+      return fetch(api,{ headers:headers(
+                           { "Accept":"application/vnd.github.raw+json" }),
+                         cache:"no-store" })
         .then(function(r){
-          if(r.status===404)
-            throw new Error(tr("找不到仓库 ")+c.repo+tr("，检查仓库名对不对，或令牌有没有授权这个仓库"));
-          if(r.status===401 || r.status===403)
-            throw new Error(tr("令牌没有写入权限，Contents 需要设为 Read and write"));
-          if(r.status===409 || r.status===422) throw new Error("conflict");
           if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
-          return r.json().then(function(d){
-            if(d && d.content && d.content.sha)
-              syncMeta().sha=d.content.sha;
-          }).catch(function(){});
+          return r.text();
+        })
+        .then(function(text){
+          var parsed=null;
+          try{ parsed=JSON.parse(text); }catch(e){ parsed=null; }
+          acceptRemote(parsed);
+          return mergeAndPush();
         });
     })
     .then(function(){
@@ -8478,6 +8613,7 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
     if(extra) Object.keys(extra).forEach(function(k){ w[k]=extra[k]; });
     return w;
   }
+  function cloneJson(x){ return JSON.parse(JSON.stringify(x)); }
 
   var TESTS=[
   ["中文输入法候选栏：不能加全屏 meta（iOS standalone 下拼音无候选词）",function(){
@@ -11629,6 +11765,605 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
         assert(syncMeta().dirty,"3次仍失败应保留待同步");
         assert(String(syncMeta().lastError).indexOf("conflict")>=0,
                "3次仍失败才应提示conflict");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步一致性：双客户端并发改同一词，A改释义+B评分合并后两者都在",function(){
+    var t0=1700000000000;
+    var base=mkWord("w1","husk","外壳",{createdAt:t0,lastAt:t0,updatedAt:t0,
+      meaningUpdatedAt:t0,progressUpdatedAt:t0,stage:1,due:t0+86400000,
+      meanings:["外壳"],alternatives:["壳"]});
+    var a=cloneJson(base), b=cloneJson(base);
+    a.translation="谷壳"; a.zh="谷壳"; a.meanings=["谷壳","外壳"];
+    a.meaningUpdatedAt=t0+2000; a.updatedAt=t0+2000; a.lastAt=t0+2000;
+    b.stage=3; b.due=t0+7*86400000; b.streak=2; b.reviews=4; b.correct=3;
+    b.lastReviewAt=t0+3000; b.lastTestAt=t0+3000; b.lastDirection="zh-en";
+    b.progressUpdatedAt=t0+3000; b.updatedAt=t0+3000; b.lastAt=t0+3000;
+    [mergeWordPair(a,b),mergeWordPair(b,a)].forEach(function(m){
+      eq(m.translation,"谷壳","A的释义编辑被B的评分冲掉了");
+      eq(m.stage,3,"B的评分进度被A的释义编辑冲掉了");
+      eq(m.due,t0+7*86400000,"B的到期日丢了");
+      eq(m.streak,2,"B的连续答对丢了");
+      eq(m.lastDirection,"zh-en","B的测试方向丢了");
+      eq(m.meaningUpdatedAt,t0+2000,"释义时间戳没保留");
+      eq(m.progressUpdatedAt,t0+3000,"进度时间戳没保留");
+    });
+    eq(stableStringify(mergeWordPair(a,b)),
+       stableStringify(mergeWordPair(b,a)),"并发合并两个方向结果不一致");
+  }],
+  ["同步一致性：并发加不同词往返收敛，两边canonical相等且不再变化",function(){
+    var t0=1700000000000;
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt};
+    function payload(){ return cloneJson({words:state.words,
+      deleted:state.deleted,events:state.events,
+      eventsClearedAt:state.eventsClearedAt}); }
+    function setClient(words){
+      state.words=words; state.deleted={}; state.events=[];
+      state.eventsClearedAt=0;
+    }
+    try{
+      // A adds panacea, B concurrently adds armada.
+      setClient([mkWord("a1","panacea","万灵药",{createdAt:t0,lastAt:t0,
+        updatedAt:t0,meaningUpdatedAt:t0,tags:["GRE","第1页"],
+        source:"gre-page",importDate:"2026-12-22"})]);
+      var payloadA=payload();
+      setClient([mkWord("b1","armada","舰队",{createdAt:t0+1000,
+        lastAt:t0+1000,updatedAt:t0+1000,meaningUpdatedAt:t0+1000})]);
+      mergeRemote(payloadA); // B pulls A
+      eq(state.words.length,2,"B合并后应有两边的词");
+      // B grades panacea, then pushes; A pulls B's payload.
+      var pan=state.words.filter(function(w){return w.input==="panacea";})[0];
+      pan.stage=2; pan.progressUpdatedAt=t0+5000; pan.updatedAt=t0+5000;
+      pan.lastReviewAt=t0+5000;
+      var payloadB=payload(), canonB=syncCore();
+      setClient(cloneJson(payloadA.words));
+      mergeRemote(payloadB); // A pulls B
+      eq(syncCore(),canonB,"往返一轮后A与B的canonical不一致");
+      // Another round either way changes nothing (converged).
+      var payloadA2=payload();
+      mergeRemote(payloadB);
+      eq(syncCore(),canonB,"A重复合并B又变了，没收敛");
+      setClient(cloneJson(payloadB.words));
+      state.deleted=cloneJson(payloadB.deleted);
+      state.events=cloneJson(payloadB.events);
+      mergeRemote(payloadA2);
+      eq(syncCore(),canonB,"B合并A的新payload又变了，没收敛");
+    }finally{
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+    }
+  }],
+  ["同步一致性：删除传播不复活，删除后重查复活并清墓碑",function(){
+    var t0=1700000000000;
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt};
+    try{
+      state.events=[]; state.eventsClearedAt=0;
+      // B still has the old copy; A's newer tombstone deletes it.
+      state.words=[mkWord("w1","husk","外壳",{createdAt:t0,lastAt:t0,
+        updatedAt:t0,meaningUpdatedAt:t0})];
+      state.deleted={};
+      mergeRemote({words:[cloneJson(state.words[0])],
+                   deleted:{husk:t0+5000},events:[],eventsClearedAt:0});
+      eq(state.words.length,0,"删除没传播到另一边");
+      eq(state.deleted.husk,t0+5000,"墓碑没保留");
+      // Equal stamp: tombstone wins (>=), no resurrection.
+      state.words=[mkWord("w1","husk","外壳",{createdAt:t0,lastAt:t0+5000,
+        updatedAt:t0+5000,meaningUpdatedAt:t0+5000})];
+      mergeRemote({words:[],deleted:{husk:t0+5000},events:[],
+                   eventsClearedAt:0});
+      eq(state.words.length,0,"同时间戳墓碑应胜出");
+      // Re-lookup after deletion (newer stamp) revives + clears tomb.
+      state.words=[mkWord("w2","husk","外壳",{createdAt:t0,lastAt:t0+9000,
+        updatedAt:t0+9000,meaningUpdatedAt:t0+9000})];
+      state.deleted={husk:t0+5000};
+      mergeRemote({words:[],deleted:{husk:t0+5000},events:[],
+                   eventsClearedAt:0});
+      eq(state.words.length,1,"删除后重查没复活");
+      assert(!state.deleted.husk,"复活后墓碑没清掉");
+    }finally{
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+    }
+  }],
+  ["同步一致性：事件日志合并去重、同id确定性、排序与cap确定性",function(){
+    var saved={events:state.events,cleared:state.eventsClearedAt};
+    try{
+      var e1={id:"e1",ts:1000,grade:2,key:"husk"};
+      var e2a={id:"e2",ts:2000,grade:0,key:"husk"};
+      var e2b={id:"e2",ts:2000,grade:3,key:"husk"};
+      var e3={id:"e3",ts:2000,grade:2,key:"armada"};
+      state.events=[cloneJson(e1),cloneJson(e2a)]; state.eventsClearedAt=0;
+      mergeMemoryEvents([cloneJson(e2b),cloneJson(e3),cloneJson(e1)],0);
+      var forward=stableStringify(state.events);
+      eq(state.events.length,3,"事件没去重");
+      eq(state.events.map(function(e){return e.id;}).join(","),"e1,e2,e3",
+         "事件没按ts+id排序");
+      // Reverse merge order, same id conflict: identical result.
+      state.events=[cloneJson(e3),cloneJson(e2b)]; state.eventsClearedAt=0;
+      mergeMemoryEvents([cloneJson(e2a),cloneJson(e1)],0);
+      eq(stableStringify(state.events),forward,
+         "同id事件合并依赖顺序，结果不一致");
+      // Cleared events stay cleared on both sides.
+      state.events=[cloneJson(e1)]; state.eventsClearedAt=1500;
+      mergeMemoryEvents([cloneJson(e1),cloneJson(e3)],0);
+      eq(state.events.length,1,"已清空的事件又回来了");
+      eq(state.events[0].id,"e3","清空后应只剩新事件");
+      // Cap: 20005 events in either order keep the same newest 20000.
+      var many=[], i;
+      for(i=1;i<=20005;i++) many.push({id:"e"+i,ts:i,grade:2});
+      state.events=[]; state.eventsClearedAt=0;
+      mergeMemoryEvents(cloneJson(many),0);
+      var capForward=state.events.map(function(e){return e.id;}).join(",");
+      eq(state.events.length,20000,"事件cap不是20000");
+      eq(state.events[0].ts,6,"cap应保留最新20000条");
+      state.events=[]; state.eventsClearedAt=0;
+      mergeMemoryEvents(cloneJson(many).reverse(),0);
+      eq(state.events.map(function(e){return e.id;}).join(","),capForward,
+         "cap结果依赖输入顺序");
+    }finally{
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+    }
+  }],
+  ["同步一致性：合并幂等与交换律（含tie时间戳、tags/meanings/id/source）",function(){
+    var t0=1700000000000;
+    var a=mkWord("w9","panacea","万灵药",{createdAt:t0,lastAt:t0,
+      updatedAt:t0,meaningUpdatedAt:t0,progressUpdatedAt:t0,
+      tags:["第2页","GRE"],meanings:["万灵药","灵丹"],
+      alternatives:["万能药"],source:"gre-paste",
+      importDate:"2026-12-23",count:2});
+    var b=mkWord("w1","panacea","万能药",{createdAt:t0-1000,lastAt:t0,
+      updatedAt:t0,meaningUpdatedAt:t0,progressUpdatedAt:t0,
+      tags:["GRE","第1页"],meanings:["万能药","万灵药"],
+      alternatives:["灵药","万能药"],source:"gre-page",
+      importDate:"2026-12-22",count:5});
+    var ab=mergeWordPair(a,b), ba=mergeWordPair(b,a);
+    eq(stableStringify(ab),stableStringify(ba),
+       "tie时间戳下merge(a,b)与merge(b,a)不一致");
+    eq(ab.id,"w1","id没收敛到较小者");
+    eq(ab.source,"gre-page","两边都是gre-时source没取字典序较小者");
+    eq(ab.importDate,"2026-12-22","importDate没取最早");
+    eq(ab.tags.join(","),"GRE,第1页,第2页","tags没并集排序");
+    eq(ab.count,5,"计数没取大");
+    assert(ab.meanings.indexOf("灵丹")>=0&&
+           ab.meanings.indexOf("万能药")>=0,"meanings没并集");
+    assert(ab.alternatives.indexOf("灵药")>=0,"alternatives没并集");
+    // Idempotent: merging the result with itself / either input
+    // again changes nothing.
+    eq(stableStringify(mergeWordPair(ab,cloneJson(ab))),
+       stableStringify(ab),"merge(m,m)不幂等");
+    eq(stableStringify(mergeWordPair(ab,cloneJson(a))),
+       stableStringify(ab),"merge(m,a)又变了，不幂等");
+    eq(stableStringify(mergeWordPair(cloneJson(b),ab)),
+       stableStringify(ab),"merge(b,m)又变了，不幂等");
+    // mergeRemote twice: canonical unchanged the second time.
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt};
+    try{
+      state.words=[cloneJson(a)]; state.deleted={}; state.events=[];
+      state.eventsClearedAt=0;
+      var remote={words:[cloneJson(b)],deleted:{},
+                  events:[{id:"e1",ts:t0,grade:2}],eventsClearedAt:0};
+      mergeRemote(cloneJson(remote));
+      var once=syncCore();
+      mergeRemote(cloneJson(remote));
+      eq(syncCore(),once,"mergeRemote第二次又变了，不幂等");
+    }finally{
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+    }
+  }],
+  ["同步一致性：字段级规则（计数取大/标签并集/释义取新编辑/进度取新/旧记录回退）",function(){
+    var t0=1700000000000;
+    // Meaning edit is older in updatedAt than a later grade bump:
+    // meaning still from the edit, progress from the grade.
+    var a=mkWord("w1","husk","谷壳",{createdAt:t0,lastAt:t0+2000,
+      updatedAt:t0+2000,meaningUpdatedAt:t0+2000,progressUpdatedAt:t0,
+      stage:1,tags:["GRE"],count:2,reviews:1});
+    var b=mkWord("w1","husk","外壳",{createdAt:t0,lastAt:t0+9000,
+      updatedAt:t0+9000,meaningUpdatedAt:t0,progressUpdatedAt:t0+9000,
+      stage:4,lastReviewAt:t0+9000,tags:["第1页"],count:7,reviews:6});
+    var m=mergeWordPair(a,b);
+    eq(m.translation,"谷壳","释义没取新编辑（被updatedAt较大的评分冲掉）");
+    eq(m.stage,4,"进度没取新评分");
+    eq(m.count,7,"count没取大"); eq(m.reviews,6,"reviews没取大");
+    eq(m.tags.join(","),"GRE,第1页","标签没并集");
+    // Legacy records without field stamps: meaning by updatedAt,
+    // progress by lastReviewAt — old behaviour, no regression.
+    var oldA=mkWord("w2","armada","舰队（旧）",{createdAt:t0,lastAt:t0+1000,
+      updatedAt:t0+1000,stage:1,lastReviewAt:t0+8000});
+    var oldB=mkWord("w2","armada","无敌舰队",{createdAt:t0,lastAt:t0+5000,
+      updatedAt:t0+5000,stage:0,lastReviewAt:t0});
+    delete oldA.meaningUpdatedAt; delete oldA.progressUpdatedAt;
+    delete oldB.meaningUpdatedAt; delete oldB.progressUpdatedAt;
+    var om=mergeWordPair(oldA,oldB);
+    eq(om.translation,"无敌舰队","旧记录释义没回退到updatedAt语义");
+    eq(om.stage,1,"旧记录进度没回退到lastReviewAt语义");
+    eq(stableStringify(mergeWordPair(oldB,oldA)),stableStringify(om),
+       "旧记录合并两个方向不一致");
+  }],
+  ["同步一致性：字段时间戳写入路径（查词/评分/导入/选备选译法）",function(){
+    var now=Date.now();
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,lastResult:lastResult};
+    var origLoadDict=loadDict;
+    try{
+      state.words=[]; state.deleted={}; state.events=[];
+      state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:""};
+      var w=recordLookup("husk","外壳","en-zh",["外壳","壳"],"word",
+                         "direct",now);
+      eq(w.meaningUpdatedAt,now,"新查词没写meaningUpdatedAt");
+      var w2=recordLookup("husk","谷壳","en-zh",["谷壳"],"word",
+                          "view",now+1000);
+      eq(w2.meaningUpdatedAt,now+1000,"重查刷新译文没写meaningUpdatedAt");
+      gradeWord(w2,3,now+2000,{mode:"flash",direction:"en-zh"});
+      eq(w2.progressUpdatedAt,now+2000,"评分没写progressUpdatedAt");
+      eq(w2.lastTestAt,now+2000,"评分没写lastTestAt");
+      logPracticeEvent(w2,2,{mode:"flash",direction:"zh-en",
+                            attempt:"retry"},now+3000);
+      eq(w2.progressUpdatedAt,now+3000,"lastTestAt更新处没写progressUpdatedAt");
+      importWordList([{word:"coda",pos:"n.",zh:"尾声"}],now+4000,
+                     {source:"gre-page",tag:"第1页"});
+      var coda=state.words.filter(function(x){return x.input==="coda";})[0];
+      eq(coda.meaningUpdatedAt,now+4000,"导入新词没写meaningUpdatedAt");
+      // Picking an alternative translation （用这个/点译法） stamps it.
+      loadDict=function(){};
+      var carol=mkWord("test-carol","carol","颂歌",
+                       {meaningUpdatedAt:now-10000,updatedAt:now-10000});
+      state.words.push(carol);
+      lastResult={wordId:"test-carol",input:"carol",translation:"颂歌",
+                  mainText:"颂歌",dir:"en-zh",kind:"word",
+                  alternatives:["欢唱"],
+                  groups:[{pos:"verb",items:[{term:"颂歌",reverse:[]},
+                                              {term:"欢唱",reverse:[]}]}],
+                  translit:""};
+      phoneticCache["carol"]="";
+      renderResult(carol);
+      document.querySelector('#result .meaning-row[data-alt="欢唱"]')
+        .click();
+      eq(carol.translation,"欢唱","选备选译法没生效");
+      assert(carol.meaningUpdatedAt>now-10000,
+             "选备选译法没写meaningUpdatedAt");
+    }finally{
+      loadDict=origLoadDict;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; lastResult=saved.lastResult;
+      clearTimeout(ghTimer); ghSyncQueued=false;
+    }
+  }],
+  ["同步一致性：备份导入走合并（保GRE标签/计数取大/墓碑不复活/新副本复活）",function(){
+    var t0=1700000000000;
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt};
+    try{
+      state.words=[mkWord("g1","panacea","万灵药",
+        {source:"gre-page",tags:["GRE","第1页"],importDate:"2026-12-22",
+         createdAt:t0,lastAt:t0+5000,updatedAt:t0+5000,
+         meaningUpdatedAt:t0+5000,count:2})];
+      state.deleted={husk:t0+5000,armada:t0+5000};
+      state.events=[]; state.eventsClearedAt=0;
+      var added=importBackupData({words:[
+        // Older plain copy with a bigger count: must not strip GRE
+        // identity or the newer meaning; count still maxes.
+        mkWord("x1","panacea","万能药",{createdAt:t0,lastAt:t0,
+          updatedAt:t0,meaningUpdatedAt:t0,count:9}),
+        // Deleted after this copy: import must not revive it.
+        mkWord("x2","husk","外壳",{createdAt:t0,lastAt:t0,
+          updatedAt:t0,meaningUpdatedAt:t0}),
+        // Copy stamped after the deletion: revives.
+        mkWord("x3","armada","舰队",{createdAt:t0,lastAt:t0+9000,
+          updatedAt:t0+9000,meaningUpdatedAt:t0+9000}),
+        mkWord("x4","coda","尾声",{createdAt:t0,lastAt:t0,
+          updatedAt:t0,meaningUpdatedAt:t0})],
+        deleted:{},events:[{id:"e9",ts:t0,grade:2}],eventsClearedAt:0});
+      var byInput={};
+      state.words.forEach(function(w){ byInput[w.input]=w; });
+      assert(byInput.panacea,"备份导入把本地词弄丢了");
+      assert(byInput.panacea.tags.indexOf("GRE")>=0,
+             "备份导入把GRE标签冲掉了");
+      eq(byInput.panacea.source,"gre-page","备份导入把GRE来源冲掉了");
+      eq(byInput.panacea.translation,"万灵药","备份旧释义冲掉了新编辑");
+      eq(byInput.panacea.count,9,"备份导入计数没取大");
+      assert(!byInput.husk,"备份导入复活了已删词");
+      eq(state.deleted.husk,t0+5000,"备份导入把墓碑弄丢了");
+      assert(byInput.armada,"备份里删除后重查的词没复活");
+      assert(!state.deleted.armada,"复活词的墓碑没清");
+      assert(byInput.coda,"备份新词没导入");
+      eq(added,2,"备份导入新增数不对（armada+coda）");
+      eq(state.events.length,1,"备份事件没合并");
+    }finally{
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+    }
+  }],
+  ["同步一致性：409多次重试后成功，重推带新sha且两边词都在",function(){
+    var now=Date.now();
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,meta:state.settings.syncMeta};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; state.settings.syncMeta=saved.meta;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      ghFailToasted=false; renderSyncStatus(); renderGhForm();
+    }
+    try{
+      state.words=[mkWord("l1","panacea","万灵药",{createdAt:now,lastAt:now,
+        updatedAt:now,meaningUpdatedAt:now,source:"gre-page",
+        tags:["GRE","第1页"],importDate:"2026-12-22"})];
+      state.deleted={}; state.events=[]; state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      var gets=0, puts=0, putShas=[];
+      window.fetch=function(url,opts){
+        if(opts&&opts.method==="PUT"){
+          puts++; putShas.push(JSON.parse(opts.body).sha);
+          if(puts<=2)
+            return Promise.resolve({ok:false,status:409,
+              json:function(){return Promise.resolve({});}});
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve(
+              {content:{sha:"sha-final"}});}});
+        }
+        gets++;
+        var remote={words:[mkWord("r1","armada","舰队",
+          {createdAt:now,lastAt:now,updatedAt:now,meaningUpdatedAt:now})],
+          deleted:{},events:[],eventsClearedAt:0};
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve(
+            {sha:"sha-"+gets,
+             content:b64encodeUtf8(JSON.stringify(remote))});}});
+      };
+      return ghSync(false).then(function(){
+        eq(puts,3,"409两次后应第三次推成功, puts="+puts);
+        eq(putShas.join(","),"sha-1,sha-2,sha-3",
+           "每次重推应带最新拉到的sha（过期sha没换）");
+        assert(state.words.some(function(w){return w.input==="panacea";}),
+               "重试合并后本地词丢了");
+        assert(state.words.some(function(w){return w.input==="armada";}),
+               "重试合并后远端词丢了");
+        assert(!syncMeta().dirty&&!syncMeta().lastError,
+               "重试成功后dirty/错误没清");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步一致性：离线dirty保留且状态可见，恢复后推成功清dirty",function(){
+    var now=Date.now();
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,meta:state.settings.syncMeta};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; state.settings.syncMeta=saved.meta;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      ghFailToasted=false; renderSyncStatus(); renderGhForm();
+    }
+    try{
+      state.words=[mkWord("l1","husk","外壳",{createdAt:now,lastAt:now,
+        updatedAt:now,meaningUpdatedAt:now})];
+      state.deleted={}; state.events=[]; state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      ghFailToasted=false;
+      window.fetch=function(){
+        return Promise.reject(new Error("offline"));
+      };
+      return ghSync(false).then(function(){
+        assert(syncMeta().dirty,"离线失败后dirty没保留");
+        assert(syncMeta().lastError,"离线失败没记录原因");
+        assert(document.getElementById("histSyncState").textContent
+               .indexOf("同步失败")>=0,"离线失败状态不可见");
+        // Back online; file does not exist yet (404) -> create it.
+        var puts=[];
+        window.fetch=function(url,opts){
+          if(opts&&opts.method==="PUT"){
+            puts.push(JSON.parse(opts.body));
+            return Promise.resolve({ok:true,status:201,
+              json:function(){return Promise.resolve(
+                {content:{sha:"sha-new"}});}});
+          }
+          return Promise.resolve({ok:false,status:404,
+            json:function(){return Promise.resolve({});}});
+        };
+        return ghSync(false).then(function(){
+          eq(puts.length,1,"恢复联网后没推送");
+          assert(!puts[0].sha,"404新建不该带sha");
+          assert(!syncMeta().dirty,"恢复成功后dirty没清");
+          assert(!syncMeta().lastError,"恢复成功后错误没清");
+          assert(document.getElementById("histSyncState").textContent
+                 .indexOf("已同步")>=0,"恢复成功后状态没显示已同步");
+          cleanup();
+        });
+      }).then(null,function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步一致性：远端与本地canonical相同则0次PUT（乒乓不再发生）",function(){
+    var t0=1700000000000;
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,meta:state.settings.syncMeta};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; state.settings.syncMeta=saved.meta;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      ghFailToasted=false; renderSyncStatus(); renderGhForm();
+    }
+    try{
+      // Normalized local copy (as a previous merge/push left it).
+      var w1=mergeWordPair(
+        mkWord("w1","panacea","万灵药",{createdAt:t0,lastAt:t0+2000,
+          updatedAt:t0+2000,meaningUpdatedAt:t0+2000,
+          progressUpdatedAt:t0+2000,tags:["GRE","第1页"],
+          source:"gre-page",importDate:"2026-12-22",
+          meanings:["万灵药"],alternatives:["万能药"]}),
+        mkWord("w1","panacea","万灵药",{createdAt:t0,lastAt:t0+2000,
+          updatedAt:t0+2000,meaningUpdatedAt:t0+2000,
+          progressUpdatedAt:t0+2000,tags:["GRE","第1页"],
+          source:"gre-page",importDate:"2026-12-22",
+          meanings:["万灵药"],alternatives:["万能药"]}));
+      var w2=mergeWordPair(
+        mkWord("w2","armada","舰队",{createdAt:t0,lastAt:t0+1000,
+          updatedAt:t0+1000,meaningUpdatedAt:t0+1000,
+          meanings:["舰队"],alternatives:[]}),
+        mkWord("w2","armada","舰队",{createdAt:t0,lastAt:t0+1000,
+          updatedAt:t0+1000,meaningUpdatedAt:t0+1000,
+          meanings:["舰队"],alternatives:[]}));
+      state.words=[w1,w2]; state.deleted={husk:t0};
+      state.events=[{id:"e1",ts:t0,grade:2},{id:"e2",ts:t0+1000,grade:3}];
+      state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      // Remote holds the same records, words/events in other order.
+      var remote={words:[cloneJson(w2),cloneJson(w1)],
+                  deleted:{husk:t0},
+                  events:[cloneJson(state.events[1]),
+                          cloneJson(state.events[0])],
+                  eventsClearedAt:0};
+      var puts=0;
+      window.fetch=function(url,opts){
+        if(opts&&opts.method==="PUT"){
+          puts++;
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve({});}});
+        }
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve(
+            {sha:"sha-same",
+             content:b64encodeUtf8(JSON.stringify(remote))});}});
+      };
+      return ghSync(false).then(function(){
+        eq(puts,0,"canonical相同还PUT，乒乓推送又回来了");
+        assert(!syncMeta().dirty,"已一致时dirty应清掉");
+        assert(!syncMeta().lastError,"已一致时不该报错");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步一致性：远端文件损坏不覆盖（坏JSON/words非数组，0次PUT且报错可见）",function(){
+    var now=Date.now();
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,meta:state.settings.syncMeta};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; state.settings.syncMeta=saved.meta;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      ghFailToasted=false; renderSyncStatus(); renderGhForm();
+    }
+    try{
+      state.words=[mkWord("l1","husk","外壳",{createdAt:now,lastAt:now,
+        updatedAt:now,meaningUpdatedAt:now})];
+      state.deleted={}; state.events=[]; state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      var puts=0, badContent=b64encodeUtf8("{not json!!");
+      window.fetch=function(url,opts){
+        if(opts&&opts.method==="PUT"){
+          puts++;
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve({});}});
+        }
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve(
+            {sha:"sha-bad",content:badContent});}});
+      };
+      state.settings.syncMeta={dirty:true};
+      ghFailToasted=false;
+      return ghSync(false).then(function(){
+        eq(puts,0,"远端坏JSON时PUT覆盖了远端");
+        assert(syncMeta().dirty,"远端损坏时dirty应保留");
+        assert(String(syncMeta().lastError).indexOf("不会覆盖")>=0,
+               "远端损坏没给出可见的不会覆盖提示: "+syncMeta().lastError);
+        assert(document.getElementById("histSyncState").textContent
+               .indexOf("同步失败")>=0,"远端损坏状态不可见");
+        assert(state.words.length===1,"远端损坏把本地词弄丢了");
+        // Valid JSON but words is not an array: same protection.
+        badContent=b64encodeUtf8(JSON.stringify({words:{husk:{}}}));
+        state.settings.syncMeta={dirty:true};
+        ghFailToasted=false;
+        return ghSync(false);
+      }).then(function(){
+        eq(puts,0,"远端words非数组时PUT覆盖了远端");
+        assert(syncMeta().dirty,"words非数组时dirty应保留");
+        assert(String(syncMeta().lastError).indexOf("不会覆盖")>=0,
+               "words非数组没给出不会覆盖提示");
+        cleanup();
+      }).then(null,function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步一致性：records.json超1MB无内嵌content时raw拉取合并，不覆盖不卡死",function(){
+    var now=Date.now();
+    var saved={words:state.words,deleted:state.deleted,
+               events:state.events,cleared:state.eventsClearedAt,
+               gh:state.settings.github,meta:state.settings.syncMeta};
+    var origFetch=window.fetch;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.words=saved.words; state.deleted=saved.deleted;
+      state.events=saved.events; state.eventsClearedAt=saved.cleared;
+      state.settings.github=saved.gh; state.settings.syncMeta=saved.meta;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      ghFailToasted=false; renderSyncStatus(); renderGhForm();
+    }
+    try{
+      state.words=[mkWord("l1","panacea","万灵药",{createdAt:now,lastAt:now,
+        updatedAt:now,meaningUpdatedAt:now})];
+      state.deleted={}; state.events=[]; state.eventsClearedAt=0;
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,
+                             token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      var gets=0, putSha=null;
+      window.fetch=function(url,opts){
+        if(opts&&opts.method==="PUT"){
+          putSha=JSON.parse(opts.body).sha;
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve(
+              {content:{sha:"sha-after"}});}});
+        }
+        gets++;
+        if(gets===1) // >1MB: sha present, content omitted
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve(
+              {sha:"sha-big",content:"",size:2000000});}});
+        assert(opts.headers.Accept.indexOf("raw")>=0,
+               "第二次拉取应请求raw内容");
+        var remote={words:[mkWord("r1","armada","舰队",
+          {createdAt:now,lastAt:now,updatedAt:now,meaningUpdatedAt:now})],
+          deleted:{},events:[],eventsClearedAt:0};
+        return Promise.resolve({ok:true,status:200,
+          text:function(){return Promise.resolve(JSON.stringify(remote));}});
+      };
+      return ghSync(false).then(function(){
+        eq(gets,2,"无content时应再raw拉取一次");
+        assert(state.words.some(function(w){return w.input==="armada";}),
+               "raw拉取的远端词没合并进来");
+        assert(state.words.some(function(w){return w.input==="panacea";}),
+               "raw合并后本地词丢了");
+        eq(putSha,"sha-big","raw合并后推送应带原sha");
+        assert(!syncMeta().dirty&&!syncMeta().lastError,
+               "raw同步成功后dirty/错误没清");
         cleanup();
       },function(e){ cleanup(); throw e; });
     }catch(e){ cleanup(); throw e; }
