@@ -337,8 +337,6 @@
   .result .en-speak{width:34px;height:34px}
   .result .en-speak svg{width:17px;height:17px}
   .meanings{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  .meanings h4{margin:0 0 4px;font-size:15px;font-weight:700}
-  .meanings .meanings-hint{color:var(--muted);font-size:13px;margin-bottom:6px}
   .pos-label{color:var(--accent);font-weight:700;font-size:14.5px;margin:10px 0 2px}
   .pos-label span{color:var(--muted);font-weight:500;font-size:13px;margin-left:6px}
   .meaning-row{
@@ -348,12 +346,7 @@
   .meaning-row:active{background:var(--accent-soft)}
   .meaning-row.selected{background:var(--accent-soft)}
   .meaning-row .term{font-size:19px;font-weight:650;word-break:break-word}
-  .meaning-row .rev{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
-  .meaning-row .rev i{
-    font-style:normal;color:var(--muted);border:1px solid var(--line);border-radius:999px;
-    padding:3px 10px;font-size:13px;background:var(--card);white-space:nowrap;
   }
-  .meaning-row .pick{color:var(--accent);font-weight:800;font-size:14px;white-space:nowrap}
   .result .meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
   .chip{background:var(--accent-soft);color:var(--accent);border:0;border-radius:999px;padding:7px 13px;font-size:15px;min-height:36px}
   /* Multi-word English in the result card （大号译词 / 备选译法 / 多种译法 /
@@ -372,16 +365,12 @@
     text-underline-offset:.14em;text-decoration-thickness:.06em;
   }
   .result-word:active{background:var(--accent-soft);color:var(--accent)}
-  .alt-phrase{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 7px;max-width:100%;border-radius:20px;padding:8px 13px}
-  .alt-phrase .result-word{padding:5px 2px;margin:-5px -2px}
-  .alt-phrase .result-word:active{background:var(--card)}
-  .alt-use,.meaning-use{
+  .meaning-use{
     flex:none;border:1px solid var(--line);background:var(--card);color:var(--accent);
     border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700;min-height:28px;
   }
-  .alt-use:active,.meaning-use:active{background:var(--accent);color:var(--accent-ink)}
+  .meaning-use:active{background:var(--accent);color:var(--accent-ink)}
   .meaning-row.multi{cursor:default}
-  .saved-note{font-size:13px;color:var(--good);background:var(--good-soft);border-radius:999px;padding:7px 13px;font-weight:600}
   /* MW 查无此词（只给拼写建议）: the spelling is probably wrong, so the
      lookup is NOT auto-recorded into review (2026-12-17, decible for
      decibel). The alert sits where the green 已记入复习计划 note would
@@ -504,8 +493,6 @@
   .result .from.sentence{font-size:16.5px;line-height:1.55}
   .result .to.sentence{font-size:24px;line-height:1.45;font-weight:650}
   .key-words{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  .key-words h4{margin:0 0 4px;font-size:15px;font-weight:700}
-  .key-words .key-words-hint{color:var(--muted);font-size:13px;margin-bottom:8px}
   .key-word-chips{display:flex;flex-wrap:wrap;gap:8px}
   .flash.sentence .front{font-size:28px;line-height:1.45}
   .flash.sentence .back{font-size:24px;line-height:1.45}
@@ -1394,21 +1381,13 @@ var I18N_EN={
   "识别时出了问题。换一张更清楚的照片再试一次。":"Something went wrong during recognition. Try a clearer photo.",
   "先点输入框，输入单词、中文或一句话。":"Tap the input box first and type a word, Chinese text, or a sentence.",
   "没查到可靠的翻译（翻译服务可能暂时限流），这次没有记入复习计划。稍等一下再点「翻译」试试。":"No reliable translation found (the translation service may be rate-limited), so this wasn't added to your review plan. Wait a moment and tap \"Translate\" again.",
-  "英文的多种译法":"English translations",
-  "中文的多种译法":"Chinese translations",
-  "<div class=\"meanings-hint\">点任意一个，就把复习时记的意思换成它</div>":"<div class=\"meanings-hint\">Tap one to make it the meaning you review.</div>",
-  "<div class=\"meanings-hint\">点英文单词单独查它；点「用这个」把复习时记的意思换成这一条</div>":"<div class=\"meanings-hint\">Tap an English word to look it up on its own; tap \"Use this\" to review this translation.</div>",
   "用这个":"Use this",
-  "<span class=\"pick\">复习记这个</span>":"<span class=\"pick\">Reviewing this one</span>",
-  "<div class=\"key-words\"><h4>这句里的重点词</h4>":"<div class=\"key-words\"><h4>Key words in this sentence</h4>",
-  "<div class=\"key-words-hint\">点一个词，单独查它，也会记入复习</div>":"<div class=\"key-words-hint\">Tap a word to look it up on its own; it will also be added to review.</div>",
   "删掉这句":"Delete sentence",
   "删掉这个词":"Delete word",
   "音标…":"IPA…",
   "<button class=\"icon-btn en-speak\" id=\"speakEnglish\" aria-label=\"朗读英文 ":"<button class=\"icon-btn en-speak\" id=\"speakEnglish\" aria-label=\"Read English aloud: ",
   " aria-label=\"编辑重查：把「":" aria-label=\"Edit and re-look-up: put “",
   "」放入查词框\" title=\"编辑重查\">":"” in the lookup box\" title=\"Edit and re-look-up\">",
-  "<div class=\"meta\"><span class=\"saved-note\">已记入复习计划 · ":"<div class=\"meta\"><span class=\"saved-note\">Saved to review plan · ",
   "（查过 ":" (looked up ×",
   " 次":"",
   " · 重查记为遗忘":" · re-lookup logged as forgetting",
@@ -4606,25 +4585,12 @@ function linkifyResultEnglish(text){
 function renderResult(word){
   var box=document.getElementById("result");
   var r=lastResult;
-  var alts=r.alternatives.map(function(a){
-    /* A multi-word English alternative splits into tappable words;
-       adopting the whole phrase moves to the 用这个 pill. */
-    if(r.dir==="zh-en" && isMultiWordEnglish(a)){
-      return '<span class="chip alt-phrase">'+linkifyResultEnglish(a)+
-        '<button type="button" class="alt-use" data-alt="'+esc(a)+'">'+
-        tr("用这个")+'</button></span>';
-    }
-    return '<button class="chip" data-alt="'+esc(a)+'">'+esc(a)+'</button>';
-  }).join("");
   var groupsHtml="";
   if(r.groups && r.groups.length){
     var totalTerms=0;
     r.groups.forEach(function(g){ totalTerms+=g.items.length; });
     if(totalTerms>1 || r.groups.length>1){
-      groupsHtml='<div class="meanings"><h4>'+(r.dir==="zh-en"?tr("英文的多种译法"):tr("中文的多种译法"))+'</h4>'+
-        (r.dir==="zh-en"
-          ? tr('<div class="meanings-hint">点英文单词单独查它；点「用这个」把复习时记的意思换成这一条</div>')
-          : tr('<div class="meanings-hint">点任意一个，就把复习时记的意思换成它</div>'))+
+      groupsHtml='<div class="meanings">'+
         r.groups.map(function(g){
           // English UI: the English part of speech alone (no Chinese gloss).
           var posZh=uiLang==="en" ? "" : (POS_ZH[g.pos.toLowerCase()]||"");
@@ -4632,24 +4598,19 @@ function renderResult(word){
           return (g.pos?'<div class="pos-label">'+label+'</div>':'')+
             g.items.map(function(it){
               var selected=it.term===r.translation;
-              var rev=it.reverse.length?'<span class="rev">'+it.reverse.map(function(x){
-                  return '<i>'+esc(x)+'</i>';
-                }).join("")+'</span>':'';
               /* Multi-word English term: words look up individually,
                  用这个 adopts the whole term (row itself is no longer
                  one big button, so no nested buttons). */
               if(r.dir==="zh-en" && isMultiWordEnglish(it.term)){
                 return '<div class="meaning-row multi'+(selected?" selected":"")+'">'+
                   '<span class="term">'+linkifyResultEnglish(it.term)+'</span>'+
-                  (selected?tr('<span class="pick">复习记这个</span>')
+                  (selected?''
                            :'<button type="button" class="meaning-use" data-alt="'+
                              esc(it.term)+'">'+tr("用这个")+'</button>')+
-                  rev+'</div>';
+'</div>';
               }
               return '<button class="meaning-row'+(selected?" selected":"")+'" data-alt="'+esc(it.term)+'">'+
                 '<span class="term">'+esc(it.term)+'</span>'+
-                (selected?tr('<span class="pick">复习记这个</span>'):'')+
-                rev+
               '</button>';
             }).join("");
         }).join("")+'</div>';
@@ -4659,8 +4620,7 @@ function renderResult(word){
   var keyWords=isSentence
     ? sentenceKeyWords(r.dir==="zh-en" ? r.translation : r.input) : [];
   var keyHtml=keyWords.length
-    ? tr('<div class="key-words"><h4>这句里的重点词</h4>')+
-      tr('<div class="key-words-hint">点一个词，单独查它，也会记入复习</div>')+
+    ? '<div class="key-words">'+
       '<div class="key-word-chips">'+keyWords.map(function(w){
         return '<button class="chip" data-key-word="'+esc(w)+'">'+esc(w)+'</button>';
       }).join("")+'</div></div>'
@@ -4726,16 +4686,13 @@ function renderResult(word){
       (hasRecord ? tr("之前记的这条还在复习里，确认拼错了就点下面「删掉这个词」。")
                  : tr("确认没拼错（专有名词等 MW 没收录的词）可以点「仍然记入复习」。"))+
       suggHtml+'</div>'+
-      '<div class="meta">'+alts+
+      '<div class="meta">'+
       (hasRecord ? ""
         : '<button type="button" class="keep-anyway-btn" id="keepAnyway">'+
           tr("仍然记入复习")+'</button>')+
       '</div>';
   }else{
-    metaHtml=tr('<div class="meta"><span class="saved-note">已记入复习计划 · ')+esc(dueLabel(word))+tr('（查过 ')+word.count+tr(' 次')+
-      (r.relookup&&r.relookup.counted?tr(' · 重查记为遗忘'):
-       r.relookup&&r.relookup.relookup&&!r.relookup.view?tr(' · 刚查过，不重复记'):'')+
-      tr('）</span>')+alts+'</div>';
+    metaHtml='';
   }
   box.innerHTML =
     (enLineAbove || fromHtml)+
@@ -8845,7 +8802,42 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     assert(line.textContent.indexOf("/hʌsk/")>=0,"音标没显示在词旁");
     eq(document.querySelector("#result .to-text").textContent,"外壳","中文译词不对");
   }],
-  ["多词英文结果逐词可点：大号译词/备选译法/多种译法分词点查，用这个仍换译法",function(){
+  ["查词结果页清理：无徽章/备选chips/标题说明/复习记这个/英文chips，点译法切换仍工作",function(){
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"carol",translation:"颂歌",
+                mainText:"颂歌",dir:"en-zh",kind:"word",
+                alternatives:["卡萝","圣诞颂歌"],
+                groups:[{pos:"verb",items:[
+                          {term:"颂歌",reverse:["carol"]},
+                          {term:"欢唱",reverse:["carol"]}]},
+                        {pos:"noun",items:[
+                          {term:"颂歌",reverse:["carol","song","cantata"]},
+                          {term:"欢乐的歌",reverse:["carol"]}]}],
+                translit:"Sònggē"};
+    phoneticCache["carol"]="";
+    var cw=mkWord("test-result","carol","颂歌"); state.words.push(cw);
+    renderResult(cw);
+    var box=document.getElementById("result");
+    ["已记入复习计划","卡萝","圣诞颂歌","中文的多种译法","点任意一个",
+     "复习记这个","cantata"].forEach(function(t){
+      assert(box.textContent.indexOf(t)<0,"多余元素又回来了："+t);
+    });
+    assert(!box.querySelector(".saved-note"),"绿色徽章又回来了");
+    assert(!box.querySelector(".meaning-row .rev"),"译法行英文 chips 又回来了");
+    assert(!box.querySelector(".chip[data-alt]"),"顶部备选 chips 又回来了");
+    eq(box.querySelector(".to-text").textContent,"颂歌","大字译文不对");
+    assert(box.querySelector(".meaning-row.selected"),"选中行高亮没了");
+    assert(document.getElementById("editTranslation"),"编辑按钮没了");
+    assert(document.getElementById("speakResult"),"朗读按钮没了");
+    assert(document.getElementById("copyResult"),"复制按钮没了");
+    assert(document.getElementById("delResult"),"删掉按钮没了");
+    box.querySelector('.meaning-row[data-alt="欢唱"]').click();
+    eq(lastResult.translation,"欢唱","点译法没切换复习意思");
+    eq(box.querySelector(".to-text").textContent,"欢唱","切换后大字译文没更新");
+    assert(box.querySelector('.meaning-row.selected[data-alt="欢唱"]'),
+           "切换后选中高亮没跟过去");
+  }],
+  ["多词英文结果逐词可点：大号译词/译法列表分词点查，用这个仍换译法",function(){
     showPage("lookup");
     lastResult={wordId:"test-result",input:"太极八卦",translation:"Tai Chi Bagua",
                 mainText:"Tai Chi Bagua",dir:"zh-en",kind:"word",
@@ -8858,7 +8850,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     renderResult(mkWord("test-result","太极八卦","Tai Chi Bagua"));
     var box=document.getElementById("result");
     eq(box.querySelector(".to-text").textContent,"Tai Chi Bagua","分词后大号译词文本变了");
-    ["Tai","Chi","Bagua","Primal","Chaos","Eight","Trigrams","Diagram"].forEach(function(w){
+    ["Tai","Chi","Bagua","Eight","Trigrams","Diagram"].forEach(function(w){
       assert(box.querySelector('[data-result-word="'+w+'"]'),w+" 不可点查");
     });
     var orig=doTranslate,calls=0;
@@ -8869,9 +8861,10 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
     eq(qEl.value,"Trigrams","点单个词没把它放入查词框");
     eq(calls,1,"点单个词没触发查询");
     eq(lastResult.translation,"Tai Chi Bagua","点单个词不该换掉当前译法");
-    box.querySelector('.alt-use[data-alt="Primal Chaos Eight Trigrams"]').click();
-    eq(lastResult.translation,"Primal Chaos Eight Trigrams","用这个没换成备选译法");
-    eq(box.querySelector(".to-text").textContent,"Primal Chaos Eight Trigrams",
+    assert(!box.querySelector('.chip[data-alt]'),"顶部备选译法 chips 又回来了");
+    box.querySelector('.meaning-use[data-alt="Eight Trigrams Diagram"]').click();
+    eq(lastResult.translation,"Eight Trigrams Diagram","用这个没换成该译法");
+    eq(box.querySelector(".to-text").textContent,"Eight Trigrams Diagram",
        "换译法后大号译词没更新");
   }],
   ["拍照面板只有 ✕ 关闭，没有多余的取消按钮",function(){
@@ -8951,7 +8944,7 @@ if(ghConfigured()) ghSync(false); // pull + merge on open, so a new phone restor
       assert(hasWord("decibel"),"点正确拼写后 decibel 没记进去");
       assert(!hasWord("decible"),"错词 decible 还是被记进去了");
       assert(document.getElementById("result").textContent
-               .indexOf("已记入复习计划")>=0,"正确拼写没显示已记入复习");
+               .indexOf("已记入复习计划")<0,"绿色已记入徽章又回来了");
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
