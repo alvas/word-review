@@ -8056,12 +8056,36 @@ function mergeRemote(remote){
   repairKnownBadTranslations(); // never let a synced bad copy re-enter
   return restored;
 }
-function syncCore(){
-  return JSON.stringify({ words:state.words, deleted:state.deleted||{},
-                          events:state.events||[],
-                          eventsClearedAt:state.eventsClearedAt||0 });
+function stableStringify(v){
+  if(Array.isArray(v)) return "["+v.map(stableStringify).join(",")+"]";
+  if(v && typeof v==="object"){
+    return "{"+Object.keys(v).sort().map(function(k){
+      return JSON.stringify(k)+":"+stableStringify(v[k]);
+    }).join(",")+"}";
+  }
+  return JSON.stringify(v);
 }
-function ghSync(manual,retried){
+/* Canonical core: word/event order and object key order must not
+   count as a difference. Merge rebuilds objects in a different key
+   order than the remote copy, so a plain JSON.stringify compare
+   said "different" on every open, both opening modes kept PUTting
+   on every open, and their pushes kept colliding as 409 conflict
+   (2026-12-22 screenshot). Canonical compare = no change, no PUT. */
+function canonicalCore(words,deleted,events,clearedAt){
+  var ws=(words||[]).slice().sort(function(a,b){
+    return wordKey(a)<wordKey(b)?-1:1; });
+  var ev=(events||[]).slice().sort(function(a,b){
+    var ka=String(a.id||a.ts||""), kb=String(b.id||b.ts||"");
+    return ka<kb?-1:(ka>kb?1:0); });
+  return stableStringify({ words:ws, deleted:deleted||{},
+                           events:ev, eventsClearedAt:clearedAt||0 });
+}
+function syncCore(){
+  return canonicalCore(state.words,state.deleted,state.events,
+                       state.eventsClearedAt);
+}
+function ghSync(manual,attempt){
+  attempt=attempt||0;
   if(!ghConfigured()){ renderSyncStatus(); return Promise.resolve(); }
   if(ghSyncing){ ghSyncQueued=true; return Promise.resolve(); }
   ghSyncing=true;
@@ -8088,8 +8112,8 @@ function ghSync(manual,retried){
       return r.json();
     })
     .then(function(data){
+      if(data && data.sha){ sha=data.sha; syncMeta().sha=sha; }
       if(data && data.content){
-        sha=data.sha;
         try{ remote=JSON.parse(b64decodeUtf8(data.content)); }catch(e){ remote=null; }
       }
       if(remote && Array.isArray(remote.words)){
@@ -8098,9 +8122,8 @@ function ghSync(manual,retried){
         if(currentPage==="history") renderHistory();
       }
       var remoteCore = remote
-        ? JSON.stringify({ words:remote.words||[], deleted:remote.deleted||{},
-                           events:remote.events||[],
-                           eventsClearedAt:remote.eventsClearedAt||0 })
+        ? canonicalCore(remote.words,remote.deleted,remote.events,
+                        remote.eventsClearedAt)
         : null;
       if(remoteCore !== null && remoteCore === syncCore()) return; // already in sync
       var payload={ app:"cha-ci-fu-xi", version:2,
@@ -8121,6 +8144,10 @@ function ghSync(manual,retried){
             throw new Error(tr("令牌没有写入权限，Contents 需要设为 Read and write"));
           if(r.status===409 || r.status===422) throw new Error("conflict");
           if(!r.ok) throw new Error(tr("GitHub 返回 ")+r.status);
+          return r.json().then(function(d){
+            if(d && d.content && d.content.sha)
+              syncMeta().sha=d.content.sha;
+          }).catch(function(){});
         });
     })
     .then(function(){
@@ -8138,9 +8165,18 @@ function ghSync(manual,retried){
       else if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
     })
     .catch(function(err){
-      if(err && err.message==="conflict" && !retried){
+      if(err && err.message==="conflict" && attempt<3){
+        /* Sha conflict: the other opening mode/device pushed first
+           and our cached sha is stale. Re-pull the newest remote,
+           merge (GRE tags union, counters max, progress newest),
+           re-push with the fresh sha. Up to 3 retries with a short
+           backoff so two copies pushing at once stop colliding;
+           only then report failure. One retry was not enough when
+           both copies auto-synced on open (2026-12-22). */
         ghSyncing=false;
-        return ghSync(manual,true); // someone else pushed; re-pull, merge, retry once
+        return new Promise(function(res){
+          setTimeout(res,350*(attempt+1)+Math.random()*250);
+        }).then(function(){ return ghSync(manual,attempt+1); });
       }
       var meta=syncMeta();
       meta.lastError=(err && err.message) ? err.message : tr("网络问题");
@@ -11504,6 +11540,95 @@ ghSync(false); // pull + merge on open, so a new phone restores itself
         assert(syncMeta().lastError,"同步失败没记录原因");
         assert(document.getElementById("histSyncState").textContent
                .indexOf("同步失败")>=0,"记录页没显示同步失败");
+        cleanup();
+      },function(e){ cleanup(); throw e; });
+    }catch(e){ cleanup(); throw e; }
+  }],
+  ["同步conflict自动重拉合并重推：409后两边词都在、3次仍失败才提示",function(){
+    // 2026-12-22 screenshot: 设置 showed 同步失败：conflict with a
+    // valid token/repo. The other copy had pushed, our sha was
+    // stale, and one retry was not enough when both copies
+    // auto-sync on open. Now: re-pull, merge, re-push, up to 3
+    // retries, failure only after that.
+    var now=Date.now();
+    var savedGh=state.settings.github, savedMeta=state.settings.syncMeta;
+    var origFetch=window.fetch;
+    var savedWords=state.words, savedEvents=state.events,
+        savedDeleted=state.deleted;
+    function cleanup(){
+      window.fetch=origFetch;
+      state.settings.github=savedGh; state.settings.syncMeta=savedMeta;
+      state.words=savedWords; state.events=savedEvents;
+      state.deleted=savedDeleted;
+      clearTimeout(ghTimer); ghSyncQueued=false; ghSyncing=false;
+      renderSyncStatus(); renderGhForm();
+    }
+    try{
+      state.words=[mkWord("l1","panacea","万灵药",
+        {source:"gre-page",tags:["GRE","第1页"],importDate:"2026-12-22",
+         createdAt:now,lastAt:now,updatedAt:now})];
+      state.events=[]; state.deleted={};
+      state.settings.github={repo:DEFAULT_GH_REPO,path:DEFAULT_GH_PATH,token:"test-token"};
+      state.settings.syncMeta={dirty:true};
+      var gets=0, puts=0, putShas=[];
+      window.fetch=function(url,opts){
+        if(opts&&opts.method==="PUT"){
+          puts++; putShas.push(JSON.parse(opts.body).sha);
+          if(puts<=2) // conflict twice, succeed on the 2nd retry
+            return Promise.resolve({ok:false,status:409,
+              json:function(){return Promise.resolve({});}});
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve(
+              {content:{sha:"sha-final"}});}});
+        }
+        gets++;
+        // Each re-pull sees the other copy's newer word + fresh sha.
+        var remote={words:[mkWord("r1","armada","舰队",
+          {source:"gre-page",tags:["GRE","第1页"],
+           importDate:"2026-12-22",createdAt:now,lastAt:now,
+           updatedAt:now})],deleted:{},events:[],eventsClearedAt:0};
+        return Promise.resolve({ok:true,status:200,
+          json:function(){return Promise.resolve(
+            {sha:"sha-"+gets,
+             content:b64encodeUtf8(JSON.stringify(remote))});}});
+      };
+      return ghSync(false).then(function(){
+        eq(puts,3,"409后应自动重拉合并重推直到成功, puts="+puts);
+        eq(putShas[2],"sha-3","重推应带最新拉到的sha");
+        assert(state.words.some(function(w){return w.input==="panacea";}),
+               "合并后本地词丢了");
+        assert(state.words.some(function(w){return w.input==="armada";}),
+               "合并后远端词丢了");
+        assert(!syncMeta().dirty&&!syncMeta().lastError,
+               "重试成功后不应再报同步失败");
+        eq(syncMeta().sha,"sha-final","成功后应更新缓存sha");
+        assert(document.getElementById("histSyncState").textContent
+               .indexOf("已同步")>=0,"状态行应显示已同步");
+        // Always-conflict: 1 try + 3 retries, then failure shows.
+        puts=0; gets=0;
+        state.settings.syncMeta={dirty:true};
+        state.words.push(mkWord("l2","coda","尾声",
+          {createdAt:now+1,lastAt:now+1,updatedAt:now+1}));
+        window.fetch=function(url,opts){
+          if(opts&&opts.method==="PUT"){
+            puts++;
+            return Promise.resolve({ok:false,status:409,
+              json:function(){return Promise.resolve({});}});
+          }
+          gets++;
+          return Promise.resolve({ok:true,status:200,
+            json:function(){return Promise.resolve(
+              {sha:"sha-x"+gets,
+               content:b64encodeUtf8(JSON.stringify(
+                 {words:[],deleted:{},events:[],eventsClearedAt:0}))});}});
+        };
+        ghFailToasted=false;
+        return ghSync(false);
+      }).then(function(){
+        eq(puts,4,"应重试3次后才放弃, puts="+puts);
+        assert(syncMeta().dirty,"3次仍失败应保留待同步");
+        assert(String(syncMeta().lastError).indexOf("conflict")>=0,
+               "3次仍失败才应提示conflict");
         cleanup();
       },function(e){ cleanup(); throw e; });
     }catch(e){ cleanup(); throw e; }
