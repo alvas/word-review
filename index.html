@@ -3653,9 +3653,16 @@ function importWordList(entries,now,opts){
     });
     if(existing){
       /* Re-photographing a page must not re-add its words or reset
-         their SRS progress (2026-12-22): existing words are skipped
-         entirely, whatever the preview checkbox said. */
-      updated++;
+         their SRS progress (2026-12-22). One repair is allowed:
+         if a machine translation clobbered the book gloss on
+         re-lookup (monomania 偏狂症，狂热病 -> 偏执狂， 2026-12-22),
+         re-importing the page restores the book meaning, progress
+         and counts untouched. */
+      if(isGreImport(existing) && existing.zh!==zh){
+        existing.translation=zh; existing.zh=zh;
+        existing.meaningUpdatedAt=now; existing.updatedAt=now;
+        updated++;
+      }
       return;
     }
     if(state.deleted) delete state.deleted[word];
@@ -3712,7 +3719,9 @@ function renderImportPreview(){
     }).join("")+
     '<div class="photo-actions">'+
       '<button id="importSelectAll">'+tr("全选")+'</button>'+
-      '<button class="photo-primary" id="importConfirm">'+tr("导入 ")+checked+tr(" 个")+'</button>'+
+      '<button class="photo-primary" id="importConfirm">'+
+        (checked ? tr("导入 ")+checked+tr(" 个")
+                 : tr("恢复书上释义"))+'</button>'+
     '</div>'+
     '<div class="photo-actions">'+
       (photoMode==="paste"
@@ -3741,7 +3750,7 @@ function renderImportPreview(){
         return e.checked && !e.existing;
       }).length;
       document.getElementById("importConfirm").textContent=
-        tr("导入 ")+n+tr(" 个");
+        n ? tr("导入 ")+n+tr(" 个") : tr("恢复书上释义");
     });
   });
   panel.querySelectorAll("[data-import-del]").forEach(function(b){
@@ -3763,8 +3772,11 @@ function renderImportPreview(){
   });
   document.getElementById("importConfirm").addEventListener("click",function(){
     syncFromDom();
+    /* Existing words ride along so re-importing a page can restore
+       book glosses a machine translation clobbered; importWordList
+       skips them otherwise and never resets progress. */
     var chosen=importEntries.filter(function(e){
-      return e.checked && !e.existing && e.word && e.zh;
+      return e.word && e.zh && (e.existing || e.checked);
     });
     if(!chosen.length) return;
     var r=importWordList(chosen,Date.now(),
@@ -3777,7 +3789,9 @@ function renderImportPreview(){
     hidePhotoPanel(true);
     if(host==="records") renderHistory();
     toast(ghConfigured()
-      ? tr("已导入 ")+r.added+tr(" 个词，正在同步到 GitHub")
+      ? tr("已导入 ")+r.added+tr(" 个词")+
+        (r.updated ? tr("，恢复书上释义 ")+r.updated+tr(" 个") : "")+
+        tr("，正在同步到 GitHub")
       : tr("已导入 ")+r.added+tr(" 个词，但当前打开方式没连同步，只存在这边。去设置用一键链接恢复同步后会自动合并。"));
   });
   panel.querySelector("#photoRetake").addEventListener("click",function(){
@@ -4630,11 +4644,22 @@ function recordLookup(input,translation,dir,meanings,kind,source,now){
   var existing=null;
   state.words.forEach(function(w){ if(w.input.trim().toLowerCase()===key) existing=w; });
   if(existing){
-    existing.translation=translation;
+    /* GRE book gloss is authoritative (2026-12-22): Google translates
+       both monomania and paranoia as 偏执狂， and re-looking-up an
+       imported word overwrote the book's 偏狂症，狂热病 with the
+       machine gloss, so the two records ended up identical. For an
+       imported word the record keeps the book meaning; the machine
+       translation still shows in the result card. Manual ✎ edits
+       and picking an alternative still change it. */
+    var keepBookGloss=isGreImport(existing) && dir==="en-zh";
+    if(!keepBookGloss){
+      existing.translation=translation;
+      existing.zh = dir==="en-zh" ? translation : input;
+    }
     existing.en = dir==="en-zh" ? input : translation;
-    existing.zh = dir==="en-zh" ? translation : input;
     if(kind==="sentence") existing.meanings=[];
-    else if(meanings && meanings.length>1) existing.meanings=meanings;
+    else if(!keepBookGloss && meanings && meanings.length>1)
+      existing.meanings=meanings;
     existing.kind=kind||recordKind(existing);
     existing.dir=dir;
     // Log before count/lastAt move, so the event's lookupCount and
@@ -4649,7 +4674,7 @@ function recordLookup(input,translation,dir,meanings,kind,source,now){
     else logPracticeEvent(existing,0,meta,now);
     existing.count=(existing.count||1)+1;
     existing.lastAt=now; existing.updatedAt=now;
-    existing.meaningUpdatedAt=now; // re-lookup refreshed the translation
+    if(!keepBookGloss) existing.meaningUpdatedAt=now; // translation refreshed
     lastLookupInfo={ relookup:true, counted:counted, view:source==="view" };
     save(); return existing;
   }
@@ -12147,6 +12172,38 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         importEntries=[]; hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
+  }],
+  ["GRE书上释义不被机器翻译覆盖：重查monomania保偏狂症、重导入恢复被冲掉的释义",function(){
+    var origSave=save; save=function(){};
+    var saved={words:state.words,events:state.events,deleted:state.deleted};
+    try{
+      var now=Date.now();
+      state.words=[]; state.events=[]; state.deleted={};
+      importWordList([{word:"monomania",pos:"n.",zh:"偏狂症，狂热病"}],
+                     now,{source:"gre-page",tag:"第1页"});
+      // Google translates monomania as 偏执狂 (same as paranoia);
+      // re-looking it up must not clobber the book gloss.
+      var w=recordLookup("monomania","偏执狂","en-zh",["偏执狂"],
+                         "word","direct",now+1000);
+      eq(w.zh,"偏狂症，狂热病","重查把书上释义冲掉了");
+      eq(w.translation,"偏狂症，狂热病","重查把translation冲掉了");
+      // A gloss already clobbered before the fix is restored by
+      // re-importing the page, progress untouched.
+      w.zh="偏执狂"; w.translation="偏执狂"; w.stage=3; w.count=6;
+      var r=importWordList(
+        [{word:"monomania",pos:"n.",zh:"偏狂症，狂热病"}],
+        now+2000,{source:"gre-page",tag:"第1页"});
+      eq(r.added,0,"恢复释义不该新增词");
+      eq(r.updated,1,"没报告恢复了1个释义");
+      eq(w.zh,"偏狂症，狂热病","重导入没恢复书上释义");
+      eq(w.stage,3,"恢复释义动了SRS进度");
+      eq(w.count,6,"恢复释义动了查过次数");
+      eq(state.words.length,1,"重复词被再次添加了");
+    }finally{
+      save=origSave;
+      state.words=saved.words; state.events=saved.events;
+      state.deleted=saved.deleted;
+    }
   }],
   ["拍照导入真机失败修复：整页自动进导入、乱码过滤、字太小提示重拍",function(){
     // Auto-detect: >=5 entries goes to import whatever the mode was
