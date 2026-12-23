@@ -247,6 +247,12 @@
     font-weight:650;font-size:15px;padding:0 20px;min-height:44px;
   }
   .photo-actions .photo-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:750}
+  /* Import preview actions stick to the bottom of the scroll area:
+     a 22-word page must not force scrolling to the end to confirm. */
+  .import-actions{position:sticky;bottom:8px;z-index:5;margin-top:10px;
+    background:var(--accent-soft);border-radius:14px;padding:2px 0 6px;
+    box-shadow:0 -8px 18px -12px rgba(0,0,0,.35)}
+  .import-actions .photo-actions:first-child{margin-top:0}
   .ocr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .ocr-chip{
     border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;
@@ -3718,6 +3724,7 @@ function renderImportPreview(){
         '<button class="import-del" data-import-del="'+i+'" aria-label="'+tr("删除这一条")+'">✕</button>'+
       '</div>';
     }).join("")+
+    '<div class="import-actions">'+
     '<div class="photo-actions">'+
       (allExisting ? "" :
         '<button id="importSelectAll">'+tr("全选")+'</button>')+
@@ -3731,7 +3738,8 @@ function renderImportPreview(){
         : photoMode==="page"
         ? '<button id="photoRetake">'+tr("返回选页")+'</button>'
         : tr('<button id="photoRetake">换一张照片</button>'))+
-      tr('<button id="photoDone">关闭</button></div>'),false,host);
+      tr('<button id="photoDone">关闭</button></div>')+
+    '</div>',false,host);
   attachPhotoClose(panel);
   function syncFromDom(){
     importEntries.forEach(function(e,i){
@@ -12156,6 +12164,8 @@ settingsSync(0); // MW keys restore from settings.json once token is in
                "整页已导入还留着按不了的全选按钮");
         eq(panel.querySelector("#importConfirm").textContent,
            "恢复书上释义","整页已导入时确认按钮应是恢复书上释义");
+        assert(panel.querySelector(".import-actions #importConfirm"),
+               "确认按钮不在吸底操作区里，长列表要拖到底才按得到");
         // Import adds only new words; existing progress untouched
         var before=JSON.stringify(state.words[0]);
         var r=importWordList([pan,arm],now);
