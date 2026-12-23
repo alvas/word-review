@@ -5933,6 +5933,14 @@ function isMasteredWord(w,now,events){
 }
 function isWeakWith(w,evs,now){
   if(isMasteredWith(w,evs,now)) return false;
+  // Proven-recall exit (2026-12-23, husk): weakness() is cumulative
+  // history (lookups/lapses) and barely decays, and mastered also
+  // needs ef>=2.2 which plain 记得 never raises — a much-looked-up
+  // word could stay weak forever despite remembering it every time.
+  // Three consecutive correct recalls at stage>=2 prove it for now:
+  // leave the weak pool, keep normal due-date reviews, and a later
+  // lapse (streak reset) puts it straight back.
+  if((w.stage||0)>=2 && effectiveStreak(w,evs,now)>=3) return false;
   var wrong=w.wrong||0, lapses=w.lapses||0, count=w.count||1;
   return weakness(w)>=4 || wrong+lapses>=3 ||
          (count>=4&&(w.stage||0)<=3) ||
@@ -12052,6 +12060,38 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     for(i=0;i<100;i++) mastOnly.push(mastered("monly"+i,40,20));
     eq(pickReviewSet(mastOnly,now,10,{events:[],minItems:4}).items.length,4,
        "全已掌握时考试补位超过最低题量/抽查配额");
+  }],
+  ["薄弱词能毕业：查过多次的词到期连对三次退出薄弱池、不再天天出现",function(){
+    // husk 场景（2026-12-23 Qingyun）：查过很多遍、忘过几次的词，
+    // 记住很多遍还反反复复出现。模拟完整生命周期：到期日评记得，
+    // 阶段爬升，连对三次后必须退出薄弱池；之后闪卡/每日不再
+    // 以薄弱优先抽它（到期正常复习除外）；再忘一次立刻回薄弱池。
+    var DAY=86400000, now=startOfDay(Date.now());
+    var w=mkWord("husk","husk","壳",{stage:0,count:6,wrong:2,lapses:2,
+      correct:1,reviews:5,ef:2.1,streak:0,
+      createdAt:now-40*DAY,lastAt:now-2*DAY,due:now,
+      lastTestAt:now-2*DAY,lastReviewAt:now-2*DAY});
+    assert(isWeakWith(w,[],now),"起点应是薄弱词");
+    var t=now, guard=0;
+    while(isWeakWith(w,[],t) && guard<10){
+      gradeWord(w,2,t,{mode:"daily",direction:"en-zh"});
+      t=startOfDay(w.due); guard++;
+    }
+    assert(guard<=5,"到期连对 "+guard+" 次还出不了薄弱池（stage="+
+           w.stage+" streak="+w.streak+"）");
+    assert(!isWeakWith(w,[],t),"连对后仍判薄弱");
+    // 退出后、未到期时：闪卡不以 weak 抽它，每日训练不排它
+    var beforeDue=t-DAY;
+    w.lastTestAt=beforeDue-3*DAY; w.lastReviewAt=beforeDue-3*DAY;
+    var picked=pickReviewSet([w],beforeDue,10,{events:[]});
+    assert(!picked.items.some(function(it){return it.cat==="weak";}),
+           "退出薄弱池后闪卡还按薄弱抽");
+    var pool=dailyPool([w],beforeDue,10,false,[]);
+    assert(!pool.items.some(function(it){return it.cat==="weak";}),
+           "退出薄弱池后每日还按薄弱排");
+    // 再忘一次：立刻回薄弱池
+    gradeWord(w,0,t,{mode:"daily",direction:"en-zh"});
+    assert(isWeakWith(w,[],t),"再忘后没回薄弱池");
   }],
   ["同日不重复：今天测过的闪卡/考试不再出，答错只巩固一次，再来一轮换一批",function(){
     var now=Date.now(), DAY=86400000, today=startOfDay(now), i, words=[];
