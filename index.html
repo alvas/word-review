@@ -3660,6 +3660,7 @@ function importWordList(entries,now,opts){
          and counts untouched. */
       if(isGreImport(existing) && existing.zh!==zh){
         existing.translation=zh; existing.zh=zh;
+        existing.meaningPicked=false; // book gloss wins on re-import
         existing.meaningUpdatedAt=now; existing.updatedAt=now;
         updated++;
       }
@@ -4651,7 +4652,8 @@ function recordLookup(input,translation,dir,meanings,kind,source,now){
        imported word the record keeps the book meaning; the machine
        translation still shows in the result card. Manual ✎ edits
        and picking an alternative still change it. */
-    var keepBookGloss=isGreImport(existing) && dir==="en-zh";
+    var keepBookGloss=dir==="en-zh" &&
+      (isGreImport(existing) || existing.meaningPicked);
     if(!keepBookGloss){
       existing.translation=translation;
       existing.zh = dir==="en-zh" ? translation : input;
@@ -4966,6 +4968,7 @@ function renderResult(word){
         : state.words.filter(function(x){return x.id===r.wordId;})[0];
       if(w){
         w.translation=t;
+        w.meaningPicked=true; // his chosen gloss: re-lookup must not overwrite it
         if(r.dir==="en-zh") w.zh=t; else w.en=t;
         w.updatedAt=w.meaningUpdatedAt=Date.now();
         save();
@@ -8298,7 +8301,7 @@ function mergeWordPair(a,b){
   /* Content from the side that last edited the meaning,
      progress from the side that last graded/tested — a concurrent
      meaning edit on A and grade on B both survive. */
-  ["translation","en","zh","dir","kind","pos"].forEach(function(k){
+  ["translation","en","zh","dir","kind","pos","meaningPicked"].forEach(function(k){
     if(meaningSide[k]!==undefined && meaningSide[k]!=="")
       w[k]=meaningSide[k];
     else if(meaningOther[k]!==undefined) w[k]=meaningOther[k];
@@ -12199,6 +12202,12 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(w.stage,3,"恢复释义动了SRS进度");
       eq(w.count,6,"恢复释义动了查过次数");
       eq(state.words.length,1,"重复词被再次添加了");
+      // A gloss he picked himself （用这个） is protected the same way.
+      var husk=recordLookup("husk","外壳","en-zh",["外壳","壳"],
+                            "word","direct",now+3000);
+      husk.translation="谷壳"; husk.zh="谷壳"; husk.meaningPicked=true;
+      recordLookup("husk","外壳","en-zh",["外壳"],"word","direct",now+4000);
+      eq(husk.zh,"谷壳","重查把自己选的释义冲掉了");
     }finally{
       save=origSave;
       state.words=saved.words; state.events=saved.events;
