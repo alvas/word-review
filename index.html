@@ -3697,7 +3697,7 @@ function renderImportPreview(){
     photoHead(tr("导入预览"))+
     (allExisting
       ? '<div class="photo-hint"><b>'+tr("这一页已经导入过了")+'</b>'+
-        tr("，重复的词不会再次添加。")+'</div>'
+        tr("，重复的词不会再次添加。点「恢复书上释义」可把被机器翻译冲掉的释义恢复成书上的。")+'</div>'
       : "")+
     '<div class="photo-hint">'+tr("识别出 ")+importEntries.length+tr(" 条。勾选要导入的，错字可以直接改；拼写可疑和已在记录的默认不勾。")+'</div>'+
     importEntries.map(function(e,i){
@@ -3719,7 +3719,8 @@ function renderImportPreview(){
       '</div>';
     }).join("")+
     '<div class="photo-actions">'+
-      '<button id="importSelectAll">'+tr("全选")+'</button>'+
+      (allExisting ? "" :
+        '<button id="importSelectAll">'+tr("全选")+'</button>')+
       '<button class="photo-primary" id="importConfirm">'+
         (checked ? tr("导入 ")+checked+tr(" 个")
                  : tr("恢复书上释义"))+'</button>'+
@@ -3763,7 +3764,8 @@ function renderImportPreview(){
       else renderPhotoChooser(true);
     });
   });
-  document.getElementById("importSelectAll").addEventListener("click",function(){
+  var selectAllBtn=document.getElementById("importSelectAll");
+  if(selectAllBtn) selectAllBtn.addEventListener("click",function(){
     syncFromDom();
     var selectable=importEntries.filter(function(e){ return !e.existing; });
     var all=selectable.length>0 &&
@@ -12150,6 +12152,10 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         importEntries=[pan]; renderImportPreview();
         assert(panel.textContent.indexOf("这一页已经导入过了")>=0,
                "整页已导入没提示");
+        assert(!panel.querySelector("#importSelectAll"),
+               "整页已导入还留着按不了的全选按钮");
+        eq(panel.querySelector("#importConfirm").textContent,
+           "恢复书上释义","整页已导入时确认按钮应是恢复书上释义");
         // Import adds only new words; existing progress untouched
         var before=JSON.stringify(state.words[0]);
         var r=importWordList([pan,arm],now);
