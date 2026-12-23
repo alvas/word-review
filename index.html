@@ -12067,6 +12067,58 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         "考试重复了今天测过的词");
     }finally{ save=origSave; }
   }],
+  ["候选全覆盖：闪卡多轮轮完所有候选、每日训练多轮轮完到期词",function(){
+    // 2026-12-22 Qingyun: guarantee review/flashcard selection can
+    // reach every candidate — no category or position may be
+    // permanently unreachable (like the shorthand interval bug).
+    var now=Date.now(), DAY=86400000, i, words=[];
+    for(i=0;i<90;i++) words.push(mkWord("cov"+i,"cov"+i,"义"+i,
+      {stage:1,correct:1,reviews:1,createdAt:now-30*DAY,
+       lastAt:now-30*DAY,due:addDays(now,-1),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    // Flashcards: 3 rounds of 30 cover all 90, zero overlap
+    // (correct answers are held out the same day).
+    var union={}, overlap=false;
+    for(var round=0;round<3;round++){
+      var picked=pickReviewSet(words,now,FLASH_LIMIT,{events:[]});
+      eq(picked.items.length,30,"闪卡第 "+(round+1)+" 轮应 30 张");
+      picked.items.forEach(function(it){
+        if(union[it.w.id]) overlap=true;
+        union[it.w.id]=1;
+        it.w.lastTestAt=now; it.w.lastReviewAt=now;
+      });
+    }
+    assert(!overlap,"闪卡多轮之间重复了做对的词");
+    eq(Object.keys(union).length,90,"闪卡 3 轮没轮完所有候选");
+    // Daily: successive pools cover every due word.
+    words.forEach(function(w){ w.lastTestAt=now-3*DAY;
+                               w.lastReviewAt=now-3*DAY; });
+    var dailyUnion={};
+    for(round=0;round<6;round++){
+      var pool=dailyPool(words,now,DAILY_LIMIT,false,[]);
+      if(!pool.items.length) break;
+      pool.items.forEach(function(it){
+        dailyUnion[it.w.id]=1;
+        it.w.lastTestAt=now; it.w.lastReviewAt=now;
+      });
+    }
+    eq(Object.keys(dailyUnion).length,90,"每日训练多轮没轮完所有到期词");
+    // Weak candidates rotate through too (not stuck behind due).
+    var weakWords=[];
+    for(i=0;i<60;i++) weakWords.push(mkWord("wcov"+i,"wcov"+i,"义"+i,
+      {stage:0,wrong:3,lapses:3,count:4,correct:1,reviews:6,
+       createdAt:now-60*DAY,lastAt:now-60*DAY,due:addDays(now,-2),
+       lastTestAt:now-3*DAY,lastReviewAt:now-3*DAY}));
+    var weakUnion={};
+    for(round=0;round<2;round++){
+      pickReviewSet(weakWords,now,FLASH_LIMIT,{events:[]})
+        .items.forEach(function(it){
+          weakUnion[it.w.id]=1;
+          it.w.lastTestAt=now; it.w.lastReviewAt=now;
+        });
+    }
+    eq(Object.keys(weakUnion).length,60,"弱项候选 2 轮没轮完");
+  }],
   ["弱项优先与盲区覆盖：最弱的先出、没测过的轮到、昨天刚答对的简单词降权",function(){
     var now=Date.now(), DAY=86400000, i, words=[];
     words.push(mkWord("weakest","weakest","义",
