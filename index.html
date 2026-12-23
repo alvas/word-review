@@ -5166,6 +5166,32 @@ function pickIPA(data){
     .replace(/ɹ/g,"r").replace(/ɡ/g,"g")
     .trim();
 }
+/* British-spelling variants for the IPA fallback: some entries carry
+   no phonetics under the American spelling but do under the British
+   one (hemophilia -> haemophilia /ˌhiːməˈfɪliə/, 2026-12-22; the
+   Wiktionary entry itself lists no IPA for hemophilia/acrophobia,
+   and MW Learner's returned no pronunciation notation either, so
+   both cards showed nothing). Only tried when the word's own entry
+   has no IPA, and a variant only counts if its entry actually
+   returns one. */
+function spellingVariants(w){
+  var out=[], seen={};
+  function add(v){ if(v && v!==w && !seen[v]){ seen[v]=1; out.push(v); } }
+  add(w.replace(/^hemo/,"haemo").replace(/^hema/,"haema"));
+  add(w.replace(/emia$/,"aemia"));            // anemia/leukemia
+  add(w.replace(/^ede/,"oede"));              // edema
+  add(w.replace(/^estr/,"oestr"));            // estrogen
+  add(w.replace(/^esoph/,"oesoph"));          // esophagus
+  add(w.replace(/rhea$/,"rhoea"));            // diarrhea
+  add(w.replace(/pedia$/,"paedia"));          // encyclopedia
+  add(w.replace(/euver$/,"oeuvre"));          // maneuver
+  add(w.replace(/ization$/,"isation").replace(/ize$/,"ise"));
+  add(w.replace(/yze$/,"yse"));               // analyze
+  var re={center:"centre",theater:"theatre",fiber:"fibre",
+          liter:"litre",meter:"metre"};
+  if(re[w]) add(re[w]);
+  return out;
+}
 function fetchWordPhonetic(token){
   var w=token.toLowerCase();
   return fetchFreeDict(w)
@@ -5180,7 +5206,15 @@ function fetchWordPhonetic(token){
           });
       }
       if(w.indexOf("'")>0) return fetchWordPhonetic(w.replace(/'/g,""));
-      return "";
+      var variants=spellingVariants(w);
+      function tryNext(i){
+        if(i>=variants.length) return "";
+        return fetchFreeDict(variants[i])
+          .then(function(data){ return pickIPA(data); })
+          .catch(function(){ return ""; })
+          .then(function(v){ return v || tryNext(i+1); });
+      }
+      return tryNext(0);
     });
 }
 function fillPhoneticEls(key,phon){
@@ -9695,6 +9729,28 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       {text:"/ˈnuːkli.əs/",audio:"https://x/nucleus-us.mp3"}]}]),
       "ˈnuːkli.əs","没优先美式音标");
     eq(pickIPA([{phonetics:[{text:"/ɹʌɡ/",audio:""}]}]),"rʌg","ɹ/ɡ 没归一化");
+  }],
+  ["音标英式拼写兜底：hemophilia 本条目无音标时用 haemophilia 的",function(){
+    assert(spellingVariants("hemophilia").indexOf("haemophilia")>=0,
+           "hemophilia 没生成 haemophilia 变体");
+    assert(spellingVariants("anemia").indexOf("anaemia")>=0,
+           "anemia 没生成 anaemia 变体");
+    eq(spellingVariants("husk").length,0,"普通词不该生成变体");
+    var hadH=Object.prototype.hasOwnProperty.call(freeDictCache,"hemophilia"),
+        hadHa=Object.prototype.hasOwnProperty.call(freeDictCache,"haemophilia"),
+        oldH=freeDictCache.hemophilia, oldHa=freeDictCache.haemophilia;
+    freeDictCache.hemophilia=Promise.resolve(
+      [{word:"hemophilia",phonetics:[]}]); // real entry: no IPA
+    freeDictCache.haemophilia=Promise.resolve(
+      [{word:"haemophilia",phonetic:"/ˌhiːməˈfɪliə/"}]);
+    function cleanup(){
+      if(hadH) freeDictCache.hemophilia=oldH; else delete freeDictCache.hemophilia;
+      if(hadHa) freeDictCache.haemophilia=oldHa; else delete freeDictCache.haemophilia;
+    }
+    return fetchWordPhonetic("hemophilia").then(function(ipa){
+      eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
+      cleanup();
+    },function(e){ cleanup(); throw e; });
   }],
   ["中→英结果卡：音标在英文下方，✎ 把译词放入查词框（词本身不可点防误触）",function(){
     showPage("lookup");
