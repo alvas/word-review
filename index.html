@@ -8504,6 +8504,49 @@ function syncCore(){
   return canonicalCore(state.words,state.deleted,state.events,
                        state.eventsClearedAt);
 }
+/* 提醒摘要（2026-12-23 Qingyun）：同步成功后顺带写一个只有计数
+   的小文件 summary-word.json 到私有仓库，Muse 的定时提醒读它
+   决定要不要提醒、提醒里写真实到期数。只含计数和时间，不含
+   任何单词内容；10 分钟节流，失败静默不影响同步。 */
+function pushReminderSummary(c){
+  try{
+    var last=Number(localStorage.getItem("wr-summary-at")||0);
+    if(Date.now()-last<600000) return;
+    localStorage.setItem("wr-summary-at",String(Date.now()));
+    var now=Date.now(), today=startOfDay(now), tomorrow=today+86400000;
+    var evByKey=eventIndexByKey(state.events);
+    var dueToday=0, overdue=0, weak=0, testedToday=0;
+    state.words.forEach(function(w){
+      if(w.due<tomorrow) dueToday++;
+      if(w.due<today) overdue++;
+      if(isWeakWith(w,evByKey[reviewKey(w)]||[],now)) weak++;
+      if(lastTestedAt(w)>=today) testedToday++;
+    });
+    var lastEventAt=0;
+    (state.events||[]).forEach(function(e){
+      if(e.ts>lastEventAt) lastEventAt=e.ts;
+    });
+    var summary={ app:"word-review", updatedAt:new Date(now).toISOString(),
+      dueToday:dueToday, overdue:overdue, weak:weak,
+      testedToday:testedToday, totalWords:state.words.length,
+      lastEventAt:lastEventAt };
+    var api="https://api.github.com/repos/"+c.repo+
+            "/contents/summary-word.json";
+    var headers={ "Authorization":"Bearer "+c.token,
+      "Accept":"application/vnd.github+json",
+      "X-GitHub-Api-Version":"2022-11-28" };
+    fetch(api,{ headers:headers, cache:"no-store" })
+      .then(function(r){ return r.ok?r.json():null; })
+      .then(function(data){
+        var body={ message:"提醒摘要",
+          content:b64encodeUtf8(JSON.stringify(summary,null,2)) };
+        if(data&&data.sha) body.sha=data.sha;
+        return fetch(api,{ method:"PUT",
+          headers:Object.assign({ "Content-Type":"application/json" },headers),
+          body:JSON.stringify(body) });
+      }).catch(function(){});
+  }catch(e){}
+}
 function ghSync(manual,attempt){
   attempt=attempt||0;
   if(!ghConfigured()){ renderSyncStatus(); return Promise.resolve(); }
@@ -8619,6 +8662,7 @@ function ghSync(manual,attempt){
       saveLocal();
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
       renderGhState(tr("已同步到 ")+c.repo+tr("（")+c.path+tr("）· ")+t,false,true);
+      pushReminderSummary(c);
       if(restored>0) toast(tr("已从 GitHub 恢复 ")+restored+tr(" 条记录"));
       else if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
     })
