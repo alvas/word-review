@@ -6995,6 +6995,22 @@ function normalizeSpelling(t){
   };
   s=s.replace(/\b(?:do not|does not|did not|is not|are not|was not|were not|have not|has not|had not|will not|would not|can not|cannot|could not|should not|must not|i am|you are|we are|they are|he is|he has|she is|she has|it is|it has|that is|there is|there has|here is|what is|what has|who is|who has|where is|when is|why is|how is|let us|i have|you have|we have|they have|i will|you will|he will|she will|we will|they will|i would|you would|he would|she would|we would|they would|i had|you had|he had|she had|we had|they had)\b/g,
     function(m){ return expanded[m]||m; });
+  /* 2026-12-23 Qingyun：八卦答 8 trigrams 被判错，标准是
+     the eight trigrams。冠词 the/a/an 可省；数字词与阿拉伯
+     数字等价（eight=8、sixty four=64），拼写考试考的是词，
+     不是冠词和数字写法。 */
+  s=s.replace(/^\s*(?:the|a|an)\s+/," ");
+  var numWords={zero:"0",one:"1",two:"2",three:"3",four:"4",five:"5",
+    six:"6",seven:"7",eight:"8",nine:"9",ten:"10",eleven:"11",
+    twelve:"12",thirteen:"13",fourteen:"14",fifteen:"15",sixteen:"16",
+    seventeen:"17",eighteen:"18",nineteen:"19",twenty:"20",thirty:"30",
+    forty:"40",fifty:"50",sixty:"60",seventy:"70",eighty:"80",ninety:"90"};
+  s=s.replace(/\b(?:sixty|seventy|eighty|ninety|twenty|thirty|forty|fifty)[- ](one|two|three|four|five|six|seven|eight|nine)\b/g,
+    function(m,tens,ones){
+      return String(parseInt(numWords[tens],10)+parseInt(numWords[ones],10));
+    });
+  s=s.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b/g,
+    function(m){ return numWords[m]||m; });
   return s.replace(/[^a-z0-9]/g,"");
 }
 function submitSpelling(giveUp){
@@ -11809,6 +11825,15 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     eq(normalizeSpelling("Ｈｅｌｌｏ，"),normalizeSpelling("hello"),
        "全角字母不该判错");
     eq(normalizeSpelling("!!!"),"","纯符号应算没写");
+    eq(normalizeSpelling("8 trigrams"),
+       normalizeSpelling("the eight trigrams"),
+       "冠词可省、数字与数字词应等价（八卦）");
+    eq(normalizeSpelling("sixty-four hexagrams"),
+       normalizeSpelling("64 hexagrams"),
+       "复合数字词与阿拉伯数字应等价");
+    assert(normalizeSpelling("9 trigrams")!==
+           normalizeSpelling("the eight trigrams"),
+           "数字错了还判对");
     // …but the letters themselves still have to be right.
     assert(normalizeSpelling("he doesn't want to go home")!==
            normalizeSpelling("He doesn't want to go home anymore"),
