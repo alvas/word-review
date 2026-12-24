@@ -6564,8 +6564,11 @@ function renderDaily(){
   });
   document.getElementById("dailyLookup").addEventListener("click",function(e){
     e.stopPropagation();
-    // Forgot it: jump to 查询 and re-look-up the card's front text
-    // （英→中查英文、中→英查中文、句子查整句）. The session is left
+    // Forgot it: jump to 查询 and re-look-up the English word
+    // itself, whichever direction the card faces (2026-12-24:
+    // 中→英 effluvia card looked up its Chinese meaning and
+    // created a bogus sentence record "smell, stench; waste").
+    // The session is left
     // exactly as it is — current card, revealed state, queue,
     // progress and grades — and renderReviewHome re-renders it
     // untouched when 复习 is tapped to come back, so the unfinished
@@ -6575,7 +6578,7 @@ function renderDaily(){
     // button never reveals or grades: attachCardTap/attachCardSwipe
     // both ignore taps that land on a button.
     showPage("lookup");
-    qEl.value=frontText; updateDir(); doTranslate("daily");
+    qEl.value=w.en; updateDir(); doTranslate("daily");
   });
   body.querySelectorAll("[data-grade]").forEach(function(btn){
     btn.addEventListener("click",function(){ gradeDaily(parseInt(btn.dataset.grade,10)); });
@@ -6815,8 +6818,8 @@ function renderFlash(){
   });
   document.getElementById("flashLookup").addEventListener("click",function(e){
     e.stopPropagation();
-    // Forgot it: jump to 查询 and re-look-up the card's front text
-    // （英→中查英文、中→英查中文）, exactly like 每日训练's button.
+    // Forgot it: jump to 查询 and re-look-up the English word
+    // itself, exactly like 每日训练's button (see effluvia note).
     // The flash session is left untouched — current card, revealed
     // state, queue and progress — and renderReviewHome re-renders
     // it as-is when 复习 is tapped to come back. Source "flash" is
@@ -6825,7 +6828,7 @@ function renderFlash(){
     // The button never reveals or judges: attachCardTap and
     // attachCardSwipe both ignore taps that land on a button.
     showPage("lookup");
-    qEl.value=frontText; updateDir(); doTranslate("flash");
+    qEl.value=w.en; updateDir(); doTranslate("flash");
   });
   if(session.revealed){
     document.getElementById("judgeYes").addEventListener("click",function(){ judgeFlash(true); });
@@ -11662,8 +11665,8 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     var origFetch=fetchJSON, origSave=save, origKey=state.settings.mwKey;
     save=function(){}; state.settings.mwKey="";
     phoneticCache.husk="/hʌsk/"; phoneticCache.frosting="/ˈfrɒst.ɪŋ/";
-    var dict={"husk":"外壳","糖霜":"frosting",
-              "我想去学校":"I want to go to school"};
+    var dict={"husk":"外壳","frosting":"糖霜",
+              "I want to go to school":"我想去学校"};
     fetchJSON=function(url){
       if(url.indexOf("translate.googleapis.com")>=0){
         var q=decodeURIComponent(url.split("&q=")[1]||"");
@@ -11723,7 +11726,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
                .indexOf("先想英文怎么拼")<0,"中→英卡还显示方向说明");
       assert(!sess.revealed,"新卡不该是已翻面");
       document.getElementById("dailyLookup").click();
-      eq(qEl.value,"糖霜","中→英卡没查中文");
+      eq(qEl.value,"frosting","中→英卡没查英文词本身（effluvia 教训）");
       assert(!sess.revealed,"点查词把答案翻出来了");
       return tick().then(tick).then(tick);
     }).then(function(){
@@ -11740,7 +11743,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(document.getElementById("dailyCard").textContent
                .indexOf("先说出英文怎么说")<0,"句子卡还显示方向说明");
       document.getElementById("dailyLookup").click();
-      eq(qEl.value,"我想去学校","句子卡没查整句");
+      eq(qEl.value,"I want to go to school","句子卡没查英文整句");
       return tick().then(tick).then(tick);
     }).then(function(){
       document.getElementById("tab-review").click();
@@ -11782,7 +11785,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     var origFetch=fetchJSON, origSave=save, origKey=state.settings.mwKey;
     save=function(){}; state.settings.mwKey="";
     phoneticCache.husk="/h\u028csk/"; phoneticCache.frosting="/\u02c8fr\u0252st.\u026a\u014b/";
-    var dict={"husk":"外壳","糖霜":"frosting"};
+    var dict={"husk":"外壳","frosting":"糖霜"};
     fetchJSON=function(url){
       if(url.indexOf("translate.googleapis.com")>=0){
         var q=decodeURIComponent(url.split("&q=")[1]||"");
@@ -11856,7 +11859,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(!sess.revealed,"点查词按钮把闪卡答案翻出来了");
       eq(currentPage,"review","点查词按钮的 pointer 事件就跳页了");
       btn.click();
-      eq(qEl.value,"糖霜","中→英闪卡没查中文");
+      eq(qEl.value,"frosting","中→英闪卡没查英文词本身（effluvia 教训）");
       assert(!sess.revealed,"点查词把闪卡答案翻出来了");
       return tick().then(tick).then(tick);
     }).then(function(){
