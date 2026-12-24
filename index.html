@@ -122,8 +122,9 @@
     font-size:18px;line-height:1.35;padding:10px 42px 10px 14px;min-height:44px;
   }
   textarea#q::placeholder{color:var(--muted);opacity:.75;font-size:16px}
-  /* 清空 lives inside the input box, always visible so the current
-     word/result can be cleared from the thumb zone at any time. */
+  /* 清空 ✕ inside the input box, same pattern everywhere (2026-12-24):
+     hidden when empty, shown when there is input or a result. */
+  .clear-btn[hidden]{display:none}
   .clear-btn{
     position:absolute;right:7px;top:50%;transform:translateY(-50%);
     width:30px;height:30px;border-radius:50%;
@@ -1192,7 +1193,7 @@
     <div class="input-row">
       <div class="input-zone">
         <textarea id="q" rows="1" placeholder="输入单词或一句话…" data-i18n-attr="placeholder" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search"></textarea>
-        <button class="clear-btn" id="clearBtn" aria-label="清空输入和结果" data-i18n-attr="aria-label">✕</button>
+        <button class="clear-btn" id="clearBtn" aria-label="清空输入和结果" data-i18n-attr="aria-label" hidden>✕</button>
       </div>
       <button class="go-btn" id="goBtn" data-i18n>翻译</button>
     </div>
@@ -2334,6 +2335,14 @@ function clearLookup(){
   setStatus("");
   qEl.blur(); // do not activate input: no cursor, no keyboard until the box is tapped
 }
+function syncClearBtn(){
+  clearBtn.hidden=!(qEl.value ||
+    document.getElementById("result").classList.contains("show"));
+}
+qEl.addEventListener("input",syncClearBtn);
+new MutationObserver(syncClearBtn).observe(
+  document.getElementById("result"),{attributes:true,attributeFilter:["class"]});
+syncClearBtn();
 clearBtn.addEventListener("click",clearLookup);
 speakInputBtn.addEventListener("click",function(){
   var t=qEl.value.trim(); if(!t) return;
@@ -10055,6 +10064,15 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["输入框 ✕ 一致：查询框空时隐藏、有内容显示（同记录搜索框）",function(){
+    showPage("lookup");
+    qEl.value=""; document.getElementById("result").classList.remove("show");
+    qEl.dispatchEvent(new Event("input"));
+    eq(clearBtn.hidden,true,"空输入时 ✕ 没隐藏");
+    qEl.value="flora"; qEl.dispatchEvent(new Event("input"));
+    eq(clearBtn.hidden,false,"有输入时 ✕ 没显示");
+    qEl.value=""; qEl.dispatchEvent(new Event("input"));
   }],
   ["Agent 接口：AppAgent stats/listWords/result 可用且不暴露令牌",function(){
     assert(window.AppAgent && window.AppAgent.app==="word-review","缺 AppAgent");
