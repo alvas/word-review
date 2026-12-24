@@ -253,7 +253,11 @@
     background:var(--accent-soft);border-radius:14px;padding:2px 0 6px;
     box-shadow:0 -8px 18px -12px rgba(0,0,0,.35)}
   .import-actions .photo-actions:first-child{margin-top:0}
-  .ocr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .gre-page-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:nowrap}
+.gre-page-row button,.gre-page-row select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 12px;font-size:15px;white-space:nowrap}
+.gre-page-row select{flex:1;min-width:0;text-align:center}
+.gre-page-row button:disabled{opacity:.4}
+.ocr-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
   .ocr-chip{
     border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;
     padding:7px 14px;font-size:16.5px;font-weight:650;min-height:40px;word-break:break-word;
@@ -3575,25 +3579,43 @@ function importGrePage(pageNo){
     fail(e && e.message ? e.message : tr("清单拉取失败：")+"");
   });
 }
+function selectGrePage(pageNo){
+  grePageInput=String(pageNo);
+  var input=document.getElementById("grePageNo");
+  if(input) input.value=grePageInput;
+  /* Selecting a page shows that page in the records list below
+     (2026-12-23: no need for 今日导入 to find page 2). */
+  histTagFilter="page:"+grePageInput;
+  renderHistory();
+  if(grePagesCache) renderGrePageChips(grePagesCache);
+}
 function renderGrePageChips(parsed){
   var box=document.getElementById("grePageChips");
   if(!box) return;
   var nums=grePageNumbers(parsed);
   if(!nums.length){ box.innerHTML=""; return; }
-  box.innerHTML='<div class="photo-hint">'+
-    tr("清单里已有的页，点一页直接导入：")+'</div>'+
-    '<div class="ocr-chips">'+nums.map(function(n){
-      return '<button class="ocr-chip simple" data-gre-page="'+esc(n)+'">'+
-        tr("第 ")+esc(n)+tr(" 页")+'</button>';
-    }).join("")+'</div>';
-  box.querySelectorAll("[data-gre-page]").forEach(function(b){
-    b.addEventListener("click",function(){
-      grePageInput=b.dataset.grePage;
-      var input=document.getElementById("grePageNo");
-      if(input) input.value=grePageInput;
-      importGrePage(grePageInput);
-    });
+  /* Wheel + prev/next instead of a chip per page (2026-12-23: a few
+     hundred pages would make the chip list endless). Native select
+     is the iOS wheel; row style mirrors 速记 date row. */
+  var cur=nums.indexOf(String(grePageInput))>=0 ? String(grePageInput) : nums[0];
+  var idx=nums.indexOf(cur);
+  box.innerHTML='<div class="gre-page-row">'+
+    '<button id="grePagePrev" '+(idx<=0?"disabled":"")+'>'+tr("← 上一页")+'</button>'+
+    '<select id="grePageWheel" aria-label="'+esc(tr("选择页"))+'">'+
+      nums.map(function(n){
+        var cnt=(parsed.pages[n]||[]).length;
+        return '<option value="'+esc(n)+'"'+(n===cur?" selected":"")+'>'+
+          tr("第 ")+esc(n)+tr(" 页")+" · "+cnt+tr(" 词")+'</option>';
+      }).join("")+
+    '</select>'+
+    '<button id="grePageNext" '+(idx>=nums.length-1?"disabled":"")+'>'+tr("下一页 →")+'</button>'+
+  '</div>';
+  box.querySelector("#grePageWheel").addEventListener("change",function(){
+    selectGrePage(this.value);
   });
+  var prev=box.querySelector("#grePagePrev"), next=box.querySelector("#grePageNext");
+  if(prev) prev.addEventListener("click",function(){ if(idx>0) selectGrePage(nums[idx-1]); });
+  if(next) next.addEventListener("click",function(){ if(idx<nums.length-1) selectGrePage(nums[idx+1]); });
 }
 /* Spelling guard for imported words, same Datamuse check the photo
    word list uses: a word no dictionary knows is likely an OCR
@@ -8001,7 +8023,10 @@ function renderHistory(){
   tagRow.hidden=!hasImported;
   if(hasImported){
     var todayStr=importDateStr(Date.now());
-    tagRow.innerHTML=[["all",tr("全部")],["today",tr("今日导入")],["gre","GRE"]]
+    var tagOpts=[["all",tr("全部")],["today",tr("今日导入")],["gre","GRE"]];
+    if(histTagFilter.indexOf("page:")===0)
+      tagOpts.push([histTagFilter,tr("第 ")+histTagFilter.slice(5)+tr(" 页")]);
+    tagRow.innerHTML=tagOpts
       .map(function(t){
         return '<button data-hist-tag="'+t[0]+'" class="'+
           (histTagFilter===t[0]?"on":"")+'">'+t[1]+'</button>';
@@ -8016,6 +8041,9 @@ function renderHistory(){
     if(histTagFilter==="gre" && !isGreImport(w)) return false;
     if(histTagFilter==="today" &&
        !(isGreImport(w) && w.importDate===importDateStr(Date.now())))
+      return false;
+    if(histTagFilter.indexOf("page:")===0 &&
+       (w.tags||[]).indexOf("第"+histTagFilter.slice(5)+"页")<0)
       return false;
     return !q || w.en.toLowerCase().indexOf(q)>=0 || w.zh.indexOf(q)>=0 ||
       (w.importDate||"").indexOf(q)>=0 ||
@@ -8034,6 +8062,21 @@ function renderHistory(){
     document.getElementById("histGoLookup").addEventListener("click",function(){ showPage("lookup"); });
     updateHistMore();
     return;
+  }
+  if(!words.length && histTagFilter.indexOf("page:")===0 &&
+     grePagesCache && grePagesCache.pages[histTagFilter.slice(5)]){
+    /* Page selected but not imported yet: show its contents from
+       the list so he can read page 2 directly (2026-12-23). */
+    var pageEntries=grePagesCache.pages[histTagFilter.slice(5)];
+    list.innerHTML='<div class="card empty"><p>'+
+      tr("第 ")+esc(histTagFilter.slice(5))+tr(" 页还没导入，下面是这一页的内容，点上面「取这一页」导入。")+
+      '</p></div>'+pageEntries.map(function(e){
+        return '<div class="word-row"><button class="word-main" data-relookup="'+esc(e.word)+'">'+
+          '<div class="pair">'+esc(e.word)+' <span class="zh">· '+esc(e.zh)+'</span></div>'+
+          '<div class="sub"><i class="kind-tag">GRE</i> '+esc(e.pos||"")+'</div>'+
+        '</button></div>';
+      }).join("");
+    histCurrentWords=[]; updateHistMore(); return;
   }
   if(!words.length){
     list.innerHTML=tr('<div class="card empty"><p>没有找到包含 “')+esc(q)+tr('” 的内容。</p></div>');
@@ -12707,6 +12750,21 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(page1[0].word,"armada","第1页第一条不对");
       eq(page1[0].zh,"舰队","meaning应映射到zh");
       eq(grePageEntries(parsed,"2"),null,"不存在的页应返回null");
+      // Wheel picker + page list (2026-12-23): selecting a page
+      // filters records to that page, no chip-per-page list.
+      var savedCache=grePagesCache, savedFilter=histTagFilter;
+      grePagesCache=parsed;
+      renderRecordsImport("page");
+      assert(document.getElementById("grePageWheel"),"没有滚轮选页");
+      assert(document.getElementById("grePagePrev"),"没有上一页");
+      assert(document.getElementById("grePageNext"),"没有下一页");
+      assert(!document.querySelector("[data-gre-page]"),"不该再有一页一个chip");
+      selectGrePage("3");
+      eq(histTagFilter,"page:3","选页没切到该页列表");
+      assert(document.getElementById("histList").textContent
+        .indexOf("utopia")>=0,"第3页内容没显示在下面列表");
+      histTagFilter=savedFilter; grePagesCache=savedCache;
+      hidePhotoPanel(true); renderHistory();
       eq(parseGrePages(null),null,"空数据应返回null");
       eq(parseGrePages({pages:"no"}),null,"坏结构应返回null");
       // Preview edits must not mutate the cached page list.
