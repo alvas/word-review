@@ -942,10 +942,18 @@
     .wrap{padding-top:calc(28px + env(safe-area-inset-top,0px))}
     .flash .front{font-size:48px}
   }
+
+  /* Accessibility (2026-12-24): skip link for keyboard/screen-reader
+     users, visible focus ring, reduced motion respected. */
+  .skip-link{position:absolute;left:-9999px;top:0;z-index:100;background:var(--card,var(--paper));color:inherit;padding:10px 16px;border-radius:0 0 12px 0;font-weight:700}
+  .skip-link:focus{left:0}
+  button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid color-mix(in srgb,var(--accent,var(--blue)) 60%,transparent);outline-offset:2px}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body class="on-lookup">
-<div class="wrap" id="scrollWrap">
+<a class="skip-link" href="#scrollWrap">跳到主要内容</a>
+<div class="wrap" id="scrollWrap" tabindex="-1" aria-label="主要内容">
 
   <!-- ============ 查词 ============ -->
   <section class="page on" id="page-lookup">
@@ -1194,7 +1202,7 @@
   </div>
 </div>
 
-<nav class="tabs">
+<nav class="tabs" aria-label="主导航">
   <div class="inner">
     <button data-page="review" id="tab-review"></button>
     <button data-page="lookup" class="on" id="tab-lookup"></button>
@@ -1202,7 +1210,7 @@
     <button data-page="settings" id="tab-settings"></button>
   </div>
 </nav>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
 "use strict";
@@ -2090,6 +2098,8 @@ function showPage(name){
   ["lookup","review","history","settings"].forEach(function(p){
     document.getElementById("page-"+p).classList.toggle("on", p===name);
     document.getElementById("tab-"+p).classList.toggle("on", p===name);
+    if(p===name)document.getElementById("tab-"+p).setAttribute("aria-current","page");
+    else document.getElementById("tab-"+p).removeAttribute("aria-current");
   });
   // The input dock belongs to 查词 only; other pages get the full height.
   document.getElementById("lookupDock").hidden = name!=="lookup";
@@ -2106,6 +2116,21 @@ function showPage(name){
    and taps 翻译 (or the keyboard's search key) to look up. */
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){ showPage(b.dataset.page); });
+});
+/* Keyboard navigation: Alt+1..4 switch tabs from anywhere; arrow keys
+   move between tabs when the tab bar has focus. */
+document.addEventListener("keydown",function(e){
+  if(e.altKey && !e.metaKey && !e.ctrlKey && ["1","2","3","4"].indexOf(e.key)>=0){
+    var pages=["review","lookup","history","settings"];
+    showPage(pages[Number(e.key)-1]); e.preventDefault();
+  }
+});
+document.querySelector("nav.tabs").addEventListener("keydown",function(e){
+  if(e.key!=="ArrowLeft" && e.key!=="ArrowRight") return;
+  var btns=[].slice.call(document.querySelectorAll("nav.tabs button[data-page]"));
+  var i=btns.indexOf(document.activeElement); if(i<0) return;
+  var n=btns[(i+(e.key==="ArrowRight"?1:-1)+btns.length)%btns.length];
+  n.focus(); showPage(n.dataset.page); e.preventDefault();
 });
 
 /* ================= lookup ================= */
@@ -10030,6 +10055,15 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["无障碍：跳过链接/主导航标签/aria-current/toast 播报",function(){
+    assert(document.querySelector(".skip-link"),"缺跳过链接");
+    eq(document.querySelector("nav.tabs").getAttribute("aria-label"),"主导航","主导航无标签");
+    eq(document.getElementById("toast").getAttribute("aria-live"),"polite","toast 不播报");
+    showPage("history");
+    eq(document.getElementById("tab-history").getAttribute("aria-current"),"page","当前 tab 未标记");
+    assert(!document.getElementById("tab-lookup").hasAttribute("aria-current"),"非当前 tab 残留标记");
+    showPage("lookup");
   }],
   ["多终端：内容列限宽 920px 居中（手机全宽/iPad 用宽/桌面不拉长）",function(){
     var page=document.querySelector(".page");

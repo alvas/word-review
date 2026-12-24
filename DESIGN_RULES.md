@@ -46,6 +46,12 @@ CSS 里现写（如主译文 32px 是早期定的，后来卡片内容变多也�
   无限放大（闪卡正面宽屏 48px 封顶）；触摸目标 ≥40px，桌面 hover 只是增强、
   不能是唯一操作方式；横竖屏、安全区、键盘弹出都不遮挡底部操作。
   改布局后按 手机(~390) / iPad(~820–1024) / 桌面(≥1280) 三档各查一遍。
+- **无障碍 accessibility（2026-12-24）**：键盘可达全部功能（Tab 顺序合理、
+  Alt+1–4 切 tab、tab 栏左右方向键、跳过链接直达主要内容、焦点环可见
+  `:focus-visible`）；屏幕阅读器可读（主导航/主要内容 landmark 标签、当前 tab
+  `aria-current="page"`、toast `aria-live="polite"` 播报、图标按钮必有
+  `aria-label`、不用颜色单独传达信息）；尊重 `prefers-reduced-motion`；
+  触摸目标 ≥40px。新组件照此 pattern，并加回归测试。
 - iOS：Safari 模式打开（不用全屏 standalone，中文输入法候选栏会坏）；
   `100svh` + visual viewport；改打开方式/视口时复查顶部安全区和底部导航。
   正常更新只需下拉刷新，不重建快捷方式、不重输令牌/key；若某次必须，提前明说。
