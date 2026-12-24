@@ -5209,11 +5209,15 @@ function fetchFreeDict(word){
    dictionary card keeps Merriam-Webster's own \…\ notation instead. */
 function pickIPA(data){
   var us="", first="";
+  // Skip partial transcriptions ending in "-" (2026-12-24 chimera:
+  // entry lists "/kɪ-/" before the full "/kaɪˈmɪəɹə/"; taking the
+  // first showed a truncated IPA on the card).
+  function usable(t){ return t && !/-\/?$/.test(String(t).trim()); }
   (data||[]).forEach(function(entry){
     if(!entry) return;
-    if(!first && entry.phonetic) first=entry.phonetic;
+    if(!first && usable(entry.phonetic)) first=entry.phonetic;
     (entry.phonetics||[]).forEach(function(p){
-      if(!p || !p.text) return;
+      if(!p || !usable(p.text)) return;
       if(!first) first=p.text;
       if(!us && /-us\.mp3/.test(p.audio||"")) us=p.text;
     });
@@ -10019,6 +10023,14 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["音标完整性：chimera 跳过残缺音标 /kɪ-/ 取完整 /kaɪˈmɪərə/",function(){
+    var data=[{word:"chimera",phonetics:[
+      {text:"/kɪ-/",audio:""},
+      {text:"/kaɪˈmɪəɹə/",audio:""}]}];
+    eq(pickIPA(data),"kaɪˈmɪərə","残缺音标没跳过");
+    eq(pickIPA([{phonetics:[{text:"/kɪ-/"}]}]),"",
+       "只有残缺音标时应返回空走兜底");
   }],
   ["音标一致性：不规则复数 effluvia 用单数 effluvium 兜底并改词尾",function(){
     assert(lemmaVariants("effluvia").indexOf("effluvium")>=0,
