@@ -913,12 +913,6 @@
   }
   nav.tabs button svg{width:22px;height:22px}
   nav.tabs button.on{color:var(--accent)}
-  nav.tabs .badge{
-    position:absolute;top:3px;left:calc(50% + 6px);background:var(--bad);color:#fff;
-    font-size:11px;font-weight:800;border-radius:999px;min-width:19px;height:19px;
-    display:none;align-items:center;justify-content:center;padding:0 5px;
-  }
-  nav.tabs .badge.show{display:flex}
   /* Content column: capped + centered inside the full-width scroll area
      (same 760px measure as the dock/tab inner columns). On a phone the
      column is simply the screen minus .wrap's side padding, as before. */
@@ -1202,7 +1196,7 @@
 
 <nav class="tabs">
   <div class="inner">
-    <button data-page="review" id="tab-review"><span class="badge" id="dueBadge"></span></button>
+    <button data-page="review" id="tab-review"></button>
     <button data-page="lookup" class="on" id="tab-lookup"></button>
     <button data-page="history" id="tab-history"></button>
     <button data-page="settings" id="tab-settings"></button>
@@ -2113,11 +2107,6 @@ function showPage(name){
 document.querySelectorAll("nav.tabs button[data-page]").forEach(function(b){
   b.addEventListener("click",function(){ showPage(b.dataset.page); });
 });
-function refreshBadge(){
-  var n=dueWords().length, badge=document.getElementById("dueBadge");
-  badge.textContent=n>99?"99+":n;
-  badge.classList.toggle("show", n>0);
-}
 
 /* ================= lookup ================= */
 var qEl=document.getElementById("q"), goBtn=document.getElementById("goBtn"),
@@ -3799,7 +3788,7 @@ function renderImportPreview(){
       : null);
     importEntries=[];
     if(photoMode==="paste") pasteImportText="";
-    refreshBadge(); renderRecent();
+     renderRecent();
     hidePhotoPanel(true);
     if(host==="records") renderHistory();
     toast(ghConfigured()
@@ -4612,7 +4601,7 @@ function doTranslate(source){
       }else{
         loadDict(dictWord);
       }
-      renderRecent(); refreshBadge();
+      renderRecent(); 
       });
     })
     .catch(function(){
@@ -4973,7 +4962,7 @@ function renderResult(word){
       entry.wordSnapshot={ id:w.id, count:w.count, due:w.due };
     }
     renderResult(w);
-    renderRecent(); refreshBadge();
+    renderRecent(); 
     toast(tr("已记入复习计划"));
   });
   /* Split words of a multi-word English phrase: tap = look that one
@@ -4999,7 +4988,7 @@ function renderResult(word){
     box.classList.remove("show");
     document.getElementById("dict").classList.remove("show");
     toast(tr("已删除，不会出现在复习里"));
-    renderRecent(); refreshBadge();
+    renderRecent(); 
   });
   box.querySelectorAll("[data-alt]").forEach(function(chip){
     chip.addEventListener("click",function(){
@@ -6482,7 +6471,7 @@ function renderDaily(){
       tr('<button class="ghost-btn" id="dailyToQuiz">去考试</button></div></div>');
     document.getElementById("dailyAgain").addEventListener("click",function(){ startDaily(true); });
     document.getElementById("dailyToQuiz").addEventListener("click",function(){ setMode("quiz"); });
-    refreshBadge();
+    
     return;
   }
   var w=wordById(s.queue[0]);
@@ -6605,7 +6594,7 @@ function gradeDaily(grade){
   }
   s.revealed=false;
   if(!s.queue.length && !s.finishedAt) s.finishedAt=Date.now();
-  refreshBadge();
+  
   renderDaily();
 }
 function wordById(id){ return state.words.filter(function(w){return w.id===id;})[0]; }
@@ -6717,7 +6706,7 @@ function renderFlash(){
         tr('<button class="ghost-btn" id="flashToDaily">去每日训练</button></div></div>');
       document.getElementById("flashGoLookup").addEventListener("click",function(){ showPage("lookup"); });
       document.getElementById("flashToDaily").addEventListener("click",function(){ setMode("daily"); });
-      refreshBadge();
+      
       return;
     }
     if(!session.finishedAt) session.finishedAt=Date.now();
@@ -6737,7 +6726,7 @@ function renderFlash(){
       tr('<button class="ghost-btn" id="flashToQuiz">去考试</button></div></div>');
     document.getElementById("flashAgain").addEventListener("click",function(){ startFlash(); });
     document.getElementById("flashToQuiz").addEventListener("click",function(){ setMode("quiz"); });
-    refreshBadge();
+    
     return;
   }
   var w=wordById(session.queue[0]);
@@ -6926,7 +6915,7 @@ function renderQuiz(){
       tr('<button class="ghost-btn" id="quizToFlash">去闪卡</button></div></div>');
     document.getElementById("quizAgain").addEventListener("click",startQuiz);
     document.getElementById("quizToFlash").addEventListener("click",function(){ setMode("flash"); });
-    refreshBadge();
+    
     return;
   }
   var w=wordById(quiz.ids[quiz.idx]);
@@ -7158,7 +7147,7 @@ function finishQuizAnswer(picked,right){
   document.getElementById("quizNext").addEventListener("click",function(){
     quiz.idx+=1; renderQuiz();
   });
-  refreshBadge();
+  
 }
 
 
@@ -7987,7 +7976,7 @@ document.getElementById("histList").addEventListener("click",function(e){
         wrap=document.getElementById("scrollWrap"), st=wrap.scrollTop;
     deleteWord(id);
     toast(tr("已删除"));
-    refreshBadge();
+    
     histCurrentWords=histCurrentWords.filter(function(w){return w.id!==id;});
     if(!state.words.length || !histCurrentWords.length){
       renderHistory(); return; // empty state; histShown/key untouched
@@ -8285,7 +8274,7 @@ importFile.addEventListener("change",function(){
     try{
       var data=JSON.parse(reader.result);
       var added=importBackupData(data);
-      save(); refreshBadge(); renderRecent();
+      save();  renderRecent();
       toast(tr("导入完成，新增 ")+added+tr(" 条"));
     }catch(e){ toast(tr("这个文件不是有效的备份")); }
     importFile.value="";
@@ -8313,7 +8302,7 @@ clearAllBtn.addEventListener("click",function(){
   save();
   clearAllBtn.classList.remove("confirming");
   clearAllBtn.textContent=tr("清空全部记录");
-  refreshBadge(); renderRecent();
+   renderRecent();
   toast(tr("已清空全部记录"));
 });
 
@@ -8702,7 +8691,7 @@ function ghSync(manual,attempt){
   function mergeAndPush(){
     if(remote){
       restored=mergeRemote(remote);
-      saveLocal(); refreshBadge(); renderRecent();
+      saveLocal();  renderRecent();
       if(currentPage==="history") renderHistory();
     }
     var remoteCore = remote
@@ -9479,7 +9468,7 @@ renderKeyState();
 renderColKeyState();
 renderGhForm();
 renderRecent();
-refreshBadge();
+
 if(setupApplied){
   showPage("settings");
   renderSetupState(setupApplied,false,true);
@@ -11345,11 +11334,10 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     assert(document.getElementById("page-lookup"),
            "查询页不见了");
   }],
-  ["待复习红点只在复习 tab 上",function(){
-    assert(document.querySelector("#tab-review .badge"),"复习 tab 红点不见了");
-    ["tab-lookup","tab-history","tab-settings"].forEach(function(id){
-      assert(!document.querySelector("#"+id+" .badge"),id+" 不该有红点");
-    });
+  ["两 app 一致：底部 tab 无红点徽标（速记 2026-12-13 已删，查词 2026-12-24 跟齐），到期数只看复习页顶部",function(){
+    assert(!document.querySelector("nav.tabs .badge,nav.tabs .dot,nav.tabs .count"),
+           "红点徽标回来了");
+    assert(document.getElementById("dailyStats"),"复习页顶部到期数不见了");
   }],
   ["闪卡没到期也直接开练，不等过一天、不用再点提前练习",function(){
     var now=Date.now();
@@ -13979,7 +13967,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     document.getElementById("ghToken").value=s.ghToken||"";
     wrap.scrollTop=s.scrollTop;
     wrap.style.scrollBehavior="";
-    refreshBadge();
+    
   }
 
   var running=null;
