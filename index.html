@@ -98,7 +98,7 @@
     padding:6px max(14px,env(safe-area-inset-right,0px)) 6px max(14px,env(safe-area-inset-left,0px));
   }
   .lookup-dock[hidden]{display:none}
-  .dock-inner{max-width:760px;margin:0 auto}
+  .dock-inner{max-width:920px;margin:0 auto}
   /* One compact row: 方向 / 朗读 / 语音中文 / EN / 拍照 all share the
      dir-pill's size (32px tall) so nothing wraps to a second row and
      the dock takes as little screen as possible. */
@@ -911,7 +911,7 @@
        only 2px extra on top of it — the old 8px was pure blank strip. */
     padding-bottom:calc(2px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
   }
-  nav.tabs .inner{max-width:760px;margin:0 auto;display:flex}
+  nav.tabs .inner{max-width:920px;margin:0 auto;display:flex}
   nav.tabs button{
     flex:1;background:none;border:0;padding:5px 0 3px;min-height:48px;color:var(--muted);
     display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12.5px;font-weight:600;position:relative;
@@ -919,9 +919,9 @@
   nav.tabs button svg{width:22px;height:22px}
   nav.tabs button.on{color:var(--accent)}
   /* Content column: capped + centered inside the full-width scroll area
-     (same 760px measure as the dock/tab inner columns). On a phone the
+     (same 920px measure as the dock/tab inner columns). On a phone the
      column is simply the screen minus .wrap's side padding, as before. */
-  .page{display:none;width:100%;max-width:760px;margin:0 auto}
+  .page{display:none;width:100%;max-width:920px;margin:0 auto}
   .page.on{display:block}
   .wrap::-webkit-scrollbar{width:10px}
   .wrap::-webkit-scrollbar-track{background:transparent}
@@ -9597,7 +9597,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     assert(wr.left<=1&&wr.right>=document.documentElement.clientWidth-1,
            "滚动区没铺满视口宽："+wr.left+".."+wr.right+
            " / "+document.documentElement.clientWidth);
-    eq(getComputedStyle(page).maxWidth,"760px","内容列没限宽居中");
+    eq(getComputedStyle(page).maxWidth,"920px","内容列没限宽居中");
     assert(pr.width<=762,"内容列太宽："+pr.width);
     assert(Math.abs((pr.left-wr.left)-(wr.right-pr.right))<=20,
            "内容列没居中（左右留白差太多）");
@@ -10030,6 +10030,12 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["多终端：内容列限宽 920px 居中（手机全宽/iPad 用宽/桌面不拉长）",function(){
+    var page=document.querySelector(".page");
+    eq(getComputedStyle(page).maxWidth,"920px","内容列宽不对");
+    eq(getComputedStyle(document.querySelector("nav.tabs .inner")).maxWidth,"920px","tab 列宽不一致");
+    eq(getComputedStyle(document.querySelector(".dock-inner")).maxWidth,"920px","输入 dock 列宽不一致");
   }],
   ["中文解释字号：主译文 26px，长解释再缩小不占地方",function(){
     showPage("lookup");
