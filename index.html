@@ -3094,102 +3094,57 @@ function renderPhotoChooser(keepImport){
 /* Records-page import entry: paste a list Muse extracted from a
    page photo, or fetch an accumulated page by number from the
    private repo. Small entry, two small options, same preview. */
-function renderRecordsImport(mode){
+function renderRecordsImport(){
+  /* Paste import removed (2026-12-23 Qingyun: 没用) — page import only. */
   importPanelHost="records";
-  photoMode=(mode==="page")?"page":"paste";
-  var isPage=photoMode==="page";
+  photoMode="page";
   var panel=showPhotoPanel(
     photoHead(tr("导入单词表"))+
-    '<div class="import-modes">'+
-      '<button id="importModePaste" class="'+(isPage?"":"on")+'">'+tr("粘贴导入")+'</button>'+
-      '<button id="importModePage" class="'+(isPage?"on":"")+'">'+tr("按页导入")+'</button>'+
+    '<div class="photo-hint">'+tr("书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。")+'</div>'+
+    '<div class="photo-actions">'+
+      '<span class="gre-page-input-wrap">'+
+      '<input id="grePageNo" type="text" inputmode="numeric" '+
+        'placeholder="'+esc(tr("页号，如 1"))+'" value="'+esc(grePageInput)+'" '+
+        'autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '+
+        'style="border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
+      '<button type="button" class="gre-page-clear" id="grePageClear" aria-label="'+esc(tr("清除页号"))+'" '+(grePageInput?"":"hidden")+'>✕</button>'+
+      '</span>'+
+      '<button class="photo-primary" id="grePageGo">'+tr("取这一页")+'</button>'+
     '</div>'+
-    (isPage
-      ? '<div class="photo-hint">'+tr("书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。")+'</div>'+
-        '<div class="photo-actions">'+
-          '<span class="gre-page-input-wrap">'+
-          '<input id="grePageNo" type="text" inputmode="numeric" '+
-            'placeholder="'+esc(tr("页号，如 1"))+'" value="'+esc(grePageInput)+'" '+
-            'autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '+
-            'style="border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
-          '<button type="button" class="gre-page-clear" id="grePageClear" aria-label="'+esc(tr("清除页号"))+'" '+(grePageInput?"":"hidden")+'>✕</button>'+
-          '</span>'+
-          '<button class="photo-primary" id="grePageGo">'+tr("取这一页")+'</button>'+
-        '</div>'+
-        '<div class="photo-status" id="grePageError" hidden></div>'+
-        '<div id="grePageChips"></div>'
-      : '<div class="photo-hint">'+tr("把单词表清单粘贴进来，每行一个词，识别后先预览确认，再批量加入记录复习。")+
-        tr("每行格式不限：word | n. | 中文释义，也可以 word n. 中文释义、word - 中文。")+'</div>'+
-        '<textarea class="paste-import" id="pasteImportText" rows="8" '+
-          'placeholder="'+esc(tr("粘贴单词表，每行一个词…"))+'\narmada | n. | 舰队\npanacea | n. | 万灵药" '+
-          'autocomplete="off" autocapitalize="off" spellcheck="false">'+esc(pasteImportText)+'</textarea>'+
-        '<div class="photo-status" id="pasteImportError" hidden></div>'+
-        '<div class="photo-actions">'+
-          '<button id="pasteImportClear">'+tr("清空")+'</button>'+
-          '<button class="photo-primary" id="pasteImportGo">'+tr("解析并预览")+'</button>'+
-        '</div>'),
+    '<div class="photo-status" id="grePageError" hidden></div>'+
+    '<div id="grePageChips"></div>',
     false,"records");
   attachPhotoClose(panel);
-  panel.querySelector("#importModePaste").addEventListener("click",function(){
-    renderRecordsImport("paste");
+  var pageInput=panel.querySelector("#grePageNo");
+  var pageClear=panel.querySelector("#grePageClear");
+  function syncPageClear(){ if(pageClear) pageClear.hidden=!pageInput.value; }
+  pageInput.addEventListener("input",function(){
+    grePageInput=pageInput.value; syncPageClear();
   });
-  panel.querySelector("#importModePage").addEventListener("click",function(){
-    renderRecordsImport("page");
+  if(pageClear) pageClear.addEventListener("click",function(){
+    pageInput.value=""; grePageInput=""; syncPageClear();
+    pageInput.blur();
   });
-  if(isPage){
-    var pageInput=panel.querySelector("#grePageNo");
-    var pageClear=panel.querySelector("#grePageClear");
-    function syncPageClear(){ if(pageClear) pageClear.hidden=!pageInput.value; }
-    pageInput.addEventListener("input",function(){
-      grePageInput=pageInput.value; syncPageClear();
-    });
-    if(pageClear) pageClear.addEventListener("click",function(){
-      /* ✕ clears and dismisses the keyboard (2026-12-23). */
-      pageInput.value=""; grePageInput=""; syncPageClear();
-      pageInput.blur();
-    });
-    pageInput.addEventListener("keydown",function(ev){
-      if(ev.key==="Enter" && !ev.isComposing){
-        ev.preventDefault(); pageInput.blur();
-        grePageInput=pageInput.value; importGrePage(grePageInput);
-      }
-    });
-    panel.querySelector("#grePageGo").addEventListener("click",function(){
+  pageInput.addEventListener("keydown",function(ev){
+    if(ev.key==="Enter" && !ev.isComposing){
+      ev.preventDefault(); pageInput.blur();
       grePageInput=pageInput.value; importGrePage(grePageInput);
-    });
-    if(grePagesCache) renderGrePageChips(grePagesCache);
-    else fetchGrePages(false).then(renderGrePageChips).catch(function(e){
-      var err=document.getElementById("grePageError");
-      if(err && e && e.message){ err.textContent=e.message; err.hidden=false; }
-    });
-  }else{
-    var ta=panel.querySelector("#pasteImportText");
-    ta.addEventListener("input",function(){ pasteImportText=ta.value; });
-    panel.querySelector("#pasteImportClear").addEventListener("click",function(){
-      pasteImportText=""; ta.value="";
-      var err=document.getElementById("pasteImportError");
-      if(err) err.hidden=true;
-    });
-    panel.querySelector("#pasteImportGo").addEventListener("click",function(){
-      pasteImportText=ta.value;
-      var entries=parsePastedWordList(pasteImportText);
-      if(!entries.length){
-        var err=document.getElementById("pasteImportError");
-        err.textContent=tr("没解析出词条。每行一个词，例如：armada | n. | 舰队");
-        err.hidden=false;
-        return;
-      }
-      validateImportEntries(entries).then(function(es){
-        importEntries=es; renderImportPreview();
-      });
-    });
-  }
+    }
+  });
+  panel.querySelector("#grePageGo").addEventListener("click",function(){
+    grePageInput=pageInput.value; importGrePage(grePageInput);
+  });
+  if(grePagesCache) renderGrePageChips(grePagesCache);
+  else fetchGrePages(false).then(renderGrePageChips).catch(function(e){
+    var err=document.getElementById("grePageError");
+    if(err && e && e.message){ err.textContent=e.message; err.hidden=false; }
+  });
   panel.scrollIntoView({block:"nearest"});
 }
 document.getElementById("histImportBtn").addEventListener("click",function(){
   var panel=document.getElementById("histImportPanel");
   if(panel.classList.contains("show")){ hidePhotoPanel(true); return; }
-  renderRecordsImport(photoMode==="page"?"page":"paste");
+  renderRecordsImport();
 });
 function renderPhotoProgress(statusText){
   showPhotoPanel(
@@ -12735,15 +12690,12 @@ settingsSync(0); // MW keys restore from settings.json once token is in
                "粘贴导入标签不对");
         eq(arm.importDate,importDateStr(now),"粘贴导入日期不对");
         assert(isGreImport(arm),"粘贴导入应算GRE导入（进闪卡/筛选）");
-        // Paste entry point renders textarea + parse button, no autofocus
-        pasteImportText="armada | n. | 舰队";
-        renderRecordsImport("paste");
-        assert(document.getElementById("importModePaste"),"记录页没有粘贴导入入口");
-        var ta=document.getElementById("pasteImportText");
-        assert(ta,"没有粘贴文本框");
-        eq(ta.value,"armada | n. | 舰队","返回粘贴应保留文本");
-        assert(document.getElementById("pasteImportGo"),"没有解析并预览按钮");
-        pasteImportText=""; importEntries=[]; photoMode="word";
+        // Paste import UI removed (2026-12-23 没用): page import only.
+        renderRecordsImport();
+        assert(!document.getElementById("importModePaste"),"粘贴导入入口应已去掉");
+        assert(!document.getElementById("pasteImportText"),"粘贴文本框应已去掉");
+        assert(document.getElementById("grePageNo"),"按页导入页号框应在");
+        importEntries=[]; photoMode="word";
         importPanelHost="photo"; hidePhotoPanel(true);
       });
     }finally{ save=origSave; }
@@ -12854,17 +12806,12 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     eq(photoImportDecision(3,"word"),"words","少词条应列单词点选");
     // Import entry lives on the records page, small, two options.
     assert(document.getElementById("histImportBtn"),"记录页没有导入单词表入口");
-    renderRecordsImport("paste");
+    renderRecordsImport();
     var hp=document.getElementById("histImportPanel");
     assert(hp.classList.contains("show"),"记录页导入面板没打开");
-    assert(document.getElementById("importModePaste"),"记录页没有粘贴选项");
-    assert(document.getElementById("importModePage"),"记录页没有按页选项");
-    assert(document.getElementById("pasteImportText"),"记录页没有粘贴文本框");
-    document.getElementById("importModePage").click();
-    eq(photoMode,"page","点按页应切到按页导入");
+    assert(!document.getElementById("importModePaste"),"粘贴导入应已去掉");
+    eq(photoMode,"page","导入应直接是按页导入");
     assert(document.getElementById("grePageNo"),"按页没有页号输入框");
-    document.getElementById("importModePaste").click();
-    eq(photoMode,"paste","点粘贴应切回粘贴导入");
     // Photo panel stays simple afterwards.
     renderPhotoChooser();
     assert(!document.getElementById("photoPanel")
