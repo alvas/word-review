@@ -255,7 +255,7 @@
   .import-actions .photo-actions:first-child{margin-top:0}
   .gre-page-input-wrap{position:relative;flex:1;min-width:0;display:flex}
 .gre-page-input-wrap input{flex:1;min-width:0;padding-right:38px !important}
-.gre-page-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:18px;width:32px;height:32px;border-radius:999px}
+.photo-actions button.clear-btn{flex:none;padding:0;min-height:0}
 .gre-page-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:nowrap}
 .gre-page-row button,.gre-page-row select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 12px;font-size:15px;white-space:nowrap}
 .gre-page-row select{flex:1;min-width:0;text-align:center}
@@ -3107,7 +3107,7 @@ function renderRecordsImport(){
         'placeholder="'+esc(tr("页号，如 1"))+'" value="'+esc(grePageInput)+'" '+
         'autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '+
         'style="border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
-      '<button type="button" class="gre-page-clear" id="grePageClear" aria-label="'+esc(tr("清除页号"))+'" '+(grePageInput?"":"hidden")+'>✕</button>'+
+      '<button type="button" class="clear-btn" id="grePageClear" aria-label="'+esc(tr("清除页号"))+'" '+(grePageInput?"":"hidden")+'>✕</button>'+
       '</span>'+
       '<button class="photo-primary" id="grePageGo">'+tr("取这一页")+'</button>'+
     '</div>'+
