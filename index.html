@@ -253,7 +253,10 @@
     background:var(--accent-soft);border-radius:14px;padding:2px 0 6px;
     box-shadow:0 -8px 18px -12px rgba(0,0,0,.35)}
   .import-actions .photo-actions:first-child{margin-top:0}
-  .gre-page-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:nowrap}
+  .gre-page-input-wrap{position:relative;flex:1;min-width:0;display:flex}
+.gre-page-input-wrap input{flex:1;min-width:0;padding-right:38px !important}
+.gre-page-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;color:var(--muted);font-size:18px;width:32px;height:32px;border-radius:999px}
+.gre-page-row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:nowrap}
 .gre-page-row button,.gre-page-row select{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:9px 12px;font-size:15px;white-space:nowrap}
 .gre-page-row select{flex:1;min-width:0;text-align:center}
 .gre-page-row button:disabled{opacity:.4}
@@ -3101,10 +3104,13 @@ function renderRecordsImport(mode){
     (isPage
       ? '<div class="photo-hint">'+tr("书页照片发给 Moose 提取后会按页号存进你的私有仓库清单，这里输入页号就能取那一页导入。")+'</div>'+
         '<div class="photo-actions">'+
+          '<span class="gre-page-input-wrap">'+
           '<input id="grePageNo" type="text" inputmode="numeric" '+
             'placeholder="'+esc(tr("页号，如 1"))+'" value="'+esc(grePageInput)+'" '+
             'autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '+
-            'style="flex:1;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
+            'style="border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:10px 12px;font-size:16px" />'+
+          '<button type="button" class="gre-page-clear" id="grePageClear" aria-label="'+esc(tr("清除页号"))+'" '+(grePageInput?"":"hidden")+'>✕</button>'+
+          '</span>'+
           '<button class="photo-primary" id="grePageGo">'+tr("取这一页")+'</button>'+
         '</div>'+
         '<div class="photo-status" id="grePageError" hidden></div>'+
@@ -3129,8 +3135,15 @@ function renderRecordsImport(mode){
   });
   if(isPage){
     var pageInput=panel.querySelector("#grePageNo");
+    var pageClear=panel.querySelector("#grePageClear");
+    function syncPageClear(){ if(pageClear) pageClear.hidden=!pageInput.value; }
     pageInput.addEventListener("input",function(){
-      grePageInput=pageInput.value;
+      grePageInput=pageInput.value; syncPageClear();
+    });
+    if(pageClear) pageClear.addEventListener("click",function(){
+      /* ✕ clears and dismisses the keyboard (2026-12-23). */
+      pageInput.value=""; grePageInput=""; syncPageClear();
+      pageInput.blur();
     });
     pageInput.addEventListener("keydown",function(ev){
       if(ev.key==="Enter" && !ev.isComposing){
@@ -3583,6 +3596,8 @@ function selectGrePage(pageNo){
   grePageInput=String(pageNo);
   var input=document.getElementById("grePageNo");
   if(input) input.value=grePageInput;
+  var clr=document.getElementById("grePageClear");
+  if(clr) clr.hidden=!grePageInput;
   /* Selecting a page shows that page in the records list below
      (2026-12-23: no need for 今日导入 to find page 2). */
   histTagFilter="page:"+grePageInput;
@@ -12759,6 +12774,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(document.getElementById("grePagePrev"),"没有上一页");
       assert(document.getElementById("grePageNext"),"没有下一页");
       assert(!document.querySelector("[data-gre-page]"),"不该再有一页一个chip");
+      assert(document.getElementById("grePageClear"),"页号输入框没有清除✕");
       selectGrePage("3");
       eq(histTagFilter,"page:3","选页没切到该页列表");
       assert(document.getElementById("histList").textContent
