@@ -2053,8 +2053,15 @@ function esc(s){
 function startOfDay(ts){ var d=new Date(ts); d.setHours(0,0,0,0); return d.getTime(); }
 function addDays(ts,n){ return startOfDay(ts) + n*86400000; }
 function dueWords(){
+  /* Badge/stats count: old words due today. Planned new imports
+     have their own daily quota (新查), not counted here, else the
+     badge and header disagree (2026-12-24 badge 8 vs 到期 25). */
+  if(typeof balanceImportPlan==="function")
+    balanceImportPlan(state.words,Date.now());
   var end = startOfDay(Date.now()) + 86400000;
-  return state.words.filter(function(w){ return w.due < end; });
+  return state.words.filter(function(w){
+    return w.due < end && !isUntestedImport(w);
+  });
 }
 function dueLabel(w){
   var today = startOfDay(Date.now());
@@ -5994,7 +6001,7 @@ function pickReviewSet(words,now,limit,opts){
   words.forEach(function(w){
     var evs=evByKey[reviewKey(w)]||[];
     var last=lastTestedAt(w), testedToday=last>=today;
-    if(w.due<end) dueTotal++;
+    if(w.due<end && !isUntestedImport(w)) dueTotal++;
     var failedToday=failedTodayOf(evs,today);
     var mastered=isMasteredWith(w,evs,now);
     var it={w:w,cat:"",consol:!!failedToday,mastered:mastered};
