@@ -52,6 +52,11 @@ CSS 里现写（如主译文 32px 是早期定的，后来卡片内容变多也�
   `aria-current="page"`、toast `aria-live="polite"` 播报、图标按钮必有
   `aria-label`、不用颜色单独传达信息）；尊重 `prefers-reduced-motion`；
   触摸目标 ≥40px。新组件照此 pattern，并加回归测试。
+- **Agent 可用性（2026-12-24）**：LLM agent 也是一等用户。每个 app 提供稳定的
+  `window.AppAgent` 程序接口（stats/查询/列表/切页，见各 repo AGENT.md），
+  agent 优先用接口拿结构化 JSON，不要靠截图/DOM 猜；接口只读为主、写操作
+  明确命名、永不返回令牌/key；按钮文字/aria-label 语义明确，键盘快捷键
+  （Alt+1–4）与无障碍 pattern 共用。新功能同步扩展 AppAgent 并加回归测试。
 - iOS：Safari 模式打开（不用全屏 standalone，中文输入法候选栏会坏）；
   `100svh` + visual viewport；改打开方式/视口时复查顶部安全区和底部导航。
   正常更新只需下拉刷新，不重建快捷方式、不重输令牌/key；若某次必须，提前明说。

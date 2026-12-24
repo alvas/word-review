@@ -10056,6 +10056,13 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
+  ["Agent 接口：AppAgent stats/listWords/result 可用且不暴露令牌",function(){
+    assert(window.AppAgent && window.AppAgent.app==="word-review","缺 AppAgent");
+    var st=window.AppAgent.stats();
+    eq(typeof st.total,"number","stats.total 不是数字");
+    assert(Array.isArray(window.AppAgent.listWords({limit:3})),"listWords 不是数组");
+    assert(JSON.stringify(st).indexOf("token")<0,"stats 暴露令牌字段");
+  }],
   ["无障碍：跳过链接/主导航标签/aria-current/toast 播报",function(){
     assert(document.querySelector(".skip-link"),"缺跳过链接");
     eq(document.querySelector("nav.tabs").getAttribute("aria-label"),"主导航","主导航无标签");
@@ -14135,6 +14142,26 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     runRegressionTests();
   }
 })();
+</script>
+
+<script>
+/* Agent interface (2026-12-24): stable programmatic API so an LLM agent
+   driving the browser can operate accurately instead of scraping pixels.
+   Read-only except lookup()/showPage(); never exposes tokens/keys. */
+window.AppAgent={
+  app:"word-review", version:1,
+  stats:function(){return {total:state.words.length,due:dueWords().length,page:currentPage};},
+  listWords:function(opts){opts=opts||{};var lim=opts.limit||50;
+    return state.words.slice(0,lim).map(function(w){
+      return {en:w.en,zh:w.zh,tags:w.tags||[],stage:w.stage,due:w.due,
+              reviews:w.reviews||0,weak:!!w.weak};});},
+  due:function(){return dueWords().map(function(w){return {en:w.en,zh:w.zh,due:w.due};});},
+  lookup:function(q){showPage("lookup");qEl.value=String(q||"");doTranslate("agent");
+    return {ok:true,query:qEl.value};},
+  result:function(){return lastResult?{input:lastResult.input,
+    translation:lastResult.translation,dir:lastResult.dir}:null;},
+  showPage:function(p){showPage(p);return {ok:true,page:p};}
+};
 </script>
 </body>
 </html>
