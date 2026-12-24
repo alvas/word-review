@@ -322,9 +322,13 @@
   .result.show{display:block}
   .result .from{color:var(--muted);font-size:15px;word-break:break-word}
   .result .to{
-    font-size:32px;font-weight:750;line-height:1.25;margin:6px 0 4px;
+    /* 2026-12-24: 32px Chinese gloss wrapped to two huge lines
+       (flora) and ate the card; 26px, longer glosses step down. */
+    font-size:26px;font-weight:750;line-height:1.3;margin:6px 0 4px;
     display:flex;align-items:flex-start;gap:9px;
   }
+  .result .to.long{font-size:22px}
+  .result .to.xlong{font-size:19px}
   .result .to .to-text{min-width:0;word-break:break-word}
   /* A single-word big translation is plain text (only the pencil
      beside it is tappable), so reading / scrolling over the card can
@@ -4878,7 +4882,9 @@ function renderResult(word){
   }
   box.innerHTML =
     (enLineAbove || fromHtml)+
-    '<div class="to'+(isSentence?" sentence":"")+'">'+
+    '<div class="to'+(isSentence?" sentence":"")+
+      (String(r.translation||"").length>18?" xlong":
+       String(r.translation||"").length>10?" long":"")+'">'+
       '<span class="to-text">'+toHtml+'</span>'+
       '<button type="button" class="edit-translation-btn" id="editTranslation"'+
         tr(' aria-label="编辑重查：把「')+esc(r.translation)+tr('」放入查词框" title="编辑重查">')+
@@ -10023,6 +10029,17 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["中文解释字号：主译文 26px，长解释再缩小不占地方",function(){
+    showPage("lookup");
+    lastResult={wordId:"test-result",input:"flora",
+                translation:"（某地区或时代的）植物群",
+                mainText:"（某地区或时代的）植物群",dir:"en-zh",
+                kind:"word",alternatives:[],groups:[],translit:""};
+    renderResult(mkWord("test-result","flora","（某地区或时代的）植物群"));
+    var to=document.querySelector("#result .to");
+    assert(to.classList.contains("long"),"长解释没缩小字号");
+    eq(getComputedStyle(to).fontSize,"22px","长解释字号不对");
   }],
   ["音标完整性：chimera 跳过残缺音标 /kɪ-/ 取完整 /kaɪˈmɪərə/",function(){
     var data=[{word:"chimera",phonetics:[
