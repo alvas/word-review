@@ -306,7 +306,10 @@
   .import-badge.bad{color:var(--bad)}
   .import-del{flex:none;border:0;background:none;color:var(--muted);font-size:16px;
     width:36px;height:36px;border-radius:50%}
-  .hist-tags{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+  .hist-filter-row{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap;align-items:center}
+.hist-filter-row .hist-tags{margin:0}
+#histImportBtn{border:1px solid var(--line);background:var(--card);color:var(--accent);border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px;margin-left:auto}
+.hist-tags{display:flex;gap:8px;margin:0 0 10px;flex-wrap:wrap}
   .hist-tags button{border:1px solid var(--line);background:var(--card);color:var(--muted);
     border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:36px}
   .hist-tags button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
@@ -982,10 +985,7 @@
     </div>
     <div id="histAnalysis" hidden></div>
     <div id="histWordsBox">
-      <div class="hist-import-row">
-        <button id="histSyncState" class="hist-sync-state" type="button"></button>
-        <button id="histImportBtn" data-i18n>导入单词表</button>
-      </div>
+      <button id="histSyncState" class="hist-sync-state" type="button" hidden></button>
       <div class="photo-panel" id="histImportPanel" aria-live="polite"></div>
       <div class="search-row">
         <div class="search-zone">
@@ -998,7 +998,10 @@
           <option value="count" data-i18n>查得最多</option>
         </select>
       </div>
-      <div class="hist-tags" id="histTagRow" hidden></div>
+      <div class="hist-filter-row">
+        <div class="hist-tags" id="histTagRow" hidden></div>
+        <button id="histImportBtn" data-i18n>导入单词表</button>
+      </div>
       <div id="histList"></div>
       <div class="hist-more" id="histMore" hidden>
         <span id="histMoreText"></span>
@@ -8376,9 +8379,9 @@ function renderSyncStatus(){
     if(!ghConfigured()){ txt=tr("未连同步，记录只在这边，点这里恢复"); cls+=" err"; }
     else if(meta.lastError){ txt=tr("同步失败，点这里看设置"); cls+=" err"; }
     else if(meta.dirty || ghSyncing){ txt=tr("有修改还没同步，正在自动同步…"); }
-    else if(meta.lastSyncAt){ txt=tr("已同步 · ")+syncTimeText(meta.lastSyncAt); cls+=" ok"; }
+    else if(meta.lastSyncAt){ txt=""; cls+=" ok"; }
     else txt=tr("已连接 ")+ghConfig().repo;
-    el.textContent=txt; el.className=cls;
+    el.textContent=txt; el.className=cls; el.hidden=!txt;
   }
   var gh=document.getElementById("ghState");
   if(gh && gh.dataset.defaultMsg) renderGhState();
@@ -12951,7 +12954,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         assert(!syncMeta().dirty,"同步成功后dirty没清");
         assert(syncMeta().lastSyncAt>0,"没记录上次同步时间");
         assert(document.getElementById("histSyncState").textContent
-               .indexOf("已同步")>=0,"记录页没显示已同步");
+               .indexOf("已同步")<0,"同步成功不该再显示已同步时间");
         // Full cross-storage scenario: A imported + pushed; B (the
         // other opening mode, empty local copy) opens, pulls the
         // pushed payload and merges — GRE words visible, tags and
@@ -13045,7 +13048,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
                "重试成功后不应再报同步失败");
         eq(syncMeta().sha,"sha-final","成功后应更新缓存sha");
         assert(document.getElementById("histSyncState").textContent
-               .indexOf("已同步")>=0,"状态行应显示已同步");
+               .indexOf("已同步")<0,"同步成功不该再显示已同步时间");
         // Always-conflict: 1 try + 3 retries, then failure shows.
         puts=0; gets=0;
         state.settings.syncMeta={dirty:true};
@@ -13492,7 +13495,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
           assert(!syncMeta().dirty,"恢复成功后dirty没清");
           assert(!syncMeta().lastError,"恢复成功后错误没清");
           assert(document.getElementById("histSyncState").textContent
-                 .indexOf("已同步")>=0,"恢复成功后状态没显示已同步");
+                 .indexOf("已同步")<0,"同步成功不该再显示已同步时间");
           cleanup();
         });
       }).then(null,function(e){ cleanup(); throw e; });
