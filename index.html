@@ -5249,6 +5249,39 @@ function spellingVariants(w){
   if(re[w]) add(re[w]);
   return out;
 }
+/* Lemma fallback for IPA (2026-12-24 effluvia showed no IPA while
+   the MW card below had effluvium /ɪˈfluːviəm/): irregular plurals
+   often have no dictionary entry of their own, so try the singular
+   and adjust the ending (effluvium -> effluvia əm->ə). */
+function lemmaVariants(w){
+  var out=[], seen={};
+  function add(v){ if(v && v!==w && v.length>=3 && !seen[v]){ seen[v]=1; out.push(v); } }
+  add(w.replace(/ia$/,"ium"));        // effluvia/media/bacteria
+  add(w.replace(/ia$/,"ion"));        // criteria
+  add(w.replace(/a$/,"um"));          // data
+  add(w.replace(/a$/,"on"));          // phenomena
+  add(w.replace(/ices$/,"ex"));       // indices
+  add(w.replace(/ices$/,"ix"));       // matrices
+  add(w.replace(/yses$/,"ysis"));     // analyses
+  add(w.replace(/ves$/,"f"));         // leaves
+  add(w.replace(/ves$/,"fe"));        // knives
+  add(w.replace(/ies$/,"y"));         // studies
+  add(w.replace(/men$/,"man"));       // women
+  add(w.replace(/i$/,"us"));          // fungi/cacti
+  if(/ses$|xes$|zes$|ches$|shes$/.test(w)) add(w.slice(0,-2));
+  if(/s$/.test(w) && !/ss$|us$|is$/.test(w)) add(w.slice(0,-1));
+  var irr={children:"child",people:"person",teeth:"tooth",feet:"foot",
+           geese:"goose",mice:"mouse",oxen:"ox"};
+  if(irr[w]) add(irr[w]);
+  return out;
+}
+function adjustLemmaIPA(ipa,w,variant){
+  if(/ia$/.test(w) && /ium$/.test(variant)) return ipa.replace(/əm$/,"ə");
+  if(/ia$/.test(w) && /ion$/.test(variant)) return ipa.replace(/ən$/,"ə");
+  if(/a$/.test(w) && /um$/.test(variant)) return ipa.replace(/əm$/,"ə");
+  if(/a$/.test(w) && /on$/.test(variant)) return ipa.replace(/ən$/,"ə");
+  return ipa;
+}
 function fetchWordPhonetic(token){
   var w=token.toLowerCase();
   return fetchFreeDict(w)
@@ -5263,13 +5296,15 @@ function fetchWordPhonetic(token){
           });
       }
       if(w.indexOf("'")>0) return fetchWordPhonetic(w.replace(/'/g,""));
-      var variants=spellingVariants(w);
+      var variants=spellingVariants(w).concat(lemmaVariants(w));
       function tryNext(i){
         if(i>=variants.length) return "";
         return fetchFreeDict(variants[i])
           .then(function(data){ return pickIPA(data); })
           .catch(function(){ return ""; })
-          .then(function(v){ return v || tryNext(i+1); });
+          .then(function(v){
+            return v ? adjustLemmaIPA(v,w,variants[i]) : tryNext(i+1);
+          });
       }
       return tryNext(0);
     });
@@ -9981,6 +10016,29 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["音标一致性：不规则复数 effluvia 用单数 effluvium 兜底并改词尾",function(){
+    assert(lemmaVariants("effluvia").indexOf("effluvium")>=0,
+           "effluvia 没生成 effluvium");
+    assert(lemmaVariants("criteria").indexOf("criterion")>=0,
+           "criteria 没生成 criterion");
+    eq(adjustLemmaIPA("ɪˈfluːviəm","effluvia","effluvium"),
+       "ɪˈfluːviə","复数词尾没调整");
+    var hadE=Object.prototype.hasOwnProperty.call(freeDictCache,"effluvia"),
+        hadM=Object.prototype.hasOwnProperty.call(freeDictCache,"effluvium"),
+        oldE=freeDictCache.effluvia, oldM=freeDictCache.effluvium;
+    freeDictCache.effluvia=Promise.resolve(
+      [{word:"effluvia",phonetics:[]}]); // no entry of its own
+    freeDictCache.effluvium=Promise.resolve(
+      [{word:"effluvium",phonetic:"/ɪˈfluːviəm/"}]);
+    function cleanup2(){
+      if(hadE) freeDictCache.effluvia=oldE; else delete freeDictCache.effluvia;
+      if(hadM) freeDictCache.effluvium=oldM; else delete freeDictCache.effluvium;
+    }
+    return fetchWordPhonetic("effluvia").then(function(ipa){
+      eq(ipa,"ɪˈfluːviə","effluvia 音标没兜底回来");
+      cleanup2();
+    },function(e){ cleanup2(); throw e; });
   }],
   ["中→英结果卡：音标在英文下方，✎ 把译词放入查词框（词本身不可点防误触）",function(){
     showPage("lookup");
