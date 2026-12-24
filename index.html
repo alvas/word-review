@@ -4748,6 +4748,25 @@ function linkifyResultEnglish(text){
 function renderResult(word){
   var box=document.getElementById("result");
   var r=lastResult;
+  /* GRE 书上释义优先显示（2026-12-23 Qingyun：stigma 查词给
+     柱头，书上是耻辱的标志，污点，他想优先看 GRE 翻译）。
+     记录里存的书上释义作主翻译，机器翻译退到备选 chips 里；
+     朗读/复制/编辑也跟着主翻译走。 */
+  if(word && r && r.dir==="en-zh" && isGreImport(word)){
+    var bookGloss=(word.zh||word.translation||"").trim();
+    if(bookGloss && bookGloss!==r.translation){
+      r.translation=bookGloss;
+      r.mainText=bookGloss;
+      r.translit="";
+      if(r.groups && r.groups.length){
+        var first=r.groups[0];
+        var has=first.items.some(function(it){return it.term===bookGloss;});
+        if(!has) first.items.unshift({term:bookGloss});
+      }else{
+        r.groups=[{pos:"",items:[{term:bookGloss}]}];
+      }
+    }
+  }
   var groupsHtml="";
   if(r.groups && r.groups.length){
     var totalTerms=0;
@@ -12480,6 +12499,17 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       husk.translation="谷壳"; husk.zh="谷壳"; husk.meaningPicked=true;
       recordLookup("husk","外壳","en-zh",["外壳"],"word","direct",now+4000);
       eq(husk.zh,"谷壳","重查把自己选的释义冲掉了");
+      // Display priority (2026-12-23 stigma): book gloss is the big
+      // translation, machine gloss demoted to alternative chips.
+      var savedResult=lastResult;
+      lastResult={input:"monomania",translation:"偏执狂",mainText:"偏执狂",
+        dir:"en-zh",kind:"word",translit:"",
+        groups:[{pos:"noun",items:[{term:"偏执狂"}]}]};
+      renderResult(w);
+      eq(lastResult.translation,"偏狂症，狂热病","GRE释义没优先显示");
+      assert(document.getElementById("result").textContent
+        .indexOf("偏狂症，狂热病")>=0,"结果卡没显示书上释义");
+      lastResult=savedResult;
     }finally{
       save=origSave;
       state.words=saved.words; state.events=saved.events;
