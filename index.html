@@ -6010,6 +6010,7 @@ function pickReviewSet(words,now,limit,opts){
       startOfDay(w.createdAt||0)===today && !last;
     it.importedToday=!!importedToday;
     if(failedToday || importedToday || isWeakWith(w,evs,now)) it.cat="weak";
+    else if(isUntestedImport(w) && w.due>=end) it.cat="normal"; // planned future
     else if(!last || now-last>=14*DAY) it.cat="blind";
     else if(w.due<end) it.cat="due";
     else it.cat="normal";
@@ -6140,6 +6141,40 @@ function pickReviewSet(words,now,limit,opts){
    mix instead of blocking. */
 var DAILY_LIMIT=20;
 var CAT_LABEL={due:"到期复习",fresh:"今日新查",weak:"薄弱词",soon:"快到期",rest:"提前复习"};
+/* Smart bulk-import plan (2026-12-24: ~270 GRE words imported at
+   once, all due the same day). Untested imports are staggered by
+   page order over coming days at a daily new-word cap that shrinks
+   when old due load is heavy, so every new word is covered within
+   a bounded span and old reviews are never crowded out. Re-run
+   daily: as words get tested the rest pull earlier. */
+function isUntestedImport(w){
+  return isGreImport(w) && !(w.reviews>0) && !(w.testCount>0) &&
+         (w.stage||0)===0;
+}
+function grePageOf(w){
+  var m=(w.tags||[]).join(" ").match(/第(\d+)页/);
+  return m?Number(m[1]):9999;
+}
+function balanceImportPlan(words,now){
+  now=now||Date.now();
+  var today=startOfDay(now), end=today+86400000;
+  var fresh=words.filter(isUntestedImport);
+  if(!fresh.length) return {fresh:0,perDay:0,days:0};
+  var oldDue=words.filter(function(w){
+    return !isUntestedImport(w) && w.due<end;
+  }).length;
+  var perDay=oldDue<=20?25:(oldDue<=50?18:12);
+  fresh.sort(function(a,b){
+    return (grePageOf(a)-grePageOf(b)) ||
+           ((a.createdAt||0)-(b.createdAt||0)) ||
+           (a.input<b.input?-1:1);
+  });
+  fresh.forEach(function(w,i){
+    w.due=today+Math.floor(i/perDay)*86400000+12*3600000;
+  });
+  return {fresh:fresh.length,perDay:perDay,
+          days:Math.ceil(fresh.length/perDay),oldDue:oldDue};
+}
 function dailyPool(words,now,limit,force,events){
   now=now||Date.now(); limit=limit||DAILY_LIMIT;
   var today=startOfDay(now), end=today+86400000;
@@ -6156,6 +6191,7 @@ function dailyPool(words,now,limit,force,events){
     if(isWeakWith(w,evs,now)) weakTotal++;
     var cat;
     if(failedToday && !force) cat="weak"; // one consolidation slot
+    else if(isUntestedImport(w) && w.due<end) cat="fresh"; // planned new
     else if(w.due<end) cat="due"; // mastered words enter when due
     else if(mastered && !force) return; //降频：不拿熟词凑数
     else if(startOfDay(w.createdAt||0)===today ||
@@ -6216,7 +6252,7 @@ function dailyPool(words,now,limit,force,events){
   var importedFresh=buckets.fresh.filter(function(w){
     return isGreImport(w);
   }).length;
-  var freshReserve=Math.min(importedFresh>5?10:5,buckets.fresh.length,limit);
+  var freshReserve=Math.min(importedFresh>5?15:5,buckets.fresh.length,Math.ceil(limit*0.5));
   take("due",limit-freshReserve);
   take("fresh",freshReserve);
   take("due",limit); take("weak",limit); take("soon",limit);
@@ -6281,6 +6317,7 @@ function reviewProgHtml(pct,labelHtml){
     labelHtml+'</div>';
 }
 function startDaily(force){
+  balanceImportPlan(state.words,Date.now()); save();
   var probe=dailyPool(state.words,Date.now(),30,!!force,state.events);
   var eligible=probe.counts.due+probe.counts.fresh+
                probe.counts.weak+probe.counts.soon;
@@ -6625,6 +6662,7 @@ function renderReviewHome(){
    闪卡不出句子 (2026-12-16 request): sentence records are
    excluded here and stay in 每日训练 / 考试. */
 function startFlash(){
+  balanceImportPlan(state.words,Date.now()); save();
   var flashWords=state.words.filter(function(w){
     return recordKind(w)!=="sentence"; });
   var probe=pickReviewSet(flashWords,Date.now(),FLASH_MAX,
@@ -7870,6 +7908,7 @@ document.getElementById("histAnalysisTab").addEventListener("click",function(){
 var HIST_BATCH=30, histShown=HIST_BATCH, histFilterKey=null,
     histCurrentWords=[], histTagFilter="all";
 function updateHistStats(){
+  balanceImportPlan(state.words,Date.now());
   document.getElementById("statTotal").textContent=state.words.length;
   document.getElementById("statDue").textContent=dueWords().length;
   document.getElementById("statMastered").textContent=
@@ -12187,6 +12226,39 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     for(i=0;i<100;i++) mastOnly.push(mastered("monly"+i,40,20));
     eq(pickReviewSet(mastOnly,now,10,{events:[],minItems:4}).items.length,4,
        "全已掌握时考试补位超过最低题量/抽查配额");
+  }],
+  ["批量导入智能分配：270新词按页分摊多天、旧到期不被挤掉、全覆盖",function(){
+    var now=Date.now(), today=startOfDay(now);
+    var words=[];
+    for(var i=0;i<270;i++){
+      words.push(mkWord("g"+i,"greword"+i,"释义"+i,
+        {tags:["GRE","第"+(Math.floor(i/27)+1)+"页"],
+         createdAt:now-86400000,lastAt:now-86400000,due:today}));
+    }
+    for(var j=0;j<10;j++){
+      words.push(mkWord("old"+j,"oldword"+j,"旧"+j,
+        {reviews:3,stage:2,createdAt:now-30*86400000,due:today}));
+    }
+    var plan=balanceImportPlan(words,now);
+    eq(plan.fresh,270,"新词数不对");
+    eq(plan.perDay,25,"旧到期少时每天新词应25");
+    eq(plan.days,11,"270词应分11天");
+    var dueToday=words.filter(function(w){
+      return isUntestedImport(w)&&w.due<today+86400000;}).length;
+    eq(dueToday,25,"今天只应排25个新词");
+    var maxDue=Math.max.apply(null,words.filter(isUntestedImport)
+      .map(function(w){return w.due;}));
+    assert(maxDue<today+11*86400000,"所有新词应在11天内排完");
+    // Daily pool mixes old due + planned new, old not crowded out.
+    var pool=dailyPool(words,now,30,false,[]);
+    var cats={};
+    pool.items.forEach(function(it){cats[it.cat]=(cats[it.cat]||0)+1;});
+    assert((cats.due||0)>=10,"旧到期词被新词挤掉了");
+    assert((cats.fresh||0)>=10,"计划新词没进每日训练");
+    // Heavy old load shrinks new cap.
+    for(var k=0;k<60;k++) words.push(mkWord("o2_"+k,"heavy"+k,"重"+k,
+      {reviews:2,stage:1,due:today}));
+    eq(balanceImportPlan(words,now).perDay,12,"旧到期多时新词应降到12/天");
   }],
   ["薄弱词能毕业：查过多次的词到期连对三次退出薄弱池、不再天天出现",function(){
     // husk 场景（2026-12-23 Qingyun）：查过很多遍、忘过几次的词，
