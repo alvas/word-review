@@ -1138,11 +1138,6 @@
       <p data-i18n>本页故意用 Safari 打开（能看到地址栏）：iOS 全屏模式下拼音不显示候选词。若图标打开是全屏且无候选词，长按删掉旧图标，在 Safari 打开本页 → 分享 → 添加到主屏幕（不要打开「作为网页 App 打开」）；新图标里打开一键设置链接即可恢复设置和记录。</p>
     </div>
 
-    <div class="card setting-card">
-      <h3 data-i18n>清空记录</h3>
-      <p data-i18n>删掉全部记录、复习计划和记忆分析数据，无法恢复。单个词在「记录」里删。</p>
-      <button class="danger-btn" id="clearAll" data-i18n>清空全部记录</button>
-    </div>
 
     <div class="card setting-card">
       <h3 data-i18n>回归测试</h3>
@@ -8281,30 +8276,6 @@ importFile.addEventListener("change",function(){
   };
   reader.readAsText(f);
 });
-var clearAllBtn=document.getElementById("clearAll");
-clearAllBtn.addEventListener("click",function(){
-  if(!clearAllBtn.classList.contains("confirming")){
-    clearAllBtn.classList.add("confirming");
-    clearAllBtn.textContent=tr("确认清空全部 ")+state.words.length+tr(" 条？");
-    setTimeout(function(){
-      clearAllBtn.classList.remove("confirming");
-      clearAllBtn.textContent=tr("清空全部记录");
-    },3500);
-    return;
-  }
-  state.deleted=state.deleted||{};
-  var clearedAt=Date.now();
-  state.words.forEach(function(w){
-    state.deleted[w.input.trim().toLowerCase()]=clearedAt;
-  });
-  state.words=[];
-  state.events=[]; state.eventsClearedAt=clearedAt;
-  save();
-  clearAllBtn.classList.remove("confirming");
-  clearAllBtn.textContent=tr("清空全部记录");
-   renderRecent();
-  toast(tr("已清空全部记录"));
-});
 
 /* ================= GitHub sync =================
    Records (words + review progress + deletion tombstones + the
@@ -11333,6 +11304,9 @@ settingsSync(0); // MW keys restore from settings.json once token is in
        "底部 tab 名字变了");
     assert(document.getElementById("page-lookup"),
            "查询页不见了");
+  }],
+  ["危险的批量清空按钮已删（设置里清空全部记录，2026-12-24）",function(){
+    assert(!document.getElementById("clearAll"),"清空全部记录按钮回来了");
   }],
   ["两 app 一致：底部 tab 无红点徽标（速记 2026-12-13 已删，查词 2026-12-24 跟齐），到期数只看复习页顶部",function(){
     assert(!document.querySelector("nav.tabs .badge,nav.tabs .dot,nav.tabs .count"),
