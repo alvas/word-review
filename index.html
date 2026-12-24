@@ -4755,16 +4755,29 @@ function renderResult(word){
   if(word && r && r.dir==="en-zh" && isGreImport(word)){
     var bookGloss=(word.zh||word.translation||"").trim();
     if(bookGloss && bookGloss!==r.translation){
+      /* Other senses must stay visible (2026-12-23 stigma: after the
+         book gloss took over, the 柱头/瑕疵 chips vanished because
+         that lookup came back with no dictionary groups). Collect
+         every alternative we have — machine headline, alternatives,
+         stored meanings — as chips behind the book gloss. */
+      var altTerms=[], seenAlt={};
+      [r.translation].concat(r.alternatives||[],word.alternatives||[],
+        word.meanings||[]).forEach(function(t){
+        t=String(t||"").trim();
+        if(t && t!==bookGloss && !seenAlt[t]){ seenAlt[t]=1; altTerms.push(t); }
+      });
       r.translation=bookGloss;
       r.mainText=bookGloss;
       r.translit="";
-      if(r.groups && r.groups.length){
-        var first=r.groups[0];
-        var has=first.items.some(function(it){return it.term===bookGloss;});
-        if(!has) first.items.unshift({term:bookGloss});
-      }else{
-        r.groups=[{pos:"",items:[{term:bookGloss}]}];
-      }
+      if(!r.groups) r.groups=[];
+      if(!r.groups.length) r.groups=[{pos:"noun",items:[]}];
+      var first=r.groups[0];
+      var have={};
+      first.items.forEach(function(it){ have[it.term]=1; });
+      altTerms.forEach(function(t){
+        if(!have[t]){ first.items.push({term:t}); have[t]=1; }
+      });
+      if(!have[bookGloss]) first.items.unshift({term:bookGloss});
     }
   }
   var groupsHtml="";
@@ -12504,11 +12517,13 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       var savedResult=lastResult;
       lastResult={input:"monomania",translation:"偏执狂",mainText:"偏执狂",
         dir:"en-zh",kind:"word",translit:"",
-        groups:[{pos:"noun",items:[{term:"偏执狂"}]}]};
+        alternatives:[],groups:[]};
       renderResult(w);
       eq(lastResult.translation,"偏狂症，狂热病","GRE释义没优先显示");
       assert(document.getElementById("result").textContent
         .indexOf("偏狂症，狂热病")>=0,"结果卡没显示书上释义");
+      assert(document.getElementById("result").textContent
+        .indexOf("偏执狂")>=0,"机器翻译备选不见了，其他意思看不到");
       lastResult=savedResult;
     }finally{
       save=origSave;
