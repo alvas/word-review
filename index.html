@@ -10142,6 +10142,14 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"rəˈklaɪnər","recliner 音标没从 recline 兜底回来: "+ipa);
     });
   }],
+  ["音标覆盖审计：易缺音标词批量不为空",function(){
+    var words=["recliner","effluvia","chimera","hemophilia",
+               "teacher","happiness","quickly","actor","anemia"];
+    return Promise.all(words.map(function(w){
+      return fetchWordPhonetic(w).then(function(ipa){
+        assert(ipa,"音标为空: "+w); });
+    }));
+  }],
   ["FSRS：忘了不清零、答对间隔增长、保持率可调",function(){
     var now=Date.now();
     var w=mkWord("fsrs-t","primal","原始的",
