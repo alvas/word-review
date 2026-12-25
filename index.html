@@ -5322,12 +5322,21 @@ function lemmaVariants(w){
   add(w.replace(/i$/,"us"));          // fungi/cacti
   if(/ses$|xes$|zes$|ches$|shes$/.test(w)) add(w.slice(0,-2));
   if(/s$/.test(w) && !/ss$|us$|is$/.test(w)) add(w.slice(0,-1));
+  var suf=w.match(/^(.{3,}?)(er|or|ist|ness|ly|ing)$/);
+  if(suf){ add(suf[1]+"e"); add(suf[1]);
+    if(/(.)\1$/.test(suf[1])) add(suf[1].slice(0,-1)+"e"); }
   var irr={children:"child",people:"person",teeth:"tooth",feet:"foot",
            geese:"goose",mice:"mouse",oxen:"ox"};
   if(irr[w]) add(irr[w]);
   return out;
 }
 function adjustLemmaIPA(ipa,w,variant){
+  var suf=w.match(/^(.{3,}?)(er|or|ist|ness|ly|ing)$/);
+  if(suf && (variant===suf[1] || variant===suf[1]+"e" ||
+             variant===suf[1].slice(0,-1)+"e")){
+    var snd={er:"ər",or:"ər",ist:"ɪst",ness:"nəs",ly:"li",ing:"ɪŋ"}[suf[2]];
+    return ipa.replace(/ə$/,"")+snd;
+  }
   if(/ia$/.test(w) && /ium$/.test(variant)) return ipa.replace(/əm$/,"ə");
   if(/ia$/.test(w) && /ion$/.test(variant)) return ipa.replace(/ən$/,"ə");
   if(/a$/.test(w) && /um$/.test(variant)) return ipa.replace(/əm$/,"ə");
@@ -5570,8 +5579,19 @@ function loadMW(word,key,reqId,ref){
     attachDefWords(box);
     attachExamples(examples,reqId);
     attachRelated(reqId,extras.also);
+    if(pr && !ipa){ var conv=mwRespellToIPA(pr);
+      if(conv){ phoneticCache[headKey]="/"+conv+"/";
+                fillPhoneticEls(headKey,"/"+conv+"/"); } }
     if(ipa===undefined) loadPhonetic(headKey); // swap MW \…\ for IPA when it lands
   });
+}
+function mwRespellToIPA(pr){
+  var map={"ā":"eɪ","ī":"aɪ","ō":"oʊ","ä":"ɑ","ȯ":"ɔ","ē":"i",
+           "a":"æ","e":"ɛ","i":"ɪ","o":"ɑ","u":"ʌ","y":"i","ü":"juː"};
+  var out="";
+  String(pr).split("").forEach(function(c){
+    if(c==="-") return; out+=map[c]||c; });
+  return out.replace(/sh/g,"ʃ").replace(/ch/g,"tʃ").replace(/zh/g,"ʒ");
 }
 function loadFreeDict(word,mwFailed,reqId){
   var box=document.getElementById("dict");
@@ -10115,6 +10135,12 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(ipa,"ˌhiːməˈfɪliə","英式变体音标没兜底回来");
       cleanup();
     },function(e){ cleanup(); throw e; });
+  }],
+  ["recliner 音标：派生词回退词根 + MW 注音转换兜底",function(){
+    eq(mwRespellToIPA("ri-ˈklī-nər"),"rɪˈklaɪnər","MW 注音转 IPA 不对");
+    return fetchWordPhonetic("recliner").then(function(ipa){
+      eq(ipa,"rəˈklaɪnər","recliner 音标没从 recline 兜底回来: "+ipa);
+    });
   }],
   ["FSRS：忘了不清零、答对间隔增长、保持率可调",function(){
     var now=Date.now();
