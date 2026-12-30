@@ -6863,6 +6863,7 @@ function renderReviewHome(){
   else{
     // Same resume rule as daily/flash: unfinished exam today resumes
     // same question/score; tapping 复习 must not regenerate.
+    if(!quiz) quiz=restoreQuiz();
     if(quiz && quiz.idx<quiz.ids.length && wordById(quiz.ids[quiz.idx]) &&
        startOfDay(quiz.startedAt||0)===startOfDay(Date.now())) renderQuiz();
     else startQuiz();
@@ -7118,6 +7119,22 @@ function startQuiz(){
          sessionId:newSessionId(), startedAt:Date.now(), shownAt:0 };
   renderQuiz();
 }
+function persistQuiz(){
+  try{
+    if(quiz&&quiz.idx<quiz.ids.length)
+      localStorage.setItem("wr-quiz-session",JSON.stringify(quiz));
+    else localStorage.removeItem("wr-quiz-session");
+  }catch(e){}
+}
+function restoreQuiz(){
+  try{
+    var q=JSON.parse(localStorage.getItem("wr-quiz-session")||"null");
+    if(q&&q.ids&&q.idx<q.ids.length&&
+       startOfDay(q.startedAt||0)===startOfDay(Date.now())&&
+       q.ids.every(function(id){return wordById(id);})) return q;
+  }catch(e){}
+  return null;
+}
 function renderQuiz(){
   // A new question starts clean: any exam voice recording/panel from
   // the previous question ends and the panel goes back to the dock
@@ -7170,7 +7187,7 @@ function renderQuiz(){
     :shuffle([answer].concat(shuffle(pool).slice(0,3)));
   quiz.current={ id:w.id, answer:answer, askEn:askEn, dir:dir,
                  spelling:spelling, options:options };
-  quiz.currentIdx=quiz.idx;
+  quiz.currentIdx=quiz.idx; persistQuiz();
   quiz.answered=false;
   quiz.shownAt=Date.now();
   body.innerHTML=reviewProgHtml(Math.round(quiz.idx/quiz.ids.length*100),
@@ -7381,8 +7398,9 @@ function finishQuizAnswer(picked,right){
     '<div style="font-size:16px;margin-top:4px">'+tr("正确答案：")+esc(quiz.current.answer)+
     (w&&posText(w)?" · "+esc(posText(w)):"")+'</div></div>'+
     '<button class="primary-btn quiz-next" id="quizNext">'+(quiz.idx+1>=quiz.ids.length?tr("看成绩"):tr("下一题"))+'</button>';
+  persistQuiz();
   document.getElementById("quizNext").addEventListener("click",function(){
-    quiz.idx+=1; renderQuiz();
+    quiz.idx+=1; persistQuiz(); renderQuiz();
   });
   
 }
