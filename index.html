@@ -2271,9 +2271,21 @@ function detectDir(text){
    sentence （我想去学校 / 我想喝杯咖啡）; shorter stays a word/phrase
    （蛀牙 / 心不在焉）. English: 4+ words, or 3 words opening like a
    sentence (How are you / I need help / Please help me). */
+/* 释义列表不是句子：气味，恶臭；废料 / smell, stench; waste 这类
+   用，；、分隔的短词串是词典释义（2026-12-29 effluvia 的释义被存成
+   句子记录进了考试）。有句末标点或人称/助词的真句子不受影响。 */
+function isGlossList(t){
+  t=String(t||"").trim();
+  if(!/[；;]/.test(t) && !/[，、,]/.test(t)) return false;
+  if(/[。！？.!?]$/.test(t)) return false;
+  if(/[我你他她它我们你们他们了吗呢吧的]/.test(t) && /[，。]/.test(t) && !/[；;、]/.test(t)) return false;
+  var parts=t.split(/[；;，、,]/).map(function(x){return x.trim();}).filter(Boolean);
+  return parts.length>=2 && parts.every(function(x){return x.length<=12;});
+}
 function isSentenceInput(text,dir){
   var t=String(text||"").trim();
   if(!t) return false;
+  if(isGlossList(t)) return false;
   dir=dir||detectDir(t);
   var latinWords=t.match(/[A-Za-z]+(?:'[A-Za-z]+)?/g)||[];
   if(latinWords.length>=4) return true;
@@ -2289,7 +2301,7 @@ function isSentenceInput(text,dir){
   }
   return false;
 }
-function recordKind(w){ return w && w.kind==="sentence" ? "sentence" : "word"; }
+function recordKind(w){ if(!w||w.kind!=="sentence") return "word"; /* 已存的释义列表假句子记录降回单词，不进句子题池 */ if(isGlossList(w.en)||isGlossList(w.zh)) return "word"; return "sentence"; }
 function updateDir(){
   var t=qEl.value.trim();
   // Nothing to read aloud yet: keep the speaker out of the row entirely
@@ -10073,6 +10085,9 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     assert(isSentenceInput("我想去学校"),"中文句子没识别");
     assert(!isSentenceInput("tooth decay"),"短语被当句子");
     assert(isSentenceInput("How are you"),"英文句子没识别");
+    assert(!isSentenceInput("气味，恶臭；废料"),"中文释义列表被当句子");
+    assert(!isSentenceInput("smell, stench; waste"),"英文释义列表被当句子");
+    assert(recordKind({kind:"sentence",en:"smell, stench; waste",zh:"气味，恶臭；废料"})==="word","假句子记录没降回单词");
   }],
   ["查询链：上一个/下一个、两端禁用、回跳不重复计数",function(){
     showPage("lookup"); resetChain();
