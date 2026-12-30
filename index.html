@@ -6062,7 +6062,7 @@ function weakness(w){
    counted re-lookup in the last 30 days. Answering wrong or
    re-looking-up resets stage/streak (gradeWord/logMemoryEvent),
    so a mastered word that slips falls straight back to weak. */
-var FLASH_LIMIT=30, FLASH_MAX=40, QUIZ_LIMIT=10;
+var FLASH_LIMIT=30, FLASH_MAX=40, QUIZ_LIMIT=30, QUIZ_MIN=15;
 /* Round size adapts (2026-12-22 Qingyun): a fixed count is too
    rigid — with a big review backlog many words never get reached
    before they are forgotten, and an over-long round causes
@@ -6082,9 +6082,9 @@ function adaptiveRoundSize(o){
   var acc=o.accuracy;
   var factor=acc==null?1:acc<0.7?0.75:acc<0.85?0.9:acc>=0.92?1.15:1;
   var spc=Math.max(8,Math.min(45,o.secPerCard||18));
-  var maxByTime=Math.max(12,Math.floor(540/spc));
+  var maxByTime=Math.max(o.min||12,Math.floor((o.timeCap||540)/spc));
   var size=Math.round(need*factor);
-  size=Math.max(12,Math.min(o.max||FLASH_MAX,maxByTime,size));
+  size=Math.max(o.min||12,Math.min(o.max||FLASH_MAX,maxByTime,size));
   return Math.min(size,eligible);
 }
 function recentRoundStats(events,now){
@@ -7097,7 +7097,13 @@ function startQuiz(){
   // 再考一次 asks a different batch) instead of random due words.
   // minItems keeps a viable 4-question exam when almost everything
   // was already tested today.
-  var picked=pickReviewSet(quizPool,Date.now(),QUIZ_LIMIT,
+  var qNow=Date.now(), qStats=recentRoundStats(state.events,qNow);
+  var qUrgent=quizPool.filter(function(w){
+    return isWeakWord(w)||w.due<=qNow; }).length;
+  var qSize=adaptiveRoundSize({eligible:quizPool.length,urgent:qUrgent,
+    accuracy:qStats.accuracy,secPerCard:Math.max(20,qStats.secPerCard),
+    min:QUIZ_MIN,max:QUIZ_LIMIT,timeCap:480});
+  var picked=pickReviewSet(quizPool,qNow,qSize,
                            {events:state.events,minItems:4})
     .items.map(function(it){ return it.w; });
   quiz={ ids:picked.map(function(w){return w.id;}),
@@ -12482,9 +12488,9 @@ settingsSync(0); // MW keys restore from settings.json once token is in
     assert(flash.counts.dueBacklog>0,"到期积压应留到下一轮/明天");
     var quizSet=pickReviewSet(words,now,QUIZ_LIMIT,
                               {events:[],minItems:4});
-    eq(quizSet.items.length,10,"500 词考试应封顶 10 题");
-    eq(quizSet.counts.pickedByCat.weak,4,"考试弱项应约四成（4/10）");
-    eq(quizSet.counts.pickedByCat.mastered,1,"考试已掌握应至多一成（1/10）");
+    eq(quizSet.items.length,30,"500 词考试应封顶 30 题");
+    eq(quizSet.counts.pickedByCat.weak,12,"考试弱项应约四成（12/30）");
+    eq(quizSet.counts.pickedByCat.mastered,3,"考试已掌握应至多一成（3/30）");
     // Same through the real entry points.
     state.words=words; state.events=[]; state.eventsClearedAt=0;
     var origSave=save; save=function(){};
@@ -12494,7 +12500,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(new Set(session.queue).size,30,"闪卡队列有重复词");
       assert(session.dueBacklog>0,"闪卡没记到期积压");
       startQuiz();
-      eq(quiz.ids.length,10,"考试入口没封顶 10");
+      assert(quiz.ids.length>=15&&quiz.ids.length<=30,"考试自适应题量不在 15-30");
     }finally{ save=origSave; }
   }],
   ["已掌握降频：30 天内不抽查、答错/重查退出已掌握、每日 rest 不拿熟词凑数",function(){
