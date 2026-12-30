@@ -736,6 +736,9 @@
     font-size:14.5px;min-height:40px;padding:6px 12px;
   }
   .score-line{text-align:center;color:var(--muted);font-size:14.5px;margin-top:10px}
+  .score-line.verdict{font-size:19px;font-weight:800;margin-top:12px}
+  .score-line.verdict.right{color:var(--good,#1a9e54)}
+  .score-line.verdict.wrong{color:var(--bad,#d64545)}
 
   /* ---------- history ---------- */
   .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
@@ -1598,7 +1601,7 @@ var I18N_EN={
   "中→英":"ZH→EN",
   "拼写":" spelling",
   "</span><span>得分 ":"</span><span>Score ",
-  "这句话用英文怎么说？":"How do you say this sentence in English?","你答的：":"You answered: ",
+  "这句话用英文怎么说？":"How do you say this sentence in English?","你答的：":"You answered: ","正确答案：":"Correct answer: ",
   "这个英文是什么意思？":"What does this English mean?",
   "这个中文用英文怎么拼？":"How do you spell this in English?",
   "<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"朗读\">":"<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"Read aloud\">",
@@ -7115,7 +7118,7 @@ function renderQuiz(){
     var pct=Math.round(quiz.score/quiz.ids.length*100);
     body.innerHTML=reviewProgHtml(100,
         tr('<div class="progress-label"><span>第 ')+quiz.ids.length+' / '+quiz.ids.length+
-        tr(' 题 · ')+tr("考试")+tr('</span><span>得分 ')+quiz.score+'</span></div>')+
+        tr(' 题 · ')+tr("考试")+tr('</span><span>得分 ')+'<span id="quizScore">'+quiz.score+'</span></span></div>')+
       tr('<div class="card empty quiz-empty"><div class="big">考试完成：')+quiz.score+' / '+quiz.ids.length+'</div>'+
       tr('<p>正确率 ')+pct+tr('%。')+(quiz.score===quiz.ids.length
         ? tr('全对，这些已经记得很牢了。')
@@ -7156,7 +7159,7 @@ function renderQuiz(){
   quiz.shownAt=Date.now();
   body.innerHTML=reviewProgHtml(Math.round(quiz.idx/quiz.ids.length*100),
     tr('<div class="progress-label"><span>第 ')+(quiz.idx+1)+' / '+quiz.ids.length+tr(' 题 · ')+
-    (askEn?tr("英→中"):tr("中→英")+(spelling?tr("拼写"):""))+tr('</span><span>得分 ')+quiz.score+'</span></div>')+
+    (askEn?tr("英→中"):tr("中→英")+(spelling?tr("拼写"):""))+tr('</span><span>得分 ')+'<span id="quizScore">'+quiz.score+'</span></span></div>')+
     '<div class="card quiz-q"><div class="flash-top"><div class="side-label" style="margin:0;padding:0 44px">'+(isSentence
       ? tr("这句话用英文怎么说？")
       : (askEn?tr("这个英文是什么意思？"):tr("这个中文用英文怎么拼？")))+'</div>'+
@@ -7353,12 +7356,14 @@ function finishQuizAnswer(picked,right){
     if(move) gradeWord(w,right?2:0,Date.now(),meta);
     else logPracticeEvent(w,right?2:0,meta,Date.now());
   }
+  var scoreEl=document.getElementById("quizScore");
+  if(scoreEl) scoreEl.textContent=quiz.score;
   var foot=document.getElementById("quizFoot");
-  foot.innerHTML='<div class="score-line">'+(right
+  foot.innerHTML='<div class="score-line verdict '+(right?"right":"wrong")+'">'+(right?"✓ ":"✗ ")+(right
     ? (move?tr("答对了"):tr("答对了 · 已记录，计划不变"))
-    : quiz.current.spelling
-      ? tr("答错了，正确拼写：")+esc(quiz.current.answer)+tr("，明天会再复习")
-      : tr("答错了，正确答案已标绿，明天会再复习"))+'</div>'+
+    : tr("答错了"))+
+    '<div style="font-size:16px;margin-top:4px">'+tr("正确答案：")+esc(quiz.current.answer)+
+    (w&&posText(w)?" · "+esc(posText(w)):"")+'</div></div>'+
     '<button class="primary-btn quiz-next" id="quizNext">'+(quiz.idx+1>=quiz.ids.length?tr("看成绩"):tr("下一题"))+'</button>';
   document.getElementById("quizNext").addEventListener("click",function(){
     quiz.idx+=1; renderQuiz();
