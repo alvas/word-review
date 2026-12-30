@@ -12304,6 +12304,9 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       document.getElementById("spellCheck").click();
       assert(quiz.answered,"填好后点 ✓ 没判分");
       eq(quiz.score,scoreBefore+1,"大写语音答案被判错了");
+      var verdict=document.querySelector(".score-line.verdict.right");
+      assert(verdict&&verdict.textContent.indexOf(quiz.current.answer)!==-1,"判分后没醒目显示对错和正确答案");
+      eq(document.getElementById("quizScore").textContent,String(quiz.score),"右上角得分没随判分更新");
       assert(mic.disabled,"判分后麦克风还能点");
       assert(document.querySelector(".dock-inner").contains(voicePanel),
              "判分后语音面板没回查词区");
