@@ -5371,6 +5371,29 @@ function adjustLemmaIPA(ipa,w,variant){
   if(/a$/.test(w) && /on$/.test(variant)) return ipa.replace(/ən$/,"ə");
   return ipa;
 }
+/* Wiktionary IPA fallback (2026-12-30 cherubic: free dict entry
+   exists but phonetics[] empty, MW Learner redirects to cherub —
+   whole class of derived adjectives). Parse {{IPA|en|/.../}}
+   templates from wikitext, prefer GenAm/US-labeled, else first. */
+function fetchWiktionaryIPA(w){
+  return fetch("https://en.wiktionary.org/w/api.php?action=parse&page="+
+    encodeURIComponent(w)+"&prop=wikitext&format=json&origin=*")
+    .then(function(r){ return r.ok?r.json():null; })
+    .then(function(d){
+      var txt=d&&d.parse&&d.parse.wikitext&&d.parse.wikitext["*"]||"";
+      var m, best="", first="";
+      var re=/\{\{IPA\|en\|([^}]+)\}\}/g;
+      while((m=re.exec(txt))){
+        var body=m[1];
+        var ipa=(body.match(/\/([^/]+)\//)||[])[1]||"";
+        if(!ipa) continue;
+        if(!first) first=ipa;
+        if(/a=[^|}]*(GenAm|US|American)/.test(body)){ best=ipa; break; }
+      }
+      var pick=best||first;
+      return pick.replace(/\u0361/g,"").replace(/\./g,"").replace(/\u0279/g,"r");
+    }).catch(function(){ return ""; });
+}
 function fetchWordPhonetic(token){
   var w=token.toLowerCase();
   return fetchFreeDict(w)
@@ -5387,7 +5410,7 @@ function fetchWordPhonetic(token){
       if(w.indexOf("'")>0) return fetchWordPhonetic(w.replace(/'/g,""));
       var variants=spellingVariants(w).concat(lemmaVariants(w));
       function tryNext(i){
-        if(i>=variants.length) return "";
+        if(i>=variants.length) return fetchWiktionaryIPA(w);
         return fetchFreeDict(variants[i])
           .then(function(data){ return pickIPA(data); })
           .catch(function(){ return ""; })
@@ -10174,7 +10197,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
   }],
   ["recliner 音标：派生词回退词根 + MW 注音转换兜底",function(){
     eq(mwRespellToIPA("ri-ˈklī-nər"),"rɪˈklaɪnər","MW 注音转 IPA 不对");
-    return fetchWordPhonetic("recliner").then(function(ipa){
+    return fetchWordPhonetic("recliner","cherubic").then(function(ipa){
       eq(ipa,"rəˈklaɪnər","recliner 音标没从 recline 兜底回来: "+ipa);
     });
   }],
