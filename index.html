@@ -6645,6 +6645,17 @@ function attachCardTap(card,onReveal){
     onReveal();
   });
 }
+function missedListHtml(graded){
+  var items=Object.keys(graded||{}).filter(function(id){return graded[id]<=1;})
+    .map(function(id){return {w:wordById(id),g:graded[id]};})
+    .filter(function(x){return x.w;});
+  if(!items.length) return "";
+  return '<div class="wronglist">'+items.map(function(x){
+    return '<div class="wrongitem"><b>'+esc(x.w.en)+'</b> '+esc(x.w.zh)+
+      (posText(x.w)?' <span class="wrongpicked">'+esc(posText(x.w))+'</span>':'')+
+      '<div class="wrongpicked">'+(x.g===0?tr("忘了"):tr("模糊"))+'</div></div>';
+  }).join("")+'</div>';
+}
 function renderDaily(){
   var body=document.getElementById("reviewBody");
   var s=dailySession;
@@ -6662,7 +6673,7 @@ function renderDaily(){
           tr('。忘了和模糊的会很快再出现，记得牢的已经排到更远的下次。')
         : tr('到期和今天新查的都处理过了。'))+
       (next?tr(' 下一条')+esc(dueLabel(next))+tr('。'):'')+
-      (finished?' '+esc(sessionTimeNote(s.startedAt,s.finishedAt)):'')+'</p>'+
+      (finished?' '+esc(sessionTimeNote(s.startedAt,s.finishedAt)):'')+'</p>'+(finished?missedListHtml(s.graded):'')+
       '<div class="daily-done-btns">'+
       tr('<button class="primary-btn" id="dailyAgain">提前再练一组</button>')+
       tr('<button class="ghost-btn" id="dailyToQuiz">去考试</button></div></div>');
@@ -6920,7 +6931,7 @@ function renderFlash(){
       (session.dueBacklog
         ? tr('还有 ')+session.dueBacklog+tr(' 个到期词留到下一轮或明天。 ')
         : '')+
-      esc(sessionTimeNote(session.startedAt,session.finishedAt))+'</p>'+
+      esc(sessionTimeNote(session.startedAt,session.finishedAt))+'</p>'+missedListHtml(session.graded)+
       '<div class="daily-done-btns">'+
       tr('<button class="primary-btn" id="flashAgain">再来一轮</button>')+
       tr('<button class="ghost-btn" id="flashToQuiz">去考试</button></div></div>');
@@ -12325,7 +12336,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       var done=document.querySelector("#reviewBody .card.empty");
       assert(done,"练完状态卡没出现");
       assert(gapToTabs(done)<=40,"练完状态卡没靠屏幕底部");
-      assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮");
+      assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮"); assert(typeof missedListHtml==="function","没记住列表函数没了");
     }finally{ save=origSave; }
   }],
   ["界面语言：静态文案都有英文翻译（data-i18n 不漏译）",function(){
