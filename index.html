@@ -6860,7 +6860,13 @@ function renderReviewHome(){
        startOfDay(fs.startedAt||0)===startOfDay(Date.now())) renderFlash();
     else startFlash();
   }
-  else startQuiz();
+  else{
+    // Same resume rule as daily/flash: unfinished exam today resumes
+    // same question/score; tapping 复习 must not regenerate.
+    if(quiz && quiz.idx<quiz.ids.length && wordById(quiz.ids[quiz.idx]) &&
+       startOfDay(quiz.startedAt||0)===startOfDay(Date.now())) renderQuiz();
+    else startQuiz();
+  }
 }
 
 /* 闪卡随时开练，不等到期 — but a round is capped at FLASH_LIMIT
@@ -7159,9 +7165,12 @@ function renderQuiz(){
     })
     .map(function(x){return askEn?x.zh:x.en;})
     .filter(function(t,i,a){return t && t!==answer && a.indexOf(t)===i;});
-  var options=shuffle([answer].concat(shuffle(pool).slice(0,3)));
+  var sameQ=quiz.current&&quiz.current.id===w.id&&quiz.currentIdx===quiz.idx;
+  var options=sameQ&&quiz.current.options?quiz.current.options
+    :shuffle([answer].concat(shuffle(pool).slice(0,3)));
   quiz.current={ id:w.id, answer:answer, askEn:askEn, dir:dir,
-                 spelling:spelling };
+                 spelling:spelling, options:options };
+  quiz.currentIdx=quiz.idx;
   quiz.answered=false;
   quiz.shownAt=Date.now();
   body.innerHTML=reviewProgHtml(Math.round(quiz.idx/quiz.ids.length*100),
