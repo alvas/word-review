@@ -706,13 +706,13 @@
   .spell-zone{position:relative;flex:1;min-width:0;display:flex}
   .spell-row input{
     flex:1;min-width:0;border:1.5px solid var(--line);background:var(--card);
-    border-radius:16px;padding:0 46px 0 16px;min-height:54px;font-size:20px;outline:none;
+    border-radius:14px;padding:0 46px 0 16px;min-height:48px;font-size:18px;outline:none;
   }
   .spell-row input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   .spell-row input.right{border-color:var(--good);background:var(--good-soft);font-weight:700}
   .spell-row input.wrong{border-color:var(--bad);background:var(--bad-soft)}
   .spell-check{
-    width:58px;flex:none;border:0;border-radius:16px;background:var(--accent);
+    width:50px;flex:none;border:0;border-radius:14px;background:var(--accent);
     color:var(--accent-ink);font-size:24px;font-weight:800;
   }
   .spell-check:disabled{opacity:.45}
@@ -720,7 +720,7 @@
      button in the same bottom row, thumb-reachable like ✓. Tapping it
      never activates the text input — speak, 确认结束, then ✓ grades. */
   .spell-mic{
-    width:54px;flex:none;border:0;border-radius:16px;background:var(--accent-soft);
+    width:48px;flex:none;border:0;border-radius:14px;background:var(--accent-soft);
     color:var(--accent);display:flex;align-items:center;justify-content:center;
   }
   .spell-mic svg{width:25px;height:25px}
@@ -732,8 +732,9 @@
   #spellVoiceSlot .voice-panel{margin:10px 0 0}
   .spell-hint{color:var(--muted);font-size:13px;text-align:center;margin-top:7px}
   .spell-giveup{
-    display:block;margin:2px auto 0;background:none;border:0;color:var(--muted);
-    font-size:14.5px;min-height:40px;padding:6px 12px;
+    display:block;width:100%;margin:10px auto 0;background:var(--card);
+    border:1.5px solid var(--line);border-radius:14px;color:var(--ink);
+    font-size:16px;font-weight:700;min-height:48px;padding:6px 12px;
   }
   .score-line{text-align:center;color:var(--muted);font-size:14.5px;margin-top:10px}
   .score-line.verdict{font-size:19px;font-weight:800;margin-top:12px}
@@ -1611,7 +1612,7 @@ var I18N_EN={
   "aria-label=\"语音输入英文拼写\">":"aria-label=\"Voice input for English spelling\">",
   "<button class=\"spell-check\" id=\"spellCheck\" aria-label=\"判对错\">✓</button>":"<button class=\"spell-check\" id=\"spellCheck\" aria-label=\"Grade answer\">✓</button>",
   "<div class=\"spell-hint\">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>":"<div class=\"spell-hint\">Case and punctuation don't matter and symbols can be omitted; or tap the microphone and say it in English.</div>",
-  "<button class=\"spell-giveup\" id=\"spellGiveup\">想不起来，看答案</button>":"<button class=\"spell-giveup\" id=\"spellGiveup\">Can't recall — show answer</button>",
+  "<button class=\"spell-giveup\" id=\"spellGiveup\">不会，看答案</button>":"<button class=\"spell-giveup\" id=\"spellGiveup\">Don't know — show answer</button>",
   "答对了":"Correct",
   "答对了 · 已记录，计划不变":"Correct · logged, schedule unchanged",
   "答错了，正确拼写：":"Wrong — correct spelling: ",
@@ -7179,7 +7180,7 @@ function renderQuiz(){
         '</div>'+
         '<div id="spellVoiceSlot"></div>'+
         tr('<div class="spell-hint">大小写和标点不用管，符号可以省略；也可以点麦克风说英文</div>')+
-        tr('<button class="spell-giveup" id="spellGiveup">想不起来，看答案</button>')
+        tr('<button class="spell-giveup" id="spellGiveup">不会，看答案</button>')
       : '<div class="options">'+options.map(function(o){
           return '<button class="option'+(isSentence?" sentence-opt":"")+'" data-opt="'+esc(o)+'">'+esc(o)+'</button>';
         }).join("")+'</div>')+
