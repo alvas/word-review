@@ -12385,6 +12385,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(done,"练完状态卡没出现");
       assert(gapToTabs(done)<=40,"练完状态卡没靠屏幕底部");
       assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮"); assert(typeof missedListHtml==="function","没记住列表函数没了");
+      var ml=missedListHtml({}); assert(ml==="","全记住不应显示没记住列表");
     }finally{ save=origSave; }
   }],
   ["界面语言：静态文案都有英文翻译（data-i18n 不漏译）",function(){
