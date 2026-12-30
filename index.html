@@ -528,6 +528,7 @@
   .key-word-chips{display:flex;flex-wrap:wrap;gap:8px}
   .flash.sentence .front{font-size:28px;line-height:1.45}
   .flash.sentence .back{font-size:24px;line-height:1.45}
+  .wronglist{text-align:left;margin:10px 0;display:flex;flex-direction:column;gap:8px}.wrongitem{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:16px;line-height:1.5}.wrongpicked{color:var(--muted);font-size:14px;margin-top:2px}
   .quiz-q .front.sentence{font-size:26px;line-height:1.45}
   .option.sentence-opt{font-size:16.5px;line-height:1.5}
   .word-main.sentence .pair{font-size:16.5px;line-height:1.45}
@@ -1596,7 +1597,7 @@ var I18N_EN={
   "中→英":"ZH→EN",
   "拼写":" spelling",
   "</span><span>得分 ":"</span><span>Score ",
-  "这句话用英文怎么说？":"How do you say this sentence in English?",
+  "这句话用英文怎么说？":"How do you say this sentence in English?","你答的：":"You answered: ",
   "这个英文是什么意思？":"What does this English mean?",
   "这个中文用英文怎么拼？":"How do you spell this in English?",
   "<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"朗读\">":"<button class=\"icon-btn\" id=\"speakQuiz\" aria-label=\"Read aloud\">",
@@ -7048,7 +7049,7 @@ function startQuiz(){
     .items.map(function(it){ return it.w; });
   quiz={ ids:picked.map(function(w){return w.id;}),
          dirs:assignDirections(picked),
-         idx:0, score:0, answered:false,
+         idx:0, score:0, wrong:[], answered:false,
          sessionId:newSessionId(), startedAt:Date.now(), shownAt:0 };
   renderQuiz();
 }
@@ -7071,6 +7072,10 @@ function renderQuiz(){
         ? tr('全对，这些已经记得很牢了。')
         : tr('答错的已经回到明天的复习列表，明天会再见到它们。'))+' '+
       esc(sessionTimeNote(quiz.startedAt,quiz.finishedAt))+'</p>'+
+      ((quiz.wrong&&quiz.wrong.length)?'<div class="wronglist">'+quiz.wrong.map(function(t){
+        return '<div class="wrongitem"><b>'+esc(t.en)+'</b> '+esc(t.zh)+
+          (t.picked?'<div class="wrongpicked">'+tr("你答的：")+esc(t.picked)+'</div>':'')+'</div>';
+      }).join("")+'</div>':'')+
       '<div class="daily-done-btns">'+
       tr('<button class="primary-btn" id="quizAgain">再考一次</button>')+
       tr('<button class="ghost-btn" id="quizToFlash">去闪卡</button></div></div>');
@@ -7282,6 +7287,7 @@ function finishQuizAnswer(picked,right){
   var move=false;
   if(w){
     if(right) quiz.score+=1;
+    else { quiz.wrong=quiz.wrong||[]; quiz.wrong.push({en:w.en,zh:w.zh,picked:picked||"",askEn:!!quiz.current.askEn}); }
     // Anytime exam, honest schedule: a due word answered right moves
     // out; an early/repeat success only logs; a wrong answer always
     // comes back tomorrow. Time and result are recorded either way.
@@ -11738,7 +11744,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       }
       eq(spellingSeen,2,"考试拼写题不是一半");
       eq(choiceSeen,2,"考试选择题不是一半");
-      eq(quiz.score,4,"双向考试全对没记满分");
+      eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
       eq(quizEvs.filter(function(e){
         return e.answerMode==="spelling"&&e.direction==="zh-en";
