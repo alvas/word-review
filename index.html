@@ -12386,6 +12386,10 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(gapToTabs(done)<=40,"练完状态卡没靠屏幕底部");
       assert(document.getElementById("dailyAgain"),"练完后没有再练一组按钮"); assert(typeof missedListHtml==="function","没记住列表函数没了");
       var ml=missedListHtml({}); assert(ml==="","全记住不应显示没记住列表");
+      state.words=[mkWord("m1","acerbic","尖刻的"),mkWord("m2","aplomb","沉着")];
+      session={queue:[],total:2,done:2,remembered:1,forgot:1,graded:{m1:0,m2:2},startedAt:Date.now()-60000,finishedAt:Date.now(),dueBacklog:0};
+      renderFlash();
+      assert(document.querySelector(".wronglist")&&document.body.textContent.indexOf("acerbic")!==-1,"闪卡完成页没列出不记得的词");
     }finally{ save=origSave; }
   }],
   ["界面语言：静态文案都有英文翻译（data-i18n 不漏译）",function(){
