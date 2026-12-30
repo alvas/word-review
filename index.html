@@ -12528,6 +12528,8 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(session.dueBacklog>0,"闪卡没记到期积压");
       startQuiz();
       assert(quiz.ids.length>=15&&quiz.ids.length<=30,"考试自适应题量不在 15-30");
+      var savedQuiz=restoreQuiz();
+      assert(savedQuiz&&savedQuiz.ids.length===quiz.ids.length&&savedQuiz.idx===quiz.idx,"考试进度没持久化，刷新会丢");
     }finally{ save=origSave; }
   }],
   ["已掌握降频：30 天内不抽查、答错/重查退出已掌握、每日 rest 不拿熟词凑数",function(){
