@@ -616,6 +616,7 @@
   .cat-tag.fresh{background:var(--good-soft);color:var(--good)}
   .cat-tag.weak{background:var(--warn-soft);color:var(--warn)}
   .flash .back-phon{color:var(--accent);font-size:16.5px;font-weight:650;margin-top:6px}
+  .flash .back-pos{color:var(--muted);font-size:14.5px;font-weight:600;margin-top:6px}
   .flash .back-phon:empty{display:none}
   .grade-row{display:none;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px}
   .grade-row.show{display:grid}
@@ -4284,6 +4285,20 @@ var POS_ZH = {
   "phrasal verb":"短语动词", "proper noun":"专有名词", determiner:"限定词",
   "transitive verb":"及物动词", "intransitive verb":"不及物动词"
 };
+function posText(w){
+  if(!w) return "";
+  var raw=[];
+  if(w.pos) raw.push(w.pos);
+  (w.groups||[]).forEach(function(g){ if(g&&g.pos) raw.push(g.pos); });
+  var abbr={"n":"noun","v":"verb","adj":"adjective","adv":"adverb","prep":"preposition","conj":"conjunction","pron":"pronoun","interj":"interjection"};
+  var seen={},out=[];
+  raw.forEach(function(x){ String(x).split(/[\/,;]/).forEach(function(part){
+    var k=part.trim().toLowerCase().replace(/\.$/,""); if(!k) return;
+    var full=abbr[k]||k; if(seen[full]) return; seen[full]=1;
+    var zh=POS_ZH[full]; out.push(zh?zh+" "+full:part.trim());
+  });});
+  return out.join(" · ");
+}
 function translateGoogle(text,dir){
   var sl = dir==="zh-en" ? "zh-CN" : "en", tl = dir==="zh-en" ? "en" : "zh-CN";
   // dt=bd: dictionary entries grouped by part of speech (multiple translations,
@@ -6665,7 +6680,7 @@ function renderDaily(){
       tr('<button class="card-lookup-btn" id="dailyLookup">查词</button>')+
       tr('<button class="icon-btn" id="speakDaily" aria-label="朗读">')+ICONS.speaker+'</button></div>'+
       '<div class="front">'+esc(frontText)+'</div>'+
-      '<div class="back">'+esc(backText)+
+      '<div class="back">'+esc(backText)+(posText(w)?'<div class="back-pos">'+esc(posText(w))+'</div>':'')+
         (isSentence?'':'<div class="back-phon" id="dailyPhon" data-en="'+
           esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>')+
         (otherMeanings.length
@@ -6919,7 +6934,7 @@ function renderFlash(){
       '<button class="icon-btn" id="speakFlash" aria-label="'+
         (!session.revealed && dir!=="en-zh" ? tr('朗读中文') : tr('朗读英文'))+'">'+ICONS.speaker+'</button></div>'+
       '<div class="front">'+esc(frontText)+'</div>'+
-      '<div class="back">'+esc(backText)+
+      '<div class="back">'+esc(backText)+(posText(w)?'<div class="back-pos">'+esc(posText(w))+'</div>':'')+
         '<div class="back-phon" id="flashPhon" data-en="'+
           esc(String(w.en).trim().toLowerCase())+'">'+esc(phon)+'</div>'+
         ((dir==="en-zh" && w.meanings && w.meanings.length>1)
@@ -7073,7 +7088,7 @@ function renderQuiz(){
         : tr('答错的已经回到明天的复习列表，明天会再见到它们。'))+' '+
       esc(sessionTimeNote(quiz.startedAt,quiz.finishedAt))+'</p>'+
       ((quiz.wrong&&quiz.wrong.length)?'<div class="wronglist">'+quiz.wrong.map(function(t){
-        return '<div class="wrongitem"><b>'+esc(t.en)+'</b> '+esc(t.zh)+
+        return '<div class="wrongitem"><b>'+esc(t.en)+'</b> '+esc(t.zh)+(t.pos?' <span class="wrongpicked">'+esc(t.pos)+'</span>':'')+
           (t.picked?'<div class="wrongpicked">'+tr("你答的：")+esc(t.picked)+'</div>':'')+'</div>';
       }).join("")+'</div>':'')+
       '<div class="daily-done-btns">'+
@@ -7287,7 +7302,7 @@ function finishQuizAnswer(picked,right){
   var move=false;
   if(w){
     if(right) quiz.score+=1;
-    else { quiz.wrong=quiz.wrong||[]; quiz.wrong.push({en:w.en,zh:w.zh,picked:picked||"",askEn:!!quiz.current.askEn}); }
+    else { quiz.wrong=quiz.wrong||[]; quiz.wrong.push({en:w.en,zh:w.zh,pos:posText(w),picked:picked||"",askEn:!!quiz.current.askEn}); }
     // Anytime exam, honest schedule: a due word answered right moves
     // out; an early/repeat success only logs; a wrong answer always
     // comes back tomorrow. Time and result are recorded either way.
@@ -11744,7 +11759,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       }
       eq(spellingSeen,2,"考试拼写题不是一半");
       eq(choiceSeen,2,"考试选择题不是一半");
-      eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录");
+      eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
       eq(quizEvs.filter(function(e){
         return e.answerMode==="spelling"&&e.direction==="zh-en";
