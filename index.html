@@ -4289,8 +4289,13 @@ var POS_ZH = {
   "phrasal verb":"短语动词", "proper noun":"专有名词", determiner:"限定词",
   "transitive verb":"及物动词", "intransitive verb":"不及物动词"
 };
+function looksAdjective(w){
+  return /(ic|ical|ous|ious|eous|ive|ful|less|able|ible|ary|ory)$/i.test(w.en||"") &&
+    /的$/.test(String(w.zh||"").trim());
+}
 function posText(w){
   if(!w) return "";
+  if(looksAdjective(w)) return "形容词 adjective";
   var raw=[];
   if(w.pos) raw.push(w.pos);
   (w.groups||[]).forEach(function(g){ if(g&&g.pos) raw.push(g.pos); });
@@ -4835,7 +4840,7 @@ function renderResult(word){
       r.mainText=bookGloss;
       r.translit="";
       if(!r.groups) r.groups=[];
-      if(!r.groups.length) r.groups=[{pos:"noun",items:[]}];
+      if(!r.groups.length) r.groups=[{pos:looksAdjective(word)?"adjective":"",items:[]}];
       var first=r.groups[0];
       var have={};
       first.items.forEach(function(it){ have[it.term]=1; });
@@ -11833,6 +11838,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(spellingSeen,2,"考试拼写题不是一半");
       eq(choiceSeen,2,"考试选择题不是一半");
       eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
+      assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
       eq(quizEvs.filter(function(e){
         return e.answerMode==="spelling"&&e.direction==="zh-en";
