@@ -4234,6 +4234,9 @@ function plausibleTranslation(input,out,dir){
   if(/INVALID|QUERY LENGTH|MYMEMORY WARNING|YOU USED ALL|NO QUERY SPECIFIED/i.test(out))
     return false;
   var hasCJK=/[一-鿿]/.test(out), hasLatin=/[A-Za-z]/.test(out);
+  /* Garbled alt terms like 补y (Google bd data, tonic 2026-12-31):
+     CJK glued to a stray latin letter is never a real gloss. */
+  if(hasCJK && /[一-鿿][A-Za-z](?![A-Za-z])|[A-Za-z](?<![A-Za-z])[一-鿿]/.test(out)) return false;
   return dir==="zh-en" ? (hasLatin && !hasCJK) : hasCJK;
 }
 function normSeg(s){
@@ -11838,6 +11841,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(spellingSeen,2,"考试拼写题不是一半");
       eq(choiceSeen,2,"考试选择题不是一半");
       eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
+      assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
       eq(quizEvs.filter(function(e){
