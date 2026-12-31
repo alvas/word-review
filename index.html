@@ -9275,6 +9275,7 @@ window.addEventListener("pageshow",function(){ ghSync(false); });
 window.addEventListener("focus",function(){ ghSync(false); });
 window.addEventListener("pagehide",function(){ if(ghConfigured()){clearTimeout(ghTimer);ghSync(false);} });
 setInterval(function(){ if(document.visibilityState==="visible")ghSync(false); },45000);
+window.__syncHooks=true;
 document.getElementById("histSyncState").addEventListener("click",function(){
   showPage("settings");
 });
@@ -11846,6 +11847,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(spellingSeen,2,"考试拼写题不是一半");
       eq(choiceSeen,2,"考试选择题不是一半");
       eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
+      assert(window.__syncHooks===true,"同步钩子没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
