@@ -9270,6 +9270,11 @@ document.addEventListener("visibilitychange",function(){
   }
 });
 window.addEventListener("pageshow",function(){ ghSync(false); });
+/* Robust sync (2026-12-31): focus pull + periodic pull while visible
+   + pagehide flush, so two clients converge without manual refresh. */
+window.addEventListener("focus",function(){ ghSync(false); });
+window.addEventListener("pagehide",function(){ if(ghConfigured()){clearTimeout(ghTimer);ghSync(false);} });
+setInterval(function(){ if(document.visibilityState==="visible")ghSync(false); },45000);
 document.getElementById("histSyncState").addEventListener("click",function(){
   showPage("settings");
 });
