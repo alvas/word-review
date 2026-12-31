@@ -4837,7 +4837,7 @@ function renderResult(word){
       [r.translation].concat(r.alternatives||[],word.alternatives||[],
         word.meanings||[]).forEach(function(t){
         t=String(t||"").trim();
-        if(t && t!==bookGloss && !seenAlt[t]){ seenAlt[t]=1; altTerms.push(t); }
+        if(t && t!==bookGloss && !seenAlt[t] && plausibleTranslation(word.en,t,"en-zh")){ seenAlt[t]=1; altTerms.push(t); }
       });
       r.translation=bookGloss;
       r.mainText=bookGloss;
