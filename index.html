@@ -9040,7 +9040,7 @@ function ghSync(manual,attempt){
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
       renderGhState(tr("已同步到 ")+c.repo+tr("（")+c.path+tr("）· ")+t,false,true);
       pushReminderSummary(c);
-      else if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
+      if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
     })
     .catch(function(err){
       if(err && err.message==="conflict" && attempt<3){
