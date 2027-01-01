@@ -6668,7 +6668,24 @@ function missedListHtml(graded){
       '<div class="wrongpicked">'+(x.g===0?tr("忘了"):tr("模糊"))+'</div></div>';
   }).join("")+'</div>';
 }
+function persistDaily(){
+  try{
+    if(dailySession&&dailySession.queue.length)
+      localStorage.setItem("wr-daily-session",JSON.stringify(dailySession));
+    else localStorage.removeItem("wr-daily-session");
+  }catch(e){}
+}
+function restoreDaily(){
+  try{
+    var d=JSON.parse(localStorage.getItem("wr-daily-session")||"null");
+    if(d&&d.queue&&d.queue.length&&
+       startOfDay(d.startedAt||0)===startOfDay(Date.now())&&
+       d.queue.every(function(id){return wordById(id);})) return d;
+  }catch(e){}
+  return null;
+}
 function renderDaily(){
+  persistDaily();
   var body=document.getElementById("reviewBody");
   var s=dailySession;
   if(!s || !s.queue.length){
@@ -6850,6 +6867,7 @@ function renderReviewHome(){
     // whose current card was deleted meanwhile starts a fresh set
     // as before.
     var s=dailySession;
+    if(!s||!s.queue.length){ var rd=restoreDaily(); if(rd){dailySession=rd;s=rd;} }
     if(s && s.queue.length && wordById(s.queue[0]) &&
        startOfDay(s.startedAt||0)===startOfDay(Date.now())) renderDaily();
     else startDaily(false);
@@ -11848,6 +11866,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(choiceSeen,2,"考试选择题不是一半");
       eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
       assert(window.__syncHooks===true,"同步钩子没装");
+      assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
       var quizEvs=state.events.filter(function(e){return e.mode==="quiz";});
