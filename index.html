@@ -1821,7 +1821,6 @@ var I18N_EN={
   "已同步到 ":"Synced to ",
   "（":" (",
   "）· ":") · ",
-  "已从 GitHub 恢复 ":"Restored ",
   " 条记录":" records from GitHub",
   "同步完成，记录已存到 GitHub 私有仓库":"Sync complete; records saved to your private GitHub repository.",
   "同步失败：":"Sync failed: ",
@@ -9039,7 +9038,6 @@ function ghSync(manual,attempt){
       var t=new Date().toLocaleTimeString("zh-CN",{ hour:"2-digit", minute:"2-digit" });
       renderGhState(tr("已同步到 ")+c.repo+tr("（")+c.path+tr("）· ")+t,false,true);
       pushReminderSummary(c);
-      if(restored>0) toast(tr("已从 GitHub 恢复 ")+restored+tr(" 条记录"));
       else if(manual) toast(tr("同步完成，记录已存到 GitHub 私有仓库"));
     })
     .catch(function(err){
