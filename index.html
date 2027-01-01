@@ -8313,7 +8313,9 @@ function renderHistory(){
   tagRow.hidden=!hasImported;
   if(hasImported){
     var todayStr=importDateStr(Date.now());
-    var tagOpts=[["all",tr("全部")],["gre","GRE"]]; // 今日导入 removed 2026-12-24 没用
+    var greCount=state.words.filter(isGreImport).length;
+    var tagOpts=[["all",tr("全部")+" "+state.words.length],
+                 ["gre","GRE "+greCount]];
     if(histTagFilter.indexOf("page:")===0)
       tagOpts.push([histTagFilter,tr("第 ")+histTagFilter.slice(5)+tr(" 页")]);
     tagRow.innerHTML=tagOpts
