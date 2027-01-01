@@ -4817,6 +4817,19 @@ function linkifyResultEnglish(text){
     }).join("");
 }
 
+function splitAltByPos(groups,altTerms){
+  var have={};
+  groups.forEach(function(g){ g.items.forEach(function(it){ have[it.term]=1; }); });
+  altTerms.forEach(function(t){
+    if(have[t]) return;
+    var wantPos=/的$/.test(t)?"adjective":"noun";
+    var grp=null;
+    groups.forEach(function(g){ if(g.pos===wantPos) grp=g; });
+    if(!grp){ grp={pos:wantPos,items:[]}; groups.push(grp); }
+    grp.items.push({term:t}); have[t]=1;
+  });
+  return groups;
+}
 function renderResult(word){
   var box=document.getElementById("result");
   var r=lastResult;
@@ -4848,16 +4861,9 @@ function renderResult(word){
          own 名词 group instead of mixing under 形容词 (lactic:
          乳汁的/乳酸的 vs 乳酸/乳, 2027-01-01). */
       var first=r.groups[0];
+      splitAltByPos(r.groups,altTerms);
       var have={};
       r.groups.forEach(function(g){ g.items.forEach(function(it){ have[it.term]=1; }); });
-      altTerms.forEach(function(t){
-        if(have[t]) return;
-        var wantPos=/的$/.test(t)?"adjective":"noun";
-        var grp=null;
-        r.groups.forEach(function(g){ if(g.pos===wantPos) grp=g; });
-        if(!grp){ grp={pos:wantPos,items:[]}; r.groups.push(grp); }
-        grp.items.push({term:t}); have[t]=1;
-      });
       if(!have[bookGloss]) first.items.unshift({term:bookGloss});
     }
   }
@@ -11887,7 +11893,11 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(window.__syncHooks===true,"同步钩子没装");
       assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("done===0&&!dailySession.revealed")>=0;}),"点开卡片会被同步重建合上");
       assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("queue.length||dailySession.finishedAt")>=0;}),"每日训练结果离开再回来会消失");
-      assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("wantPos")>=0;}),"不同词性翻译没分开");
+      var _g=splitAltByPos([{pos:"adjective",items:[{term:"乳汁的"}]}],
+        ["乳酸的","乳酸","乳","乳汁的"]);
+      assert(_g.length===2 && _g[0].items.length===2 &&
+        _g[1].pos==="noun" && _g[1].items.length===2,
+        "不同词性翻译没分开: "+JSON.stringify(_g));
       assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
