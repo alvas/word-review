@@ -6670,7 +6670,7 @@ function missedListHtml(graded){
 }
 function persistDaily(){
   try{
-    if(dailySession&&dailySession.queue.length)
+    if(dailySession&&(dailySession.queue.length||dailySession.finishedAt))
       localStorage.setItem("wr-daily-session",JSON.stringify(dailySession));
     else localStorage.removeItem("wr-daily-session");
   }catch(e){}
@@ -6678,9 +6678,10 @@ function persistDaily(){
 function restoreDaily(){
   try{
     var d=JSON.parse(localStorage.getItem("wr-daily-session")||"null");
-    if(d&&d.queue&&d.queue.length&&
+    if(d&&d.queue&&(d.queue.length||d.finishedAt)&&
        startOfDay(d.startedAt||0)===startOfDay(Date.now())&&
-       d.queue.every(function(id){return wordById(id);})) return d;
+       d.queue.every(function(id){return wordById(id);})&&
+       Object.keys(d.graded||{}).every(function(id){return wordById(id);})) return d;
   }catch(e){}
   return null;
 }
@@ -6868,7 +6869,7 @@ function renderReviewHome(){
     // as before.
     var s=dailySession;
     if(!s||!s.queue.length){ var rd=restoreDaily(); if(rd){dailySession=rd;s=rd;} }
-    if(s && s.queue.length && wordById(s.queue[0]) &&
+    if(s && ((s.queue.length && wordById(s.queue[0])) || s.finishedAt) &&
        startOfDay(s.startedAt||0)===startOfDay(Date.now())) renderDaily();
     else startDaily(false);
   }
@@ -8954,7 +8955,7 @@ function ghSync(manual,attempt){
          data left counts/questions inconsistent across devices
          (2026-12-31 Mac vs phone). Untouched session: rebuild. */
       if(currentPage==="review"&&reviewMode==="daily"&&
-         (!dailySession||(dailySession.done===0&&!dailySession.revealed&&
+         (!dailySession||(dailySession.done===0&&!dailySession.revealed&&!dailySession.finishedAt&&
           !Object.keys(dailySession.graded||{}).length))){
         dailySession=null;try{localStorage.removeItem("wr-daily-session");}catch(e){}
         renderReviewHome();
