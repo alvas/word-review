@@ -7738,6 +7738,8 @@ function analyzeMemory(events,words,now){
       ? last7.filter(function(ev){return ev.grade>=2;}).length/last7.length : null,
     dims:dims, weak:weak, findings:findings.slice(0,5), recs:recs.slice(0,4),
     recent:allEvents.slice().sort(function(a,b){return b.ts-a.ts;}).slice(0,8),
+    firstTs:allEvents.length?Math.min.apply(null,allEvents.map(function(e){return e.ts;})):0,
+    lastTs:allEvents.length?Math.max.apply(null,allEvents.map(function(e){return e.ts;})):0,
     legacyReviews:legacyReviews, minN:minN
   };
 }
@@ -8044,6 +8046,7 @@ function renderMemoryAnalysis(){
   if(a.weak.length){
     html+=tr('<div class="card analysis-card"><h3>最没记牢的</h3>')+
       tr('<p class="analysis-note">按忘了/模糊次数、重查次数和难度综合排序，点一个可重查。</p>')+
+      '<p class="analysis-note">'+tr('这里只显示前 10 个，共 ')+a.weak.length+tr(' 个薄弱词；排序用的是全部历史记录，不是最近几天。</p>')+
       a.weak.slice(0,10).map(function(x){
         var w=x.w;
         return '<button class="weak-row" data-weak-lookup="'+esc(w.input)+'">'+
@@ -8059,6 +8062,9 @@ function renderMemoryAnalysis(){
   if(a.recent.length){
     var modeLabel={daily:tr("每日训练"),flash:tr("闪卡"),quiz:tr("考试"),relookup:tr("重查")};
     html+=tr('<div class="card analysis-card"><h3>最近的判断</h3>')+
+      '<p class="analysis-note">'+tr('只显示最近 8 条；全部 ')+a.total+tr(' 条判断都保存在记录里')+
+      (a.firstTs?tr('（从 ')+new Date(a.firstTs).toLocaleDateString()+tr(' 到 ')+
+        new Date(a.lastTs).toLocaleDateString()+tr('）'):'')+tr('，上面的规律统计用的就是全部。</p>')+
       a.recent.map(function(ev){
         var d=new Date(ev.ts);
         var when=(d.getMonth()+1)+"/"+d.getDate()+" "+
@@ -11538,6 +11544,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(box.textContent.indexOf("答题方式")>=0,"答题方式分组没出现");
       assert(box.textContent.indexOf("间隔多久最容易忘")>=0,"间隔分组没出现");
       assert(box.textContent.indexOf("最没记牢的")>=0,"薄弱词没出现");
+      assert(box.textContent.indexOf("只显示最近 8 条")>=0,"最近判断没标明只显示8条");
       assert(box.textContent.indexOf("pronunciation")>=0,"薄弱词内容没出现");
       var tabs=document.getElementById("histWordsTab").getBoundingClientRect(),
           tabs2=document.getElementById("histAnalysisTab").getBoundingClientRect();
