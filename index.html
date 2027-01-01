@@ -8950,6 +8950,15 @@ function ghSync(manual,attempt){
       restored=mergeRemote(remote);
       saveLocal();  renderRecent();
       if(currentPage==="history") renderHistory();
+      /* Sync landing after the daily set was built from stale local
+         data left counts/questions inconsistent across devices
+         (2026-12-31 Mac vs phone). Untouched session: rebuild. */
+      if(currentPage==="review"&&reviewMode==="daily"&&
+         (!dailySession||(dailySession.done===0&&
+          !Object.keys(dailySession.graded||{}).length))){
+        dailySession=null;try{localStorage.removeItem("wr-daily-session");}catch(e){}
+        renderReviewHome();
+      }
     }
     var remoteCore = remote
       ? canonicalCore(remote.words,remote.deleted,remote.events,
