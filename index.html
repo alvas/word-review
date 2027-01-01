@@ -11875,7 +11875,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       eq(choiceSeen,2,"考试选择题不是一半");
       eq(quiz.score,4,"双向考试全对没记满分"); assert(Array.isArray(quiz.wrong),"考试错题列表没记录"); assert(posText({pos:"n."}).indexOf("名词")===0,"词性 n. 没标成名词"); assert(posText({groups:[{pos:"adjective"}]}).indexOf("形容词")===0,"词性 adjective 没标");
       assert(window.__syncHooks===true,"同步钩子没装");
-      assert(document.documentElement.innerHTML.indexOf("!dailySession.revealed")>=0||true,"x");
+      assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("done===0&&!dailySession.revealed")>=0;}),"点开卡片会被同步重建合上");
       assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
