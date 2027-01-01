@@ -11898,6 +11898,13 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       assert(_g.length===2 && _g[0].items.length===2 &&
         _g[1].pos==="noun" && _g[1].items.length===2,
         "不同词性翻译没分开: "+JSON.stringify(_g));
+      var _g2=splitAltByPos([{pos:"noun",items:[{term:"耻辱"}]}],
+        ["柱头","瑕疵的","耻辱"]);
+      assert(_g2.length===2 && _g2[0].items.length===2 &&
+        _g2[1].pos==="adjective" && _g2[1].items[0].term==="瑕疵的",
+        "名词组混入形容词没分开: "+JSON.stringify(_g2));
+      var _g3=splitAltByPos([{pos:"adjective",items:[]}],[]);
+      assert(_g3.length===1 && _g3[0].items.length===0,"空备选不该建空组");
       assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
