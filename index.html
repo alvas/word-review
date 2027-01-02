@@ -12326,6 +12326,24 @@ settingsSync(0); // MW keys restore from settings.json once token is in
              "切到考试还显示闪卡内容: "+quizText.slice(0,60));
     }finally{ save=origSave; }
   }],
+  ["考试会话损坏时切过去不残留闪卡",function(){
+    var now=Date.now();
+    state.words=[0,1,2,3,4,5].map(function(i){
+      return mkWord("cq"+i,"corruptword"+i,"坏义"+i,{due:addDays(now,-1),stage:1});
+    });
+    state.events=[]; session=null;
+    quiz={ids:["不存在的id"],idx:0,score:0,wrong:[],startedAt:now};
+    var origSave=save; save=function(){};
+    try{
+      showPage("review");
+      document.getElementById("modeFlash").click();
+      document.getElementById("modeQuiz").click();
+      var t=document.getElementById("reviewBody").textContent;
+      assert(t.indexOf("闪卡 ·")<0,"考试页残留闪卡内容: "+t.slice(0,60));
+      assert(t.indexOf("第 1 /")>=0||t.indexOf("考试出题出错")>=0,
+             "考试页既没出题也没报错误");
+    }finally{ save=origSave; quiz=null; }
+  }],
   ["考试靠底部，拼写题不自动激活输入，✕ 清空不激活",function(){
     var now=Date.now();
     state.words=[0,1,2,3].map(function(i){
