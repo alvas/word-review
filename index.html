@@ -7417,7 +7417,11 @@ function finishQuizAnswer(picked,right){
     // Anytime exam, honest schedule: a due word answered right moves
     // out; an early/repeat success only logs; a wrong answer always
     // comes back tomorrow. Time and result are recorded either way.
-    move=shouldMoveSchedule(w,right?2:0,Date.now(),false);
+    /* Exam = measurement (2027-01-01 分工): right answers only log,
+       never extend the interval (that is 每日训练/闪卡's job, and
+       recognition in an exam must not pretend retention); wrong
+       answers still pull the word back to tomorrow. */
+    move=!right && shouldMoveSchedule(w,0,Date.now(),false);
     var meta={
       mode:"quiz", category:"exam",
       direction:quiz.current.dir||(quiz.current.askEn?"en-zh":"zh-en"),
@@ -7434,7 +7438,7 @@ function finishQuizAnswer(picked,right){
   if(scoreEl) scoreEl.textContent=quiz.score;
   var foot=document.getElementById("quizFoot");
   foot.innerHTML='<div class="score-line verdict '+(right?"right":"wrong")+'">'+(right?"✓ ":"✗ ")+(right
-    ? (move?tr("答对了"):tr("答对了 · 已记录，计划不变"))
+    ? tr("答对了 · 已记录，计划不变")
     : tr("答错了"))+
     '<div style="font-size:16px;margin-top:4px">'+tr("正确答案：")+esc(quiz.current.answer)+
     (w&&posText(w)?" · "+esc(posText(w)):"")+'</div></div>'+
