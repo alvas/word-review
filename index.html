@@ -7159,7 +7159,7 @@ function startQuiz(){
   // was already tested today.
   var qNow=Date.now(), qStats=recentRoundStats(state.events,qNow);
   var qUrgent=quizPool.filter(function(w){
-    return isWeakWord(w)||w.due<=qNow; }).length;
+    return isWeakWith(w,eventIndexByKey(state.events)[reviewKey(w)]||[],qNow)||w.due<=qNow; }).length;
   var qSize=adaptiveRoundSize({eligible:quizPool.length,urgent:qUrgent,
     accuracy:qStats.accuracy,secPerCard:Math.max(20,qStats.secPerCard),
     min:QUIZ_MIN,max:QUIZ_LIMIT,timeCap:480});
