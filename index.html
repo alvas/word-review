@@ -8221,10 +8221,10 @@ syncHistSearchClear();
 document.getElementById("histSort").addEventListener("change",renderHistory);
 var histView="words"; // "words" | "analysis"
 document.getElementById("histWordsTab").addEventListener("click",function(){
-  histView="words"; renderHistory();
+  histView="words"; try{var n=JSON.parse(localStorage.getItem("wr-nav")||"{}");n.histView="words";localStorage.setItem("wr-nav",JSON.stringify(n));}catch(e){} renderHistory();
 });
 document.getElementById("histAnalysisTab").addEventListener("click",function(){
-  histView="analysis"; renderHistory();
+  histView="analysis"; try{var n=JSON.parse(localStorage.getItem("wr-nav")||"{}");n.histView="analysis";localStorage.setItem("wr-nav",JSON.stringify(n));}catch(e){} renderHistory();
 });
 /* Incremental word list (2026-12-18 request): with a long record
    list, building every row at once made 记录 slow to open and janky
@@ -9819,6 +9819,7 @@ if(!setupApplied&&setupApplied!==null){
         document.getElementById("modeFlash").classList.toggle("on",nav.mode==="flash");
         document.getElementById("modeQuiz").classList.toggle("on",nav.mode==="quiz");
       }
+      if(nav.histView==="analysis") histView="analysis";
       if(nav.page!=="lookup") showPage(nav.page);
     }
   }catch(e){}
