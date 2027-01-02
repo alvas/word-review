@@ -5773,7 +5773,15 @@ function setMode(m){
   wrap.style.scrollBehavior="auto";
   wrap.scrollTop=0;
   wrap.style.scrollBehavior="";
-  renderReviewHome();
+  try{ renderReviewHome(); }
+  catch(e){
+    /* A mode switch must never leave the previous mode's content
+       under the new tab (2027-01-01: 考试 tab over 闪卡 content).
+       Drop the possibly-corrupt saved session and deal fresh. */
+    if(m==="quiz"){ quiz=null; try{localStorage.removeItem("wr-quiz-session");}catch(_){} startQuiz(); }
+    else if(m==="flash"){ session=null; startFlash(); }
+    else { dailySession=null; startDaily(false); }
+  }
 }
 
 /* ---------- memory-curve scheduling ----------
