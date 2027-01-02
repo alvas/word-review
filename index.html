@@ -12291,6 +12291,25 @@ settingsSync(0); // MW keys restore from settings.json once token is in
       cleanup();
     },function(e){ cleanup(); throw e; });
   }],
+  ["闪卡切考试内容跟着变",function(){
+    var now=Date.now();
+    state.words=[0,1,2,3,4,5].map(function(i){
+      return mkWord("ms"+i,"modeword"+i,"模式义"+i,{due:addDays(now,-1),stage:1});
+    });
+    state.events=[]; session=null; quiz=null;
+    var origSave=save; save=function(){};
+    try{
+      showPage("review");
+      document.getElementById("modeFlash").click();
+      var flashText=document.getElementById("reviewBody").textContent;
+      assert(flashText.indexOf("闪卡")>=0,"闪卡页没显示闪卡");
+      document.getElementById("modeQuiz").click();
+      var quizText=document.getElementById("reviewBody").textContent;
+      assert(quizText.indexOf("第 1 /")>=0 &&
+             quizText.indexOf("闪卡 ·")<0,
+             "切到考试还显示闪卡内容: "+quizText.slice(0,60));
+    }finally{ save=origSave; }
+  }],
   ["考试靠底部，拼写题不自动激活输入，✕ 清空不激活",function(){
     var now=Date.now();
     state.words=[0,1,2,3].map(function(i){
