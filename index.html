@@ -6968,7 +6968,7 @@ function startFlash(){
 }
 function persistFlash(){
   try{
-    if(session&&session.queue.length)
+    if(session&&(session.queue.length||session.finishedAt||session.total))
       localStorage.setItem("wr-flash-session",JSON.stringify(session));
     else localStorage.removeItem("wr-flash-session");
   }catch(e){}
@@ -6976,7 +6976,7 @@ function persistFlash(){
 function restoreFlash(){
   try{
     var f=JSON.parse(localStorage.getItem("wr-flash-session")||"null");
-    if(f&&f.queue&&f.queue.length&&
+    if(f&&f.queue&&(f.queue.length||f.finishedAt||f.total)&&
        startOfDay(f.startedAt||0)===startOfDay(Date.now())&&
        f.queue.every(function(id){return wordById(id);})) return f;
   }catch(e){}
@@ -6986,6 +6986,7 @@ function renderFlash(){
   persistFlash();
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
+    if(session.total&&!session.finishedAt){session.finishedAt=Date.now();persistFlash();}
     if(!session.total){
       var todayDone=session.emptyReason==="today";
       body.innerHTML=reviewProgHtml(0,
