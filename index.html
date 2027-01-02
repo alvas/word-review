@@ -6913,7 +6913,7 @@ function renderReviewHome(){
     // fresh, as does 再来一轮 (which calls startFlash directly).
     var fs=session;
     if(!fs||!fs.queue.length){ var rf=restoreFlash(); if(rf){session=rf;fs=rf;} }
-    if(fs && fs.queue.length && wordById(fs.queue[0]) &&
+    if(fs && ((fs.queue.length && wordById(fs.queue[0]))||fs.finishedAt) &&
        startOfDay(fs.startedAt||0)===startOfDay(Date.now())) renderFlash();
     else startFlash();
   }
@@ -6921,7 +6921,7 @@ function renderReviewHome(){
     // Same resume rule as daily/flash: unfinished exam today resumes
     // same question/score; tapping 复习 must not regenerate.
     if(!quiz) quiz=restoreQuiz();
-    if(quiz && quiz.idx<quiz.ids.length && wordById(quiz.ids[quiz.idx]) &&
+    if(quiz && ((quiz.idx<quiz.ids.length && wordById(quiz.ids[quiz.idx]))||quiz.finishedAt||quiz.idx>=quiz.ids.length) &&
        startOfDay(quiz.startedAt||0)===startOfDay(Date.now())) renderQuiz();
     else startQuiz();
   }
@@ -7195,7 +7195,7 @@ function startQuiz(){
 }
 function persistQuiz(){
   try{
-    if(quiz&&quiz.idx<quiz.ids.length)
+    if(quiz&&quiz.ids.length)
       localStorage.setItem("wr-quiz-session",JSON.stringify(quiz));
     else localStorage.removeItem("wr-quiz-session");
   }catch(e){}
@@ -7203,7 +7203,7 @@ function persistQuiz(){
 function restoreQuiz(){
   try{
     var q=JSON.parse(localStorage.getItem("wr-quiz-session")||"null");
-    if(q&&q.ids&&q.idx<q.ids.length&&
+    if(q&&q.ids&&q.ids.length&&
        startOfDay(q.startedAt||0)===startOfDay(Date.now())&&
        q.ids.every(function(id){return wordById(id);})) return q;
   }catch(e){}
