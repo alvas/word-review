@@ -4865,9 +4865,7 @@ function renderResult(word){
          乳汁的/乳酸的 vs 乳酸/乳, 2027-01-01). */
       var first=r.groups[0];
       splitAltByPos(r.groups,altTerms);
-      var have={};
-      r.groups.forEach(function(g){ g.items.forEach(function(it){ have[it.term]=1; }); });
-      if(!have[bookGloss]) first.items.unshift({term:bookGloss});
+      /* 主释义已在大字显示，不再重复成 chip（caustic 2027-01-01） */
     }
   }
   var groupsHtml="";
