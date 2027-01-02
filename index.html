@@ -2108,6 +2108,8 @@ function shuffle(a){
 var currentPage="lookup";
 function showPage(name){
   currentPage=name;
+  try{ localStorage.setItem("wr-nav",JSON.stringify(
+    {page:name,mode:typeof reviewMode!=="undefined"?reviewMode:"daily"})); }catch(e){}
   ["lookup","review","history","settings"].forEach(function(p){
     document.getElementById("page-"+p).classList.toggle("on", p===name);
     document.getElementById("tab-"+p).classList.toggle("on", p===name);
@@ -5763,6 +5765,7 @@ function setMode(m){
     if(voiceActive) cancelVoice(false); else hideVoicePanel();
   }
   reviewMode=m;
+  try{ localStorage.setItem("wr-nav",JSON.stringify({page:currentPage,mode:m})); }catch(e){}
   document.getElementById("modeDaily").classList.toggle("on",m==="daily");
   document.getElementById("modeFlash").classList.toggle("on",m==="flash");
   document.getElementById("modeQuiz").classList.toggle("on",m==="quiz");
@@ -6909,6 +6912,7 @@ function renderReviewHome(){
     // yesterday's leftover, or a deleted current card starts
     // fresh, as does 再来一轮 (which calls startFlash directly).
     var fs=session;
+    if(!fs||!fs.queue.length){ var rf=restoreFlash(); if(rf){session=rf;fs=rf;} }
     if(fs && fs.queue.length && wordById(fs.queue[0]) &&
        startOfDay(fs.startedAt||0)===startOfDay(Date.now())) renderFlash();
     else startFlash();
@@ -6963,7 +6967,24 @@ function startFlash(){
   };
   renderFlash();
 }
+function persistFlash(){
+  try{
+    if(session&&session.queue.length)
+      localStorage.setItem("wr-flash-session",JSON.stringify(session));
+    else localStorage.removeItem("wr-flash-session");
+  }catch(e){}
+}
+function restoreFlash(){
+  try{
+    var f=JSON.parse(localStorage.getItem("wr-flash-session")||"null");
+    if(f&&f.queue&&f.queue.length&&
+       startOfDay(f.startedAt||0)===startOfDay(Date.now())&&
+       f.queue.every(function(id){return wordById(id);})) return f;
+  }catch(e){}
+  return null;
+}
 function renderFlash(){
+  persistFlash();
   var body=document.getElementById("reviewBody");
   if(!session.queue.length){
     if(!session.total){
@@ -9788,6 +9809,20 @@ if(setupApplied){
   renderSetupState(tr("这条一键设置链接无效或不完整，设置没有改动。回到原来那台设备重新生成一条再打开。"),true);
   toast(tr("一键设置链接无效"));
 }
+if(!setupApplied&&setupApplied!==null){
+  try{
+    var nav=JSON.parse(localStorage.getItem("wr-nav")||"null");
+    if(nav&&["lookup","review","history","settings"].indexOf(nav.page)>=0){
+      if(["daily","flash","quiz"].indexOf(nav.mode)>=0){
+        reviewMode=nav.mode;
+        document.getElementById("modeDaily").classList.toggle("on",nav.mode==="daily");
+        document.getElementById("modeFlash").classList.toggle("on",nav.mode==="flash");
+        document.getElementById("modeQuiz").classList.toggle("on",nav.mode==="quiz");
+      }
+      if(nav.page!=="lookup") showPage(nav.page);
+    }
+  }catch(e){}
+}
 renderSyncStatus();
 ghSync(false); // pull + merge on open, so a new phone restores itself
 settingsSync(0); // MW keys restore from settings.json once token is in
@@ -11928,6 +11963,8 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         "名词组混入形容词没分开: "+JSON.stringify(_g2));
       var _g3=splitAltByPos([{pos:"adjective",items:[]}],[]);
       assert(_g3.length===1 && _g3[0].items.length===0,"空备选不该建空组");
+      assert(typeof persistFlash==="function"&&typeof restoreFlash==="function","闪卡刷新恢复没装");
+      assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("wr-nav")>=0;}),"刷新回当前页没装");
       assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
       assert(!plausibleTranslation("tonic","补y","en-zh"),"乱码译法补y没被拦");
       assert(posText({en:"vitriolic",zh:"刻薄的",groups:[{pos:"noun"}]}).indexOf("形容词")===0,"vitriolic 被误标名词");
