@@ -11964,6 +11964,8 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         _g2[1].pos==="adjective" && _g2[1].items[0].term==="瑕疵的",
         "名词组混入形容词没分开: "+JSON.stringify(_g2));
       var _g3=splitAltByPos([{pos:"adjective",items:[]}],[]);
+      var _g4=splitAltByPos([{pos:"noun",items:[]},{pos:"adjective",items:[]}],["杀菌剂；防腐的"]);
+      assert(_g4[0].items.length===1&&_g4[0].items[0].term==="杀菌剂"&&_g4[1].items.length===1&&_g4[1].items[0].term==="防腐的","组合释义混词性: "+JSON.stringify(_g4));
       assert(_g3.length===1 && _g3[0].items.length===0,"空备选不该建空组");
       assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("nav.histView")>=0;}),"记忆分析子页刷新恢复没装");
       assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("quiz.finishedAt||quiz.idx")>=0;}),"考试结果切走回来消失");
