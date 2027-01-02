@@ -11964,6 +11964,7 @@ settingsSync(0); // MW keys restore from settings.json once token is in
         "名词组混入形容词没分开: "+JSON.stringify(_g2));
       var _g3=splitAltByPos([{pos:"adjective",items:[]}],[]);
       assert(_g3.length===1 && _g3[0].items.length===0,"空备选不该建空组");
+      assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("nav.histView")>=0;}),"记忆分析子页刷新恢复没装");
       assert(typeof persistFlash==="function"&&typeof restoreFlash==="function","闪卡刷新恢复没装");
       assert([].some.call(document.scripts,function(sc){return sc.textContent.indexOf("wr-nav")>=0;}),"刷新回当前页没装");
       assert(typeof persistDaily==="function"&&typeof restoreDaily==="function","每日训练刷新恢复没装");
