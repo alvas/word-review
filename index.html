@@ -4823,6 +4823,7 @@ function splitAltByPos(groups,altTerms){
   var have={};
   groups.forEach(function(g){ g.items.forEach(function(it){ have[it.term]=1; }); });
   altTerms.forEach(function(t){
+    if(/[；;]/.test(t)){ t.split(/[；;]/).forEach(function(p){ p=p.trim(); if(p) splitAltByPos(groups,[p]); }); return; }
     if(have[t]) return;
     var wantPos=/的$/.test(t)?"adjective":"noun";
     var grp=null;
