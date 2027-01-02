@@ -6938,7 +6938,7 @@ function renderReviewHome(){
 function startFlash(){
   balanceImportPlan(state.words,Date.now()); save();
   var flashWords=state.words.filter(function(w){
-    return recordKind(w)!=="sentence"; });
+    return recordKind(w)!=="sentence"&&!isGlossList(w.en); });
   var probe=pickReviewSet(flashWords,Date.now(),FLASH_MAX,
                           {events:state.events});
   var eligible=probe.counts.weak+probe.counts.due+
